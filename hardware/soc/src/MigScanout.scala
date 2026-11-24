@@ -72,7 +72,7 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
   val lineS    = ShiftRegister(lineT, 2, false.B, true.B)
   val issued   = Reg(UInt(8.W))
   val received = Reg(UInt(8.W))
-  val words    = (width +& 3.U) >> 2
+  val words    = RegInit(0.U(9.W))   // registered: an adder in front of app_en missed 100 MHz
   val half     = Reg(Bool())
   val lineBase = Reg(UInt(32.W))
 
@@ -104,6 +104,7 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
         base   := d(31, 0)
         pitch  := d(63, 32)
         width  := w
+        words  := (w(9, 0) +& 3.U) >> 2
         height := h
         format := Mux(ok, d(97, 96), 0.U)
         tiled  := d(98)
