@@ -111,6 +111,9 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   private val fsValid = RegInit(false.B)
   private val fsAddr  = Reg(chiselTypeOf(io.mmio.fragShaderAddr))
   private val fsLen   = Reg(chiselTypeOf(io.mmio.fragShaderLen))
+  // Likewise the fragment constants in the uniform pages.
+  private val fcValid = RegInit(false.B)
+  private val fcBase  = Reg(chiselTypeOf(io.mmio.fsConstBase))
   val cacheVictim = RegInit(0.U(1.W))
   val covDeltaCache = if (cfg.samples > 1)
     Some(RegInit(VecInit(Seq.fill(2)(VecInit(Seq.fill(covDeltaWords)(0.U(cfg.totalBits.W))))))) else None
@@ -237,6 +240,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
       curState    := 0.U
       resumeTri   := false.B
       fsValid     := false.B
+      fcValid     := false.B
       // A render list loads each state's fragment shader at its first triangle.
       state       := Mux(io.listMode, sStartPass2, sLoadRastShader)
     }
@@ -296,9 +300,12 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     val last = constPage === (if (cfg.maxUniforms > 32) 1 else 0).U
     constPage := constPage + 1.U
     val afterFs = Mux(resumeTri, sResumeTri, sStartPass2)
-    when(io.mmio.fsConstBase === 0.U) {
+    when(io.mmio.fsConstBase === 0.U || resumeTri && fcValid && fcBase === io.mmio.fsConstBase) {
+      constPage := 0.U
       state := afterFs
     }.otherwise {
+      fcValid := last
+      fcBase  := io.mmio.fsConstBase
       dmaDescReg   := desc
       io.dma.desc  := desc
       io.dma.start := true.B
