@@ -24,7 +24,7 @@ talk.pdf: talk.tex cube_frames borg_hw_diagram.pdf
 # frequently-touched tree -- `make talk` always rebuilds it.
 borg_hw_diagram.pdf: ../../scripts/gen_hw_diagram.py
 	cd ../.. && python3 scripts/gen_hw_diagram.py \
-		--groups borg --format svg --output docs/talk/borg_hw_diagram
+		--groups borg --format svg --output docs/orconf2026/borg_hw_diagram
 	inkscape --export-type=pdf --export-filename=borg_hw_diagram.pdf borg_hw_diagram.svg
 
 # talk_video.pdf additionally carries a real playable video: pdflatex has no

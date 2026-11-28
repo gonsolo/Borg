@@ -166,7 +166,7 @@ def discover_hardware(root: Path) -> dict:
             # cluster, split out of "borg" (inter-tile credit-based link
             # fabric: BorgLinkMaster/Slave, LinkTx/Rx, CreditCounter, ...) --
             # a distinct enough subsystem to want visually separate from the
-            # rest of the GPU pipeline, especially on the docs/talk slide.
+            # rest of the GPU pipeline, especially on the docs/orconf2026 slide.
             file_group = "link" if "link" in rel_path.parts else group
             result = parse_scala_file(scala)
             result["group"] = file_group
@@ -183,7 +183,7 @@ def discover_hardware(root: Path) -> dict:
 def build_graph(hw_data: dict, groups: set[str] | None = None) -> graphviz.Digraph:
     """`groups`, if given, restricts the diagram to just those GROUPS keys
     (e.g. {"borg"} for a single-cluster diagram with no cross-group edges --
-    used for the docs/talk slide). None (the default) renders everything."""
+    used for the docs/orconf2026 slide). None (the default) renders everything."""
     active_groups = set(GROUPS.keys()) if groups is None else set(groups)
 
     dot = graphviz.Digraph(
@@ -201,7 +201,7 @@ def build_graph(hw_data: dict, groups: set[str] | None = None) -> graphviz.Digra
         splines="ortho",
         nodesep="0.5",
         ranksep="0.8",
-        # Single-cluster diagrams (docs/talk's slide embed) already say what
+        # Single-cluster diagrams (docs/orconf2026 slide embed) already say what
         # they are via the one cluster label -- an identical outer title
         # would just be redundant.
         label=(""

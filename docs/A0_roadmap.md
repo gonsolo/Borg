@@ -1532,7 +1532,7 @@ currently green: run
 [`32849867662`](https://github.com/gonsolo/Borg/actions/runs/32849867662)
 (2026-08-25) passed Antenna/LVS/DRC cleanly — 9.92 mm² die, 4.45 mm² core,
 61.4% utilization, 0 setup/hold timing violations at any PVT corner, 2.76 mW
-total power. See `docs/talk/talk.tex` for the toolchain bugs (OpenROAD
+total power. See `docs/orconf2026/talk.tex` for the toolchain bugs (OpenROAD
 GRT-0183, KLayout `.separation()` regression) hit and fixed along the way.
 This is the near-term tapeout referenced by the Conformance + Scale-Out
 phase below — whether a separate TTIHP26b submission is still planned is

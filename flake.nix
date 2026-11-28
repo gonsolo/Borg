@@ -60,10 +60,10 @@
       p.pyserial
       p.mako # Mesa build
       p.pyyaml # Mesa build
-      p.pikepdf # docs/talk: scripts/add_video_annotation.py
+      p.pikepdf # docs/orconf2026: scripts/add_video_annotation.py
     ]);
 
-    # TeX Live for docs/poster and docs/talk only, kept out of the default shell (CI).
+    # TeX Live for docs/hpg2026 and docs/orconf2026 only, kept out of the default shell (CI).
     borgTexlive = pkgs.texlive.combine {
       inherit
         (pkgs.texlive)
@@ -172,7 +172,7 @@
           pkgs.yosys
           riscvToolchains
           pythonEnv
-          pkgs.ffmpeg # docs/talk: make video
+          pkgs.ffmpeg # docs/orconf2026: make video
         ];
 
         # Mesa's borgvk; X11/xcb and Wayland host the unmodified Vulkan-Tools cube.c.
@@ -257,7 +257,7 @@
         '';
       };
 
-      # The default shell plus TeX Live: nix develop .#poster --command make -C docs/poster
+      # The default shell plus TeX Live: nix develop .#poster --command make -C docs/hpg2026
       poster = pkgs.mkShell {
         inputsFrom = [self.devShells.${system}.default];
         nativeBuildInputs = [borgTexlive];

@@ -119,11 +119,11 @@ def main():
         shutil.copytree(DOCS / "images", BOOK_OUT / "images")
         print("  images/ -> book/images/")
         
-    if (DOCS / "poster").exists():
-        if (BOOK_OUT / "poster").exists():
-            shutil.rmtree(BOOK_OUT / "poster")
-        shutil.copytree(DOCS / "poster", BOOK_OUT / "poster")
-        print("  poster/ -> book/poster/")
+    if (DOCS / "hpg2026").exists():
+        if (BOOK_OUT / "hpg2026").exists():
+            shutil.rmtree(BOOK_OUT / "hpg2026")
+        shutil.copytree(DOCS / "hpg2026", BOOK_OUT / "hpg2026")
+        print("  hpg2026/ -> book/hpg2026/")
     for img in DOCS.glob("*.png"):
         shutil.copy(img, BOOK_OUT / img.name)
         print(f"  {img.name} -> book/{img.name}")
