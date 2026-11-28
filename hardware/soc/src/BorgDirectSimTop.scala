@@ -35,7 +35,20 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   val gpu_wlen    = IO(Output(UInt(7.W)))
   val gpu_waccept = IO(Input(Bool()))
 
+  // Borg's trace, for DIRECT_TIMELINE: IssueStatsIO packed (issued in bit 14 .. tex in 4..0).
+  val trace_issue = IO(Output(UInt(15.W)))
+  val trace_fsm   = IO(Output(UInt(23.W)))
+  val trace_busy  = IO(Output(Bool()))
+  val trace_tile  = IO(Output(UInt(32.W)))
+  val trace_draw  = IO(Output(UInt(32.W)))
+
   val b = withClockAndReset(clk, !rst_n) { Module(new Borg(cfg)) }
+
+  trace_issue := b.trace.issue.asUInt
+  trace_fsm   := b.trace.fsm
+  trace_busy  := b.trace.busy
+  trace_tile  := b.trace.tile
+  trace_draw  := b.trace.draw
 
   b.io.mmio.req.valid       := mmio_req_valid
   mmio_req_ready            := b.io.mmio.req.ready

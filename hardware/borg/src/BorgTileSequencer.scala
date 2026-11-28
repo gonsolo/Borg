@@ -12,6 +12,8 @@ import chisel3.util._
 class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
   val start = Input(Bool())
   val fsm   = Output(UInt(5.W))
+  val traceTile  = Output(UInt(32.W))   // tile y, x
+  val traceState = Output(UInt(32.W))   // the draw whose state the registers hold
   val done  = Output(Bool())
   val busy  = Output(Bool())
   // Toggled by the wrapper once per frame; indexes the per-buffer dirty bits.
@@ -101,6 +103,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   val stateCache = Reg(Vec(2, UInt(stateBits.W)))
   val triState   = RegInit(0.U(stateBits.W))
   val curState   = RegInit(0.U(stateBits.W))
+  io.traceTile  := Cat(tileY, tileX)
+  io.traceState := curState
   val resumeTri  = RegInit(false.B)      // the shader reload under way is a state switch
   val savedPage  = RegInit(0.U(1.W))
   // The fragment shader in IMEM this pass: a state switch to the same one skips the reload.

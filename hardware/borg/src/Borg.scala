@@ -10,6 +10,15 @@ import hutt.HuttBus
 /** The shader processor's ports: a single-outstanding 10-bit MMIO bus whose reads and writes
   * respond one cycle after `req.fire`, and the GPU memory port.
   */
+/** What the units do this cycle, for the direct simulator's timeline; FPGA and ASIC tops leave it open. */
+class BorgTraceIO extends Bundle {
+  val issue = new IssueStatsIO
+  val fsm   = UInt(23.W)   // as perf_issue's fsm word: core, flusher, DMA busy; binner; sequencer
+  val busy  = Bool()       // the sequencer runs a list or draw
+  val tile  = UInt(32.W)
+  val draw  = UInt(32.W)
+}
+
 class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
   val mmio = Flipped(new HuttBus(10))
 
@@ -22,6 +31,7 @@ class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
   */
 class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val io = IO(new BorgIO(cfg))
+  val trace = IO(Output(new BorgTraceIO))
   dontTouch(io)
 
   val bus = Wire(new BorgBusIO())
@@ -194,6 +204,11 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     // States: sequencer list, walker, walker binning, tile sequencer; binner; DMA, flusher, core busy.
     val fsm = Cat(core.io.status.running, flusher.io.busy, dma.io.busy, binner.io.fsm, sequencer.io.fsm)
     perfIssueRead := VecInit((issue :+ fsm) ++ tex ++ Seq.fill(7)(0.U(32.W)))(sel)
+    trace.issue := st
+    trace.fsm   := fsm
+    trace.busy  := running
+    trace.tile  := sequencer.io.traceTile
+    trace.draw  := sequencer.io.traceDraw
   }
 
   private def wireBus(): Unit = {

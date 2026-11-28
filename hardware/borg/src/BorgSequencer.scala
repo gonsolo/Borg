@@ -104,6 +104,8 @@ class SeqDmaIO(val cfg: BorgConfig) extends Bundle {
 
 class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
   val fsm = Output(UInt(16.W))
+  val traceTile = Output(UInt(32.W))
+  val traceDraw = Output(UInt(32.W))   // the running draw's state block
   val mmio = new SeqMmioIO(cfg)
   val binner = new SeqBinnerIO(cfg)
   val store = new SeqStoreIO
@@ -161,6 +163,7 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                wPartial :: wPartClear :: wResume :: wClearAll :: Nil) = Enum(14)
   private val wstate = RegInit(wIdle)
   io.fsm := Cat(p2.io.fsm, dw.io.fsm, wstate)
+  io.traceTile := p2.io.traceTile
 
   // Render list entries: state block and parameter block addresses (0 = none); a state address
   // of 0 ends the list. Every draw bins into the same bins, then Pass 2 renders every tile once.
@@ -170,6 +173,7 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val entry    = Reg(Vec(2, UInt(GpuMemIO.AddrBits.W)))   // state block, parameter block
   private val entryWord = RegInit(0.U(1.W))
   private val lastState = RegInit(0.U(GpuMemIO.AddrBits.W))      // the state block the registers hold
+  io.traceDraw := Mux(p2.io.busy, p2.io.traceState << 2, lastState)
   private val anyDraw  = RegInit(false.B)                         // Pass 1 has run this render
   private val afterPlay = RegInit(wIdle)
   private val entryDesc = Wire(new DMADescriptor)
