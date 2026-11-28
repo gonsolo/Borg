@@ -48,7 +48,7 @@ int main(void) {
   for (int s = 0; s < 4; s++) sigaction((int[]){SIGINT, SIGTERM, SIGHUP, SIGPIPE}[s], &sa, NULL);
   if (ftdi_set_bitmode(f, 0xff, BITMODE_RESET) < 0 || ftdi_set_bitmode(f, 0xff, BITMODE_SYNCFF) < 0)
     return fail(f, "sync FIFO mode");
-  ftdi_set_latency_timer(f, 2);
+  ftdi_set_latency_timer(f, 1);
   ftdi_setflowctrl(f, SIO_RTS_CTS_HS);
   ftdi_read_data_set_chunksize(f, 1 << 16);
   ftdi_write_data_set_chunksize(f, 1 << 16);
