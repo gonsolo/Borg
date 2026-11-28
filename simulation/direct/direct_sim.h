@@ -54,6 +54,13 @@ public:
   // controller takes about this long per word through the SDRAM backend.
   uint32_t read_latency  = 6;
   uint32_t write_latency = 3;
+  uint32_t jitter = 0;
+  uint64_t jseed = 1;
+  uint32_t extra() {
+    if (!jitter) return 0;
+    jseed = jseed * 6364136223846793005ull + 1442695040888963407ull;
+    return (uint32_t)(jseed >> 33) % (jitter + 1);
+  }
 
   explicit DirectSim(int shared_fd = -1, int device_fd = -1) {
     const int prot = PROT_READ | PROT_WRITE;
@@ -79,6 +86,9 @@ public:
     if (const char *t = getenv("DIRECT_TRACE")) sscanf(t, "%x:%x", &trace_lo, &trace_hi);
     // DIRECT_LATENCY=read:write (cycles): how long the memory takes; 0:0 is the test harness's.
     if (const char *t = getenv("DIRECT_LATENCY")) sscanf(t, "%u:%u", &read_latency, &write_latency);
+    // DIRECT_JITTER=n[:seed]: each access waits up to n cycles more, as DDR3 refresh and the board's
+    // arbitration do; the seed makes a run repeatable.
+    if (const char *t = getenv("DIRECT_JITTER")) sscanf(t, "%u:%llu", &jitter, (unsigned long long *)&jseed);
     if (const char *t = getenv("DIRECT_TIMELINE")) {
       char path[4096];
       snprintf(path, sizeof path, "%s", t);
@@ -146,21 +156,21 @@ public:
         w16(gaddr, (uint16_t)v.gpu_wdata);          // first word, as the SoC backend does
         uint32_t n = v.gpu_wlen;
         if (n > 1) { grem = n - 1; gaddr += 2; v.gpu_waccept = 1; gstate = SAMPLE; }
-        else       { gdelay = write_latency; gstate = DELAY; }
+        else       { gdelay = write_latency + extra(); gstate = DELAY; }
         gread = false;
       } else if (v.gpu_req) {
         gaddr = v.gpu_addr & (MEM_BYTES - 1);
         nrd++; last_rd = gaddr; region_rd[gaddr >> 16]++;
         gdata = r32(gaddr);
         if (trace_lo <= gaddr && gaddr < trace_hi) fprintf(stderr, "[mem] rd %07x = %08x\n", gaddr, gdata);
-        gdelay = read_latency; gread = true; gstate = DELAY;
+        gdelay = read_latency + extra(); gread = true; gstate = DELAY;
       }
       break;
     case SAMPLE:  // wdata now holds the word the master advanced to
       w16(gaddr, (uint16_t)v.gpu_wdata);
       gaddr += 2;
       if (--grem > 0) v.gpu_waccept = 1;
-      else { gdelay = write_latency; gstate = DELAY; }
+      else { gdelay = write_latency + extra(); gstate = DELAY; }
       break;
     case DELAY:
       if (gdelay-- == 0) {
