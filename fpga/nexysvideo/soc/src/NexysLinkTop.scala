@@ -14,6 +14,7 @@ import soc.{Emit, GpuMemArbiter, GpuMemMig, HostLink, HuttBusSplit}
   * No CPU. Register offsets 0x400 and up reach LiteDRAM's calibration registers.
   */
 class NexysLinkTop extends RawModule with NexysBoard {
+  override def videoMode = soc.VideoMode.Panel800
   val borgReset = resetIn(clkGen.io.clk25, !locked || usbLost)
 
   rx.deqClock := clkGen.io.clk25; rx.deqReset := borgReset

@@ -6,7 +6,7 @@ package nexysvideo
 import chisel3._
 import chisel3.util._
 import chisel3.experimental.{Analog, attach}
-import soc.{AsyncFifo, LiteDramMigUi, MigScanout, MigUiArbiter, MigUi, UsbFifo}
+import soc.{AsyncFifo, LiteDramMigUi, MigScanout, MigUiArbiter, MigUi, UsbFifo, VideoMode}
 
 class IOBUF extends ExtModule {
   val IO = chisel3.IO(Analog(1.W))
@@ -23,6 +23,8 @@ class IOBUF extends ExtModule {
 trait NexysBoard { self: RawModule =>
   /** Where the scan-out reads its descriptor in the DDR3: Borg's BORG_SCANOUT_SPI (hardware/rdl/layout.txt). */
   def scanoutDesc: Long = 0x8000000L
+  /** The HDMI timing. 640x480 runs on clk125; the panel's 32.5 MHz gets its own MMCM (five clocks a pixel). */
+  def videoMode: VideoMode = VideoMode.Vga640
 
   val clk        = IO(Input(Clock()))
   val cpu_resetn = IO(Input(Bool()))
@@ -148,21 +150,35 @@ trait NexysBoard { self: RawModule =>
     prog_siwun := p.siwuN
   }
 
+  val (pixClock, pixLocked) = if (videoMode == VideoMode.Vga640) (clkGen.io.clk125, locked) else {
+    require(videoMode == VideoMode.Panel800)
+    val pixMmcm = Module(new MMCME2_BASE(inPeriod = 40.0, mult = 26.0, div0 = 4.0, div1 = 26, div2 = 26))   // 650 MHz VCO
+    val pixFb   = Module(new BUFG)
+    val pixBuf  = Module(new BUFG)
+    pixMmcm.CLKIN1  := clkGen.io.clk25
+    pixMmcm.RST     := !locked
+    pixMmcm.PWRDWN  := false.B
+    pixFb.I         := pixMmcm.CLKFBOUT
+    pixMmcm.CLKFBIN := pixFb.O
+    pixBuf.I        := pixMmcm.CLKOUT0
+    (pixBuf.O, locked && pixMmcm.LOCKED)
+  }
+
   // The DDR3 serves Borg and the scan-out, which goes first.
   val gpuMig = Wire(new MigUi)
   withClockAndReset(dram.user_clk, dram.user_rst) {
     val arb  = Module(new MigUiArbiter)
-    val scan = Module(new MigScanout(scanoutDesc))
+    val scan = Module(new MigScanout(scanoutDesc, videoMode))
     arb.io.a <> gpuMig
     arb.io.b <> scan.io.mig
-    scan.io.pixClock := clkGen.io.clk125
-    scan.io.pixReset := resetIn(clkGen.io.clk125, !locked)
+    scan.io.pixClock := pixClock
+    scan.io.pixReset := resetIn(pixClock, !pixLocked)
     val ui = Module(new LiteDramMigUi)
     ui.io.ui <> arb.io.mig
     ui.io.initDone := dram.init_done
     dram.connect(ui.io.dram)
 
-    withClockAndReset(clkGen.io.clk125, scan.io.pixReset) {
+    withClockAndReset(pixClock, scan.io.pixReset) {
       val outs = (0 until 4).map { i =>
         val ser = Module(new TmdsSerializer)
         ser.io.en   := scan.io.tick
