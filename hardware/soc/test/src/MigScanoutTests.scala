@@ -8,9 +8,9 @@ import chisel3.simulator.EphemeralSimulator._
 import utest._
 
 /** One clock for both sides: the descriptor, the line fetches and the pixels' places. */
-class MigScanoutRig extends Module {
+class MigScanoutRig(mode: VideoMode = VideoMode.Vga640) extends Module {
   val io = chisel3.IO(new MigScanoutIO)
-  val s  = Module(new MigScanout(0x800))
+  val s  = Module(new MigScanout(0x800, mode))
   io <> s.io
   s.io.pixClock := clock
   s.io.pixReset := reset.asBool
@@ -19,9 +19,11 @@ class MigScanoutRig extends Module {
 object MigScanoutTests extends TestSuite {
   // Linear: a row every `pitch` bytes. Tiled: Borg's 4x4 tiles of 64 bytes, a row of tiles every
   // `pitch` bytes, a tile's rows 16 bytes apart.
-  def picture(tiled: Boolean): Unit =
-      simulate(new MigScanoutRig) { dut =>
-        val (w, h, base) = (8, 480, 0x10000L)
+  // Rows 0-3 of the picture, shown `k` times larger: `lines` screen lines are checked.
+  def picture(tiled: Boolean, mode: VideoMode = VideoMode.Vga640, w: Int = 8, h: Int = 480, k: Int = 1): Unit =
+      simulate(new MigScanoutRig(mode)) { dut =>
+        val base = 0x10000L
+        val lines4 = 4 * k
         val pitch = if (tiled) (w / 4) * 64L else 64L
         def at(x: Int, y: Int): Long =
           if (tiled) base + (y >> 2) * pitch + (x >> 2) * 64 + (y & 3) * 16 + (x & 3) * 4 else base + y * pitch + 4 * x
@@ -42,8 +44,9 @@ object MigScanoutTests extends TestSuite {
         val rq = scala.collection.mutable.Queue[(Long, BigInt)]()
         var cycle = 0L
         var (hc, vc, frame, checked) = (0, 0, 0, 0)
-        val x0 = (640 - w) / 2
-        while (frame < 1 || vc < 3) {
+        val x0 = (mode.w - w * k) / 2
+        val y0 = (mode.h - h * k) / 2
+        while (frame < 1 || vc < y0 + lines4 - 1) {
           val rdy = rnd.nextInt(3) != 0
           m.app_rdy.poke(rdy.B)
           val due = rq.headOption.exists(_._1 <= cycle)
@@ -55,23 +58,26 @@ object MigScanoutTests extends TestSuite {
             rq.enqueue((cycle + 8 + rnd.nextInt(12), lines(a >> 3)))
           }
           if (dut.io.tick.peek().litToBoolean) {
-            if (frame == 1 && hc < 640) {
+            if (frame == 1 && hc < mode.w && vc >= y0) {
               val rgb  = dut.io.rgb.peek().litValue.toLong
-              val want = if (hc >= x0 && hc < x0 + w) pixel(hc - x0, vc) else 0L
+              val want = if (hc >= x0 && hc < x0 + w * k) pixel((hc - x0) / k, (vc - y0) / k) else 0L
               assert(rgb == want)
               checked += 1
             }
             hc += 1
-            if (hc == 800) { hc = 0; vc += 1; if (vc == 525) { vc = 0; frame += 1 } }
+            if (hc == mode.hTotal) { hc = 0; vc += 1; if (vc == mode.vTotal) { vc = 0; frame += 1 } }
           }
           dut.clock.step()
           cycle += 1
         }
-        assert(checked == 3 * 640)
+        assert(checked == (lines4 - 1) * mode.w)
       }
 
   val tests = Tests {
     test("a_centred_bgra8_picture_reaches_the_pixels") { picture(tiled = false) }
     test("a_tiled_picture_reaches_the_pixels_in_rows") { picture(tiled = true) }
+    test("a_160x96_picture_fills_the_panel_five_times_larger") {
+      picture(tiled = true, mode = VideoMode.Panel800, w = 160, h = 96, k = 5)
+    }
   }
 }
