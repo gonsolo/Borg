@@ -105,5 +105,27 @@ object HostLinkTests extends TestSuite {
         assert(dirtyPages(dut) == Set(0x1))
       }
     }
+    test("a_lost_mark_reports_every_page_once") {
+      simulate(new HostLink) { dut =>
+        dut.io.mmio.req.ready.poke(false.B)
+        dut.io.mmio.resp.valid.poke(false.B)
+        dut.io.mem.ready.poke(false.B)
+        dut.io.mem.waccept.poke(false.B)
+        dut.io.written.valid.poke(false.B)
+        dut.io.in.valid.poke(false.B)
+        dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+        dirtyPages(dut)
+        dut.io.written.valid.poke(true.B)
+        dut.io.written.bits.wlen.poke(2.U)
+        for (i <- 0 until 64) {                // a write every cycle on another page: the queue overflows
+          dut.io.written.bits.addr.poke(BigInt(0x8400000L + i * 0x2000L).U)
+          dut.clock.step()
+        }
+        dut.io.written.valid.poke(false.B)
+        dut.clock.step(300)
+        assert(dirtyPages(dut).size == 65536)
+        assert(dirtyPages(dut).isEmpty)
+      }
+    }
   }
 }

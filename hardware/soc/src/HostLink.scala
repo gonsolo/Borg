@@ -66,6 +66,9 @@ class HostLink(mmioBits: Int = 10) extends Module {
   val w      = io.written.bits
   marks.io.enq.valid := io.written.valid
   marks.io.enq.bits  := VecInit(w.addr(27, 12), (w.addr + (w.wlen << 1) - 1.U)(27, 12))
+  // A write the full queue could not take: the next readout reports every page dirty.
+  val lost     = RegInit(false.B)
+  val allDirty = RegInit(false.B)
   val mIdle :: mFirst :: mSecondRead :: mSecond :: Nil = Enum(4)
   val m      = RegInit(mIdle)
   val pages  = Reg(Vec(2, UInt(16.W)))
@@ -175,6 +178,8 @@ class HostLink(mmioBits: Int = 10) extends Module {
       }.elsewhen(cmdIs('S')) {
         send(1.U, 1, sCmd)
       }.otherwise {
+        allDirty := lost
+        lost := false.B
         state := sDirty
       }
     }
@@ -257,7 +262,7 @@ class HostLink(mmioBits: Int = 10) extends Module {
       wrEn   := true.B
       wrAddr := ridx
       ridx := ridx + 1.U
-      send(rdData, 4, Mux(ridx.andR, sCmd, sDirty))
+      send(Mux(allDirty, ~0.U(32.W), rdData), 4, Mux(ridx.andR, sCmd, sDirty))
     }
     is(sRead) {
       when(io.mem.ready) {
@@ -267,6 +272,7 @@ class HostLink(mmioBits: Int = 10) extends Module {
       }
     }
   }
+  when(marks.io.enq.valid && !marks.io.enq.ready) { lost := true.B }   // after the readout's clear
 }
 
 /** Masters in priority order onto one memory port; a grant lasts until the port's `ready`. */
