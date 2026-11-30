@@ -96,9 +96,10 @@ in the driver, an `atan2` vec4 case went from over 40 minutes to about two.
 - **Replay:** with `BORGC_REPLAY_DIR` set, the driver saves every shader's NIR;
   `borgc-replay` recompiles them in seconds, so a refactoring can be proven
   byte-identical.
-- **SPIR-V:** `borgc-cli` compiles a SPIR-V module offline, for example the
-  modules `vk-build-programs` writes for a CTS group. Comparing two builds over
-  them covers instructions the replay set lacks.
+- **SPIR-V:** `borgc-cli` compiles a SPIR-V module offline.
+  `scripts/borgc_spv_ab.py` runs it over the modules `vk-build-programs` writes
+  for a CTS group; comparing two builds that way covers instructions the replay
+  set lacks.
 - **Corpus:** `scripts/borgc_corpus/check.sh` reruns the CTS cases whose
   shaders reach borgc (graphics, and with `SET=compute` the compute set) and
   compares pass/fail and the compiled blobs with a reference.
