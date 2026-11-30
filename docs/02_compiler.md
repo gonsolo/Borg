@@ -20,9 +20,12 @@ the later steps cannot read it. The driver calls
 (`pipeline.rs`):
 
 1. **Survey.** Count instructions and decide whether push constants live in
-   the uniform window.
-2. **Selection** (`select.rs`). NIR instructions become Borg instructions on
+   the heap's push window.
+2. **Selection** (`select.rs`). NIR instructions become ISA v2 instructions on
    virtual registers. One selector serves vertex, fragment and compute shaders.
+   System values are named by their CSR, constants are placeholders, and
+   memory and texture accesses are borgc's own operations by word and
+   descriptor index, which later passes lower to addresses.
    Structured control flow maps onto the quad's execution mask (`cf.rs`):
    `if`/`else` become `EXPUSH`, `EXELSE` and `EXPOP`, and a loop branches back
    with `BRNZ` while `EXANY` still sees a lane in it. An `if` whose condition is
@@ -34,8 +37,7 @@ the later steps cannot read it. The driver calls
    several targets) or expand points to quads.
 4. **Optimisation.** Constants placed (below) and system values read once per
    block; then the address and immediate passes; then FMA fusion, scheduling for
-   register pressure, the RISC-V forms of compares, legalization and scheduling
-   for latency.
+   register pressure, legalization and scheduling for latency.
 5. **Assembly.** Fixed registers first (texture results in r20–r23, the
    per-vertex values `FATTR` writes, the outputs), then register allocation
    (`regalloc.rs`). When it does not fit, values are spilled to the lane's
@@ -53,7 +55,7 @@ loads sunk to their uses.
 | Entry, IR | `lib.rs` (vertex and fragment entry), `ir.rs` (`BorgInstr`, `Mnem`, `Program`, the `Comp` alias for a value's component), `state.rs` (`ShaderState`, `Selection`, and `Selector`, selection's own state), `config.rs` (environment, the driver's option word) |
 | Survey | `survey.rs` |
 | Selection | `select.rs`, `isel.rs` (one-opcode ops), `phis.rs` (phi webs), `cf.rs` (control-flow markers) |
-| Constants | `consts.rs` (`Consts`: presets and the window) |
+| Constants | `consts.rs` (`Consts`: presets and placeholders) |
 | Outputs | `epilogue.rs` |
 | Optimisation | `pipeline.rs` (the steps and the passes between them), `opt.rs` (dead code, fusion, scheduling), `legalize.rs` |
 | Assembly | `block.rs` (blocks, liveness, next use), `fixed.rs`, `regalloc.rs`, `spill.rs`, `legal.rs`, `emit.rs`, `encode.rs` |
@@ -65,9 +67,9 @@ loads sunk to their uses.
 A lane has 32 registers, and some are taken: the invocation IDs in r30/r31, the
 texture result block, compute's presets. Constants therefore do not live in
 registers for long. In a vertex or fragment shader selection gives each
-constant a word of the uniform window, and the immediates pass then builds every
-one in code near its uses (`ADDI`, `LUI` or both) or folds it into an
-instruction's immediate; ISA v2 instructions read no window operand. In a
+constant a placeholder, and the immediates pass then builds every one in code
+near its uses (`ADDI`, `LUI` or both) or folds it into an instruction's
+immediate. In a
 compute shader the most used constants become preset registers the driver
 fills, and the rest are built near each use.
 
