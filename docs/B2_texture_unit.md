@@ -10,7 +10,7 @@ RGBA16F textures of at most 256x256, one mip level, through four
 base-address registers that shared one size and one sampler. The comparison
 that motivated the new unit:
 
-| Limit                        | Legacy `FTEX`              | `TEX`                                      | Vulkan 1.0 |
+| Limit                        | Legacy `FTEX`              | `TEXD`                                     | Vulkan 1.0 |
 |------------------------------|----------------------------|--------------------------------------------|------------|
 | Size                         | square, power of two, 256  | any width/height/depth up to 4096          | 4096 (3D 256) |
 | Mipmaps                      | none                       | 13 levels, nearest/linear, LOD from the quad, bias, clamps | full chains |
@@ -24,40 +24,47 @@ that motivated the new unit:
 
 ## Instructions
 
-**`TEX rd, rs1, rs2, rs3`** (R4-type, funct2 2): sample with `u = rs1`,
-`v = rs2`; `rs3` names the register holding the **control word** (usually a
-uniform, `funct3 = 3`, from the fragment shader's constant window), read from
-the lowest active lane. The
-result's R, G, B, A go to `rd .. rd+3` (FP32; raw integers for integer
+The instructions are custom-1 R-types (`rv_i`); the shader passes the
+descriptors' addresses ([ISA v2](B8_isa_v2.md)).
+
+**`TEXS rs1, rs2`**: `rs1` = the sampler descriptor's address, `rs2` = the
+rest of the control word (below, bits 16 and up), kept for every `TEXD` after
+it.
+
+**`TEXD rd, rs1, rs2, rs3`**: sample the texture whose descriptor is at
+address `rs3`, with `u = rs1`, `v = rs2`, read from the lowest active lane.
+The result's R, G, B, A go to `rd .. rd+3` (FP32; raw integers for integer
 formats), in every active lane. All four lanes are sampled together, so the
 unit takes an implicit LOD from the quad's coordinates.
 
-**`TEXA rs1, rs2, rs3`** (R4-type, funct2 3): this lane's extra arguments,
-kept for every `TEX` after it: `rs1` = w (3D) or array layer (1D arrays use
-v, 2D arrays and cubes w), `rs2` = LOD (explicit) or bias, `rs3` = depth
-reference. For `texelFetch`, integers.
+**`TEXAD rs1, rs2, rs3`**: this lane's extra arguments, kept for every
+`TEXD` after it: `rs1` = w (3D) or array layer (1D arrays use v, 2D arrays
+and cubes w), `rs2` = LOD (explicit) or bias, `rs3` = depth reference. For
+`texelFetch`, integers.
 
-Control word:
+Control word (borgc's; bits 15:0 are its texture and sampler indices, which
+it turns into descriptor addresses, and `TEXS` takes the rest):
 
 | Bits  | Field                                                              |
 |-------|--------------------------------------------------------------------|
-| 7:0   | texture index into `TEX_DESC_BASE`                                  |
-| 15:8  | sampler index into `SAMPLER_DESC_BASE`                              |
-| 17:16 | operation: 0 sample, 1 fetch (`texelFetch`: integer u, v, TEXA layer and level), 2 gather, 3 size (`textureSize`) |
+| 7:0   | texture index into the texture table                                |
+| 15:8  | sampler index into the sampler table                                |
+| 17:16 | operation: 0 sample, 1 fetch (`texelFetch`: integer u, v, TEXAD layer and level), 2 gather, 3 size (`textureSize`) |
 | 19:18 | gather component                                                    |
-| 20    | depth compare against TEXA's reference                             |
-| 22:21 | LOD: 0 implicit (quad derivatives), 1 implicit + TEXA bias, 2 TEXA LOD, 3 query (`textureQueryLod`, with operation 0) |
+| 20    | depth compare against TEXAD's reference                            |
+| 22:21 | LOD: 0 implicit (quad derivatives), 1 implicit + TEXAD bias, 2 TEXAD LOD, 3 query (`textureQueryLod`, with operation 0) |
 | 26:23 | texel offset u (signed, -8..7)                                      |
 | 30:27 | texel offset v                                                      |
 | 31, 20:18 | 3D images only: texel offset w (sign in 31), in the gather and compare bits a 3D image cannot use |
 
 ## Descriptors
 
-Registers `TEX_DESC_BASE` (0x378) and `SAMPLER_DESC_BASE` (0x37C) point at
-the tables. Writing either makes the unit forget the one texture and one
-sampler descriptor it caches.
+Descriptors are plain memory: borgvk keeps them in a texture and a sampler
+table, whose addresses are words 1 and 2 of the draw's root table (CSR
+`root`). Writing `desc_flush` (0x378, once `TEX_DESC_BASE`) makes the unit
+forget the one texture and one sampler descriptor it caches.
 
-Texture descriptor, 16 words at `TEX_DESC_BASE + 64*index`:
+Texture descriptor, 16 words at `texture table + 64*index`:
 
 | Word | Contents                                                             |
 |------|----------------------------------------------------------------------|
@@ -67,7 +74,7 @@ Texture descriptor, 16 words at `TEX_DESC_BASE + 64*index`:
 | 3    | tiled: bytes per array layer (all its levels); linear: bytes per row |
 | 4-15 | byte offset of level 1 .. 12 from the base                          |
 
-Sampler descriptor, 4 words at `SAMPLER_DESC_BASE + 16*index`:
+Sampler descriptor, 4 words at `sampler table + 16*index`:
 
 | Word | Contents |
 |------|----------|
@@ -85,7 +92,7 @@ min/max LOD and the levels, rounded for nearest mipmapping) and lambda itself
 with the sampler's bias, unclamped. No texel is read.
 
 **Size** (operation 3) answers `textureSize` and `textureQueryLevels`: with the
-integer level in TEXA's LOD it returns width and height (each `max(1, n >> level)`),
+integer level in TEXAD's LOD it returns width and height (each `max(1, n >> level)`),
 depth (3D, shifted) or layers (arrays and cubes, as stored: a cube has 6 per cube),
 and the number of levels, in the result block. The sampler descriptor and the
 component swizzle are not used.
@@ -114,7 +121,7 @@ layer, which is all Vulkan requires of linear images.
    w term only for 3D), `lod =
    log2(rho)` (a 65-entry table interpolated on 8 more mantissa bits,
    within 0.54/256 of the true log2; the bare table was 5.9/256 off). Plus
-   the sampler's and TEXA's bias, their sum clamped to +-15
+   the sampler's and TEXAD's bias, their sum clamped to +-15
    (`maxSamplerLodBias`), then to [min, max]. 1D arrays leave the layer (in
    v) out of rho. `lod <= 0` magnifies (level 0, mag
    filter); otherwise the nearest level is `ceil(lod + 0.5) - 1`, or two
@@ -145,7 +152,7 @@ layer, which is all Vulkan requires of linear images.
    which cannot be averaged, keep the corner's own-face texel, one of the
    three, which the spec's "may" allows. NEAREST clamps to the face's edge,
    as the spec requires; other address modes do not apply to cubes. The
-   face comes from TEXA's layer (0-5, +X -X +Y -Y +Z -Z); the direction's
+   face comes from TEXAD's layer (0-5, +X -X +Y -Y +Z -Z); the direction's
    major-axis projection to (face, s, t) is the compiler's.
 
 The sampler is two state machines. The setup reads the descriptors, takes
@@ -165,27 +172,31 @@ dispatch never sees texels from before the last write.
 
 ## Using it: a textured fragment shader
 
-    ; the texture and sampler descriptors in memory, and
-    TEX_DESC_BASE, SAMPLER_DESC_BASE = their tables
-    ; u21 (from DRAW_FS_CONST) = control word: texture 0, sampler 0, implicit LOD
-    FATTR r10, 0                   ; interpolate u into r13 ...
+    ; the texture and sampler descriptors in their tables, the tables'
+    ; addresses in words 1 and 2 of the root table
+    CSRRS r13, root                ; the root table
+    LW    r8, 4(r13)               ; texture 0's descriptor: the texture table
+    LW    r3, 8(r13)               ; sampler 0's: the sampler table
+    ADDI  r1, x0, 0                ; the rest: sample, implicit LOD (TEXS has no x0 form)
+    TEXS  r3, r1
+    FATTR r10, 0                   ; interpolate u into r9 ...
     FATTR r10, 1                   ; ... and v into r14 (see B1)
-    TEX   r20, r13, r14, u21       ; funct3 = 3: rs3 is a uniform
+    TEXD  r20, r9, r14, r8
     ; r20..r23 = RGBA
 
 `BorgDrawTests.renderToTexture` renders a triangle into an RGBA8 attachment,
-then draws a quad whose fragment shader samples that attachment with `TEX`,
+then draws a quad whose fragment shader samples that attachment,
 and checks that the second image equals the first pixel for pixel.
 
 ## Software
 
-- **borgc** (`mesa/src/borg/compiler/`) lowers a sample to `TEX r20, u, v,
-  ctl`. The control word carries the instruction's `texture_index` in bits
+- **borgc** (`mesa/src/borg/compiler/`) selects a sample as its own `TEX`
+  on a control word that carries the instruction's `texture_index` in bits
   7:0 and `sampler_index` in 15:8, plus the texture and sampler offsets of
-  an array indexed at run time (`IADD`, `IMUL` by 256). A control word of 0
-  is built in the shader as `FSTEP(FNEG(r30))` rather than pinned in a
-  constant register. R, G, B, A land in r20-r23, so r23 is a constant
-  register only in shaders that never sample.
+  an array indexed at run time. `tex_addresses` then turns it into `TEXS`
+  and `TEXD` with the descriptors' addresses from the root table, setting
+  the sampler only when it changes within a block. R, G, B, A land in
+  r20-r23.
 - **Descriptor indices** are the driver's: before borgc, borgvk replaces
   each texture and sampler deref by index k, entry k of the pipeline's list
   of (texture, sampler) descriptor slots. An array indexed at run time takes

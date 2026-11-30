@@ -1,6 +1,6 @@
 # borgc design notes
 
-Explanations that used to sit as comments in `mesa/src/borg/compiler/`, moved here verbatim. Each note names the function it was in and the code line it stood above; line numbers refer to mesa commit `5228f48941f`. The files have been split and reorganised since; [The Shader Compiler](02_compiler.md) has the current layout.
+Explanations that used to sit as comments in `mesa/src/borg/compiler/`, moved here verbatim. They predate the end of ISA v1 in borgc (November 2026): where they speak of window words, the pool, `FSTEP`, `ISEQ`, `IADD`-style names or role registers, borgc no longer has them. Each note names the function it was in and the code line it stood above; line numbers refer to mesa commit `5228f48941f`. The files have been split and reorganised since; [The Shader Compiler](02_compiler.md) has the current layout.
 
 
 ## lib.rs

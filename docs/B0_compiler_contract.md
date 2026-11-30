@@ -9,9 +9,11 @@ can happen after tapeout without re-deriving it from the RTL.
 The texture items are done: `FTEX` is gone, and borgc and borgvk use `TEX` and the descriptor tables (see
 [Texture sampling](#texture-sampling)).
 
-The source of truth for every encoding below is
-`hardware/borg/isa/opcodes` (riscv-opcodes format, fields in `fields.csv`);
-`make rdl` generates `borg_isa.h` and mill the decoder constants from it.
+The source of truth for every encoding below is `hardware/borg/isa/`: `rv_i`,
+`rv_zicsr` and `opcodes` (riscv-opcodes format, fields in `fields.csv`, CSRs in
+`csrs.csv`); `make rdl` generates `borg_isa.h` and mill the decoder constants
+from it. The ISA is v2 ([ISA v2](B8_isa_v2.md)): a RISC-V subset plus the GPU
+operations. Sections below that predate it say what changed.
 
 ## All shaders: program length and the instruction cache
 
@@ -52,39 +54,35 @@ What the driver must do:
   flushes the cache and the IMEM writes that follow are the prefill.
 - **Shader size:** done. The list builder (`list.rs`) stages each blob into
   a DRAM slot of `DRAW_VERT_SHADER_MAX_WORDS` (8188) words, and the blob
-  header counts instructions in 15 bits.
+  header counts instructions in 16 bits ([SPIR-B](spirb.md)).
 
 ## Fragment shaders
 
 ### Texture sampling
 
-Done (2026-09-25). `FTEX` and the legacy texture unit were removed; borgc
-emits `TEX` (R4-type, funct2 `2`) with its result in r20–r23 and a control
-word of 0 built in the shader, and keeps r23 out of the constant registers
-of any shader that samples. Encodings, the control word and the descriptor
-layouts: [Texture Unit](B2_texture_unit.md), whose "Software" section says
-what each piece does. funct2 `1` (the old `FTEX`) and funct7 `0x0C` (the
-one before it) are retired and decode as nothing.
-
-Still open in borgc: texture ops other than a plain implicit-LOD sample
-(`TEXA` bias/LOD, texelFetch, gather, compare, offsets), 3D/array/cube
-coordinates, and mapping more than one binding to descriptor indices.
+Done (2026-09-25). `FTEX` and the legacy texture unit were removed. Since
+ISA v2 a shader samples by descriptor address: `TEXS` sets the sampler and
+the rest of the control word, `TEXD` samples a texture, `TEXAD` sets the
+layer, LOD and depth reference of the next sample. The result is a group of
+four registers; borgc puts every result at r20–r23. Encodings, the control
+word and the descriptor layouts: [Texture Unit](B2_texture_unit.md), whose
+"Software" section says what each piece does.
 
 ### ZTEST: early per-fragment tests
 
-New instruction `ZTEST` (funct7 `0x40`, no operands; word `0x80000000`; C
-macro `BORG_INSTR_ZTEST(funct3)`, funct3 = 0) runs the configured
-depth/stencil test for the quad **at that point in the shader**, instead of
-after it (commit `9fd88e30`). It is how Borg implements SPIR-V's
+The instruction `ZTEST` (custom, no operands; `ztest` in `rv_i`) runs the
+configured depth/stencil test for the quad **at that point in the shader**,
+instead of after it (commit `9fd88e30`). It is how Borg can implement SPIR-V's
 `EarlyFragmentTests` execution mode: Borg computes fragment depth in the
-shader itself (r29), so "before the shader" becomes "at ZTEST".
+shader itself (the `out_depth` CSR), so "before the shader" becomes "at
+ZTEST". borgc does not emit it today.
 
 What the hardware does at ZTEST:
 
-- tests every lane's r29 against the tile buffer, per sample, and writes
+- tests every lane's depth against the tile buffer, per sample, and writes
   depth and stencil right then;
 - lanes that failed become helper invocations: they keep running (their
-  values still feed derivatives) but their STOREs are dropped;
+  values still feed derivatives) but their stores are dropped;
 - at the end of the shader, colour goes to exactly the samples that passed.
   There is no second test and no second stencil update.
 
@@ -95,15 +93,14 @@ Rules for the compiler:
   writes storage must still have its stores land for fragments that then
   fail the depth test. (The commit message for `9fd88e30` suggests using
   ZTEST for any side-effecting shader; that is wrong, follow this page.)
-- Emit it **once**, after the **final** write of r29 (the interpolated depth)
-  and before the first STORE. A second ZTEST in the same invocation is a
-  no-op.
+- Emit it **once**, after the **final** write of `out_depth` and before the
+  first store. A second ZTEST in the same invocation is a no-op.
 - Emit it at **top level**, never inside an EXPUSH/EXELSE/EXPOP region. ZTEST
   tests every lane of the quad, and a lane masked off by divergence has not
-  written its r29.
-- r29 writes after ZTEST are ignored. Under `EarlyFragmentTests` a shader
+  written its depth.
+- Depth writes after ZTEST are ignored. Under `EarlyFragmentTests` a shader
   depth write has no effect, so `FragDepth` stores can simply be dropped.
-- A discard (r25 write) after ZTEST is fine: depth and stencil were already
+- A discard (`discard` CSR write) after ZTEST is fine: depth and stencil were already
   written, which is what Vulkan specifies for early tests; the fragment's
   colour is dropped.
 - Outside a rasterized fragment (a shader started over MMIO, or a compute
@@ -112,24 +109,30 @@ Rules for the compiler:
 ### Side effects of helper and discarded lanes
 
 Handled in hardware; no compiler action needed, but worth knowing (commit
-`9fd88e30`). A STORE is dropped for any lane that has no covered sample (a
-helper invocation that exists only for derivatives), is outside the scissor,
-has been discarded (r25), or failed ZTEST. LOADs are **not** dropped, since
+`9fd88e30`). A store (`SW`) is dropped for any lane that has no covered sample
+(a helper invocation that exists only for derivatives), is outside the
+scissor, has been discarded, or failed ZTEST. Loads are **not** dropped, since
 derivatives of loaded values need them.
 
-The r25 kill register is sticky and does not stop execution, so code after a
+The `discard` CSR is sticky and does not stop execution, so code after a
 `discard` keeps running. Its stores are what this suppresses.
 
-### Fragment register ABI (unchanged, for reference)
+### Fragment ABI
 
-| Registers | Meaning                                                 |
-|-----------|---------------------------------------------------------|
-| r20–r23   | TEX result block when `rd = 20` (compiler convention)   |
-| r24       | alpha output (hasBlend builds)                          |
-| r25       | kill / discard (sticky, nonzero = discard)              |
-| r26–r28   | R, G, B output                                          |
-| r29       | depth output; tested by ZTEST or at the end             |
-| r30, r31  | pixel coordinates                                       |
+Since ISA v2 no register has a role; a fragment shader reads and writes CSRs
+(`csrs.csv`):
+
+| CSR                        | Meaning                                         |
+|----------------------------|-------------------------------------------------|
+| `out_c0`..`out_c3`         | colour output: R, G, B, A or raw words (write)  |
+| `out_depth`                | depth output; tested by ZTEST or at the end     |
+| `discard`                  | kill (sticky, nonzero = discard)                |
+| `sample_mask`              | read: coverage; write: output mask              |
+| `frag_x`, `frag_y`, `frag_z`, `inv_w` | pixel centre, depth, 1/w           |
+| `bary0`..`bary2`           | perspective-correct barycentrics                |
+
+The hardware still loads r30/r31 with the pixel coordinates; borgc reads them
+only in spill code.
 
 ## Compute shaders
 
@@ -138,37 +141,37 @@ The compute hardware (commits `05bfcab8`, `d1e87e14`, `48720a73`, `dff44909`,
 a lowering convention, each pinned by a hand-written ISA test in
 `BorgComputeTests` / `BorgCoreTestsD` that the compiler output should match.
 
-- **Invocation IDs:** r30 = `LocalInvocationIndex`, r31 = `LocalInvocationID`
-  packed `x | y << 10 | z << 20`, both raw integers. `WorkgroupID` x/y/z is in
-  uniforms u29/u30/u31 of page 0. `GlobalInvocationID`, and `NumWorkGroups`
-  (passed as a push constant), are ordinary integer arithmetic on these.
-- **Integer ALU:** IADD, ISUB, IMUL, ISHL, ISHR (arithmetic), ISRL
-  (logical, funct7 `0x4A`), IAND, IOR, IXOR, ISLT (signed), ISLTU (unsigned,
-  funct7 `0x4C`), ISEQ, I2F, F2I -- RV32I's SLL/SRA/SRL/SLT/SLTU. The
-  comparisons return 0/1, so they compose with BRZ/BRNZ/EXPUSH; the other
-  relations come from swapping operands or flipping branch polarity, as in
-  RV32I.
+- **Invocation IDs:** CSR `local_index` = `LocalInvocationIndex`, `local_id`
+  = `LocalInvocationID` packed `x | y << 10 | z << 20`, both raw integers, and
+  `group_id_x/y/z` = `WorkgroupID`. The hardware also loads r30/r31 with the
+  first two. `GlobalInvocationID`, and `NumWorkGroups` (passed as a push
+  constant), are ordinary integer arithmetic on these.
+- **Integer ALU:** RV32I with Zmmul, parts of Zbb and Zicond: `ADD`, `SUB`,
+  `MUL`, `SLL`, `SRA`, `SRL`, `AND`, `OR`, `XOR`, `SLT`, `SLTU`, their
+  immediate forms, `MIN[U]`/`MAX[U]`, `CZERO.EQZ/NEZ`, and `FCVT` between
+  integers and floats. The comparisons return 0/1, so they compose with
+  `BEQ`/`BNE` and `EXPUSH`.
 - **Colour output:** a RAW attachment (every Vulkan colour format but
-  R5G6B5/RGBA8/BGRA8 UNORM) takes packed words in r26/r27, and the shader
+  R5G6B5/RGBA8/BGRA8 UNORM) takes packed words in `out_c0`/`out_c1`, and the shader
   blends and masks against `TLD rd, k`; see
   [B3](B3_colour_formats.md) for the per-format packing.
-- **Derivatives:** `DDX`/`DDY` with rs2 = 0 are coarse (the quad's top
-  row / left column), with rs2 = 1 fine (each lane's own row / column):
+- **Derivatives:** `DDX`/`DDY` with `fine` = 0 are coarse (the quad's top
+  row / left column), with `fine` = 1 fine (each lane's own row / column):
   SPIR-V's DPdx/DPdxCoarse and DPdxFine, DerivativeControl being core.
+  borgc emits the coarse form for all three today.
 - **Private memory:** spills and dynamically indexed locals go through
-  `STORE` with rd = 1, which helper invocations still perform (Vulkan
-  exempts Function/Private storage); a plain `STORE` from a helper, a
-  discarded or an early-test-failed lane does nothing.
+  `SWS`, which helper invocations still perform (Vulkan exempts
+  Function/Private storage); a plain `SW` from a helper, a discarded or an
+  early-test-failed lane does nothing.
 - **Program size:** up to 16K words (14-bit PC with the instruction
-  cache). Branches are PC-relative: `BRZ`/`BRNZ` move by a signed 10-bit
-  offset (-512..511 words from the branch), `JMP` (funct7 `0x50`) by a signed
-  18-bit one, so a far conditional branch is a branch over a `JMP`. Code does
+  cache). Branches are PC-relative: `BEQ`/`BNE` reach 1024 words either way,
+  `JAL` 2^18, so a far conditional branch is a branch over a `JAL`. Code does
   not depend on where it is loaded.
 - **EXANY** is available wherever the execution mask is (every build), not
   only with compute: a fragment shader's divergent loop needs it too. Wafer
   now has compute (`BorgConfig.Wafer` no longer turns it off).
 - **Address space:** 32-bit byte addresses, RV32's address space, for
-  LOAD/STORE, the texture unit, the DMA, every base register and the memory
+  loads and stores, the texture unit, the DMA, every base register and the memory
   port (`GpuMemIO.AddrBits`). Address arithmetic wraps mod 2^32. A 32-bit
   register holds any address, so Vulkan's `maxStorageBufferRange` (2^27)
   and a 4096x4096 RGBA32F image (256 MiB) are addressable. A board decodes
@@ -176,7 +179,7 @@ a lowering convention, each pinned by a hand-written ISA test in
   VRAM window. The chip-to-chip link carries all 32 bits (a V.A request is
   a header plus `addr[15:0]` and `addr[31:16]`), so silicon behind a larger
   memory can reach it.
-- **BARRIER** (funct7 `0x3C`): **no register survives it.** Every value live
+- **BARRIER**: **no register survives it.** Every value live
   across a barrier must be spilled to a per-invocation memory slot before it
   and reloaded after it, with the slot address recomputed from r30/r31.
   Those two registers are the only ones safe unspilled, because they are
@@ -188,16 +191,15 @@ a lowering convention, each pinned by a hand-written ISA test in
   per-lane critical section of `EXPUSH`, load, the operation, store and
   `EXPOP`.)
 - **Divergent loops:** use `EXANY rd`, which writes 1 if any lane in the
-  current exec mask is still active, and branch on it with BRNZ. BRZ/BRNZ
-  only look at lane 0, so a per-lane loop counter must never drive the back
+  current exec mask is still active, and branch on it with `BNE`. A branch
+  only looks at lane 0, so a per-lane loop counter must never drive the back
   edge directly.
-- **Storage buffers (SSBOs):** leave `LS_BASE` at 0 and address with full
-  word indices. A 32-bit register reaches the whole GPU address space
-  (word indices up to 2^30), so each binding's base is a compiler-pinned
-  constant register added
-  to the element offset. That is the same pattern as v3d's
-  `QUNIFORM_SSBO_OFFSET`, and it allows any number of bindings. `LOAD rd, rs1`
-  reads `mem32[LS_BASE + (rs1 << 2)]`; `STORE rs1, rs2` writes it.
+- **Storage buffers (SSBOs):** each binding's base address and offset limit
+  are in a table the shader loads once (the root table's binding table in a
+  draw, `TABLE_BASE` in a compute job). An access is `LW`/`SW` at the base
+  plus the clamped offset, with the last 12 bits of a constant offset in the
+  immediate. That is the same pattern as v3d's `QUNIFORM_SSBO_OFFSET`, and it
+  allows any number of bindings.
 - **Memory ordering:** one quad at a time and every access stalls the core,
   so memory is sequentially consistent within a dispatch. Memory barriers
   can compile to nothing.
@@ -307,11 +309,9 @@ regenerating.
 
 Everything a compiler and driver need for draws (`DRAW_CFG` mode 1) is on
 its own page, [Geometry Front End](B1_geometry_front_end.md): the vertex
-stage ABI (`VertexIndex`/`InstanceIndex` in r30/r31, position in r0-r3,
-varyings via `SOUT`), the fragment ABI (barycentrics in r5-r7, `FATTR`,
-FragCoord), the constant windows in the uniform bank, and the registers.
-Legacy mode is unchanged, so nothing on this page is affected until the
-compiler targets it.
+stage ABI (`VertexIndex`/`InstanceIndex` in CSRs, position through
+`out_pos0`..`out_pos3`, varyings via `SOUT`), the fragment ABI (barycentrics
+in CSRs, `FATTR`, FragCoord) and the triangle record.
 
 ## The texture unit
 
@@ -324,7 +324,7 @@ descriptor layouts and an example.
 | Contract                         | Test                                                              |
 |----------------------------------|-------------------------------------------------------------------|
 | TEX descriptors, formats, LOD    | `BorgSamplerTests`, `BorgDrawQuadTests.render_to_texture_and_sample_it` |
-| borgc TEX encoding               | `encode.rs` test `tex_is_r4_type_funct2_2_with_the_control_word_in_rs3` |
+| borgc TEXD encoding              | `encode.rs` test `texd_is_custom_1_r4_with_the_descriptor_address_in_rs3` |
 | ZTEST stall, no register write   | `BorgCoreTestsC.ztest_stalls_until_done_and_writes_no_register`   |
 | Helper-lane store suppression    | `BorgCoreTestsC.helper_lane_stores_are_suppressed_loads_are_not`  |
 | ZTEST pass/fail/discard/stencil  | `BorgShaderDispatcherZTestTests` (7 tests, incl. 4× per-sample)   |

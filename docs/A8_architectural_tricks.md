@@ -45,6 +45,8 @@ Borg has no instruction cache, branch predictor, or memory controller for shader
 
 ## 9. Instruction-Level Uniform Overlays
 
+*ISA v1 only: ISA v2 dropped the overlay for immediates, loads and CSRs ([B8](B8_isa_v2.md)).*
+
 Usually, reading from a "Uniform" buffer (constants like transformation matrices or light colors) requires complex instruction encoding, extra addressing modes, or a dedicated load/store unit. Borg implements a clever hack: it uses the `funct3` bits in the standard FMA instruction to selectively "overlay" the Uniform buffer onto `rs1`, `rs2`, or `rs3`. This allows the shader to do math directly against uniform variables without expanding the instruction decoder or adding new opcodes.
 
 ## 10. Barebones MMIO & Shared Bus (No AXI)

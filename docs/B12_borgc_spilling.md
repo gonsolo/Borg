@@ -7,6 +7,8 @@ SWS. Replay: 1,330 -> 1,065 compiles; 4 compute shaders shrink (3,346 -> 2,811 w
 compute and the 2 refused fragment shaders compile. Step 6, one compile with late spilling, measured
 and refused (below); the ladders go with C instead. Step 5 of B10, items 1 and 2 of the
 borgc architecture list. B10's logical CFG (`block::Cfg`, dominators) is built for it.
+Since 2026-11-30 no operand is a window word: `legalize` is `copy_tex_results` alone, `legal.rs`
+checks registers and x0, and selection emits the RISC-V compare forms itself.
 
 ## Today
 

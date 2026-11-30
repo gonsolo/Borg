@@ -15,7 +15,7 @@ removed (see [The legacy path](#the-legacy-path)).
 | Fragment shader inputs  | 5 components + z, fixed layout      | `FATTR` of any component             | 64 components           |
 | Interpolation           | screen-linear (affine)              | perspective-correct                  | perspective-correct     |
 | Clipping                | none; w <= 0 breaks                 | exact, without clipping              | view volume             |
-| Vertex input            | fixed 8 words, pre-assembled        | vertex pulling with `LOAD`           | 16 attributes, indices, instancing |
+| Vertex input            | fixed 8 words, pre-assembled        | vertex pulling with `LW`             | 16 attributes, indices, instancing |
 | Topologies              | triangle list only                  | list, strip, fan, restart            | + points, lines         |
 | Triangles per render    | 31                                  | 65,535                               | unbounded (driver splits renders) |
 
@@ -25,8 +25,9 @@ A render is a **draw** walked by hardware (`BorgDrawWalker`). Primitive
 assembly (list, strip or fan, with optional 16- or 32-bit indices and
 primitive restart) gives every triangle three vertex indices. **One**
 vertex-shader run per triangle shades all three corners at once, one per SIMT
-lane, with `VertexIndex`/`InstanceIndex` in r30/r31. The shader fetches its
-own attributes with `LOAD` (vertex pulling), writes the clip-space position to
+lane, with `VertexIndex`/`InstanceIndex` in the CSRs `vertex_index` and
+`instance_index`. The shader fetches its own attributes with `LW` (vertex
+pulling), writes the clip-space position to
 the CSRs `out_pos0`..`out_pos3`, and writes varyings to the triangle's record in memory with a new
 store, `SOUT`. A fixed-function **setup program in ROM** (`BorgSetupRom`)
 turns the three clip-space positions into screen-space planes by inverting the
@@ -103,24 +104,24 @@ allows.
 
 ## Vertex stage
 
-| Register | At vertex-shader start                                     |
+| Where    | At vertex-shader start                                     |
 |----------|------------------------------------------------------------|
-| r30      | `VertexIndex` (integer)                                    |
-| r31      | `InstanceIndex` (integer)                                  |
-| u25-u31  | the constant window, loaded from `DRAW_VS_CONST` once per draw |
+| CSR `vertex_index` | `VertexIndex` (integer); also in r30             |
+| CSR `instance_index` | `InstanceIndex` (integer); also in r31         |
+| u25-u31  | the constant window, loaded from `DRAW_VS_CONST` once per draw (see [Constant windows](#records-and-the-uniform-bank)) |
 | `out_pos0..3` | output CSRs: clip-space X, Y, Z, W                      |
 
 Lanes 0-2 are the triangle's three corners; lane 3 is masked off. A
 single-lane build runs the shader three times. The shader reaches vertex
-buffers, push constants and uniform buffers through `LOAD`, with base
-addresses from its constant window. Varyings go to memory:
+buffers, push constants and uniform buffers through `LW`, with base
+addresses from the draw's root table (CSR `root`). Varyings go to memory:
 
-**`SOUT rs2, index`** (funct7 0x42) stores `rs2` as output component `index`
-of this invocation's corner, at `recordBase + 4*48 + 4*(3*index + corner)`:
-a component's three per-vertex values sit next to each other. The 10-bit
-index is split over the `rd` and `rs1` fields, as RISC-V S-type stores split
-theirs: bits 7:0 are the component, and bits 9:8 = k + 1 store corner k's lane
-only (0 stores every corner). Masked lanes store nothing.
+**`SOUT rs2, index`** (custom-2, `sout` in `rv_i`) stores `rs2` as output
+component `index` of this invocation's corner, at
+`recordBase + 4*48 + 4*(3*index + corner)`: a component's three per-vertex
+values sit next to each other. In the 10-bit index, bits 7:0 are the
+component, and bits 9:8 = k + 1 store corner k's lane only (0 stores every
+corner). Masked lanes store nothing.
 
 The shader runs once per triangle, not once per unique vertex, which Vulkan
 allows. Vertex-stage stores and atomics are the optional
@@ -229,17 +230,21 @@ coverage, per sample at 4x MSAA (the far plane's sample thresholds are the
 depth plane's with the signs swapped). Pixel centres are built in FP32, exact
 at any framebuffer size.
 
+A shader may read these registers directly, but borgc reads the values
+through the CSRs named below and keeps the registers reserved (r4 and r29
+always, r5-r7 while it reads the barycentrics, r10-r12 for `FATTR`).
+
 | Register | At fragment-shader start                                   |
 |----------|------------------------------------------------------------|
 | r1-r3    | `E0..E2`: the edge planes, unscaled (see [Watertight edges](#watertight-edges)) |
 | r4, r10  | `Zn = z_ndc` and `Zf = 1 - z_ndc`                           |
-| r5-r7    | perspective-correct barycentrics `λk = Ek / sum(E)`        |
-| r8       | `FragCoord.w = sum(E) * |1/det M| = 1/w`                    |
+| r5-r7    | perspective-correct barycentrics `λk = Ek / sum(E)`; CSR `bary0`..`bary2` |
+| r8       | `FragCoord.w = sum(E) * |1/det M| = 1/w`; CSR `inv_w`       |
 | r9       | clobbered                                                  |
 | r11-r14  | the depth at each MSAA sample, not written at one sample (see [Per-sample depth](#per-sample-depth)) |
-| r29      | `FragCoord.z`; the fragment's depth if the shader writes r29 |
-| r30, r31 | `FragCoord.xy`, the pixel centre                           |
-| u0-u19   | the triangle's record image: its planes (see below)        |
+| r29      | `FragCoord.z` (CSR `frag_z`); the fragment's depth unless the shader writes `out_depth` |
+| r30, r31 | `FragCoord.xy`, the pixel centre; CSR `frag_x`, `frag_y`    |
+| u0-u19   | the triangle's record image: its planes (see below); CSR `uniform0`+u |
 | u20-u31  | the constant window, loaded from `DRAW_FS_CONST` once per render |
 
 The noperspective barycentric of corner k is `Ek * Wk * |1/det M|`
@@ -284,13 +289,13 @@ At 4x MSAA the depth test uses each sample's own depth, not the centre's:
 the raster ROM computes `FragCoord.z + {d0, d1, -d1, -d0}` into r11-r14 from
 the depth plane's sample deltas (record words 17-18, already in framebuffer
 depth), and the dispatcher tests and stores sample s with its own value. If
-the shader writes r29 (`FragDepth`), that value is used for every sample.
+the shader writes `out_depth` (`FragDepth`), that value is used for every sample.
 Builds without blend or stencil write one depth per pixel (their tile writes
 are broadcast), and keep the centre's.
 
 At one sample (`SAMPLE_MASK_CFG` bit 6) every sample sits at the pixel centre
 and all four depths equal `FragCoord.z`, so the ROM halts before computing
-them: r11-r14 keep whatever they held and the depth test uses r29.
+them: r11-r14 keep whatever they held and the depth test uses the centre's depth.
 
 ### Sample masks and coverage in the shader
 
@@ -406,10 +411,10 @@ current draw's blocks played again before it continues.
 bit 0); 1-3 have their own base, format, clear colour and loadOp. Each tile
 is rendered **once per attachment** (twice for a RAW128 one, see
 [B3](B3_colour_formats.md)), clearing or loading that attachment, running
-every triangle and flushing to it. **`ATTIDX rd`** (funct7 0x48) returns the
+every triangle and flushing to it. The CSR **`attachment`** holds the
 attachment the pass renders plus 4 x its slice, and the fragment shader
-writes that attachment's colour to r24/r26-r28 (a RAW format: its words to
-r26, r27). Depth and stencil are the same in every
+writes that attachment's colour to `out_c0`..`out_c3` (a RAW format: its
+words to `out_c0`, `out_c1`). Depth and stencil are the same in every
 pass and are stored in the last; the occlusion count is taken in the first.
 Like multi-pass MSAA, a fragment shader's stores would run once per
 attachment, which the optional `fragmentStoresAndAtomics` feature (not
@@ -441,8 +446,9 @@ recompiles the vertex stage with the extra outputs only if the fragment
 stage reads `gl_PointCoord`. Lines are not built.
 
 **Constant windows.** The vertex constant window is u25-u30 and the fragment
-one u20-u30: `Borg.scala` never lets the DMA write u31, which stays
-reserved, so borgc stops one word short of the register-file layout.
+one u20-u30: `Borg.scala` never lets the DMA write u31. Since ISA v2 a
+shader reads a window word only with `CSRRS rd, uniform0 + u`; borgc builds
+every constant in code instead, so borgvk stages empty windows.
 
 ## Records and the uniform bank
 
@@ -503,6 +509,12 @@ on every configuration. All addresses are GPU byte addresses.
 - The fragment constant window, 12 words: here word 0 = 0.0.
 - Room for the records: `triangles << record_shift` bytes at
   `SEQ_SETUP_BASE`, plus the bin table and the framebuffer as usual.
+
+The listings below are ISA v1, from before the migration ([B8](B8_isa_v2.md)):
+in v2 the window words are `CSRRS` reads of `uniform0 + u`, the loads are
+`LW`, the integer ops `ADD`/`MUL`, the position goes out with `CSRRW` to
+`out_pos0`..`out_pos3`, and the colour to `out_c0`..`out_c2`.
+`BorgDrawTests.DrawRig` holds the current programs.
 
 **Vertex shader** (varying `k` = `SOUT` index `k`):
 

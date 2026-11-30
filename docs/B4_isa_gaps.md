@@ -2,7 +2,8 @@
 
 Status: written 2026-10-06 from `hardware/borg/src/Instructions.scala`, `BorgLane.scala` and
 `mesa/src/borg/compiler/lib.rs`. It is a reading of those files, not a hardware measurement; the
-claims marked *(to verify)* have not been checked against the RTL.
+claims marked *(to verify)* have not been checked against the RTL. It describes ISA v1; ISA v2
+([B8](B8_isa_v2.md)) closed most of these gaps, and its instructions are the current ones.
 
 The ISA grew one demo at a time. Its special-function set is `FRCP`, `FRSQ` and `FSRGB`; `FSTEP`
 is the only comparison. Everything a shader does beyond that, `borgc` builds from these pieces or

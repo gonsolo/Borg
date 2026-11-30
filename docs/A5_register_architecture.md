@@ -4,6 +4,9 @@ A Design Document for the Borg FP16 Shader Processor
 
 Andreas Wendleder — April 2026
 
+> A design record of ISA v1's register roles and uniform window. ISA v2 has neither: system
+> values and outputs are CSRs, constants are immediates ([ISA v2](B8_isa_v2.md)).
+
 ---
 
 ## Table of Contents

@@ -21,14 +21,14 @@ at [2:0], [5:3], [8:6]) take:
 
 | Code | Format    | Bytes/pixel | Tile bytes | Written from | Blended by |
 |------|-----------|-------------|------------|--------------|------------|
-| 0    | R5G6B5    | 2  | 32  | r26-r28 (FP) | `BorgBlend` |
-| 1    | R8G8B8A8  | 4  | 64  | r24, r26-r28 | `BorgBlend` |
-| 2    | B8G8R8A8  | 4  | 64  | r24, r26-r28 | `BorgBlend` |
-| 3    | RAW32     | 4  | 64  | r26, raw     | the shader |
-| 4    | RAW16     | 2 (bytes 0-1 of r26) | 32 | r26 | the shader |
-| 5    | RAW8      | 1 (byte 0 of r26)    | 16 | r26 | the shader |
-| 6    | RAW64     | 8 (r26, then r27)    | 128 | r26, r27 | the shader |
-| 7    | RAW128    | 16, in two passes    | 256 | r26, r27 per slice | none required |
+| 0    | R5G6B5    | 2  | 32  | `out_c0`-`out_c2` (FP) | `BorgBlend` |
+| 1    | R8G8B8A8  | 4  | 64  | `out_c0`-`out_c3` | `BorgBlend` |
+| 2    | B8G8R8A8  | 4  | 64  | `out_c0`-`out_c3` | `BorgBlend` |
+| 3    | RAW32     | 4  | 64  | `out_c0`, raw | the shader |
+| 4    | RAW16     | 2 (bytes 0-1 of `out_c0`) | 32 | `out_c0` | the shader |
+| 5    | RAW8      | 1 (byte 0 of `out_c0`)    | 16 | `out_c0` | the shader |
+| 6    | RAW64     | 8 (`out_c0`, then `out_c1`) | 128 | `out_c0`, `out_c1` | the shader |
+| 7    | RAW128    | 16, in two passes    | 256 | `out_c0`, `out_c1` per slice | none required |
 
 Byte 0 is at the lowest address, and a tile is 4x4 pixels in row-major order,
 the texture unit's tiled layout. So an attachment can be sampled with
@@ -47,15 +47,17 @@ UNORM attachment's accumulator survives the clear between MSAA passes.
 
 ## The shader side
 
-- **Output.** For a RAW attachment the dispatcher stores r26 (and r27) as
-  they are: no conversion, no blending, no colour write mask.
-- **`TLD rd, k`** (funct7 `0x4E`, `k` in funct3) returns word `k` of this
+- **Output.** The shader writes its colour to the CSRs `out_c0`..`out_c3`
+  (R, G, B, A, or raw words). For a RAW attachment the dispatcher stores
+  `out_c0` (and `out_c1`) as they are: no conversion, no blending, no colour
+  write mask.
+- **`TLD rd, k`** (custom-1, `k` in its `fine` bit) returns word `k` of this
   lane's destination, the attachment's current value at the pixel. The
   dispatcher reads it for each lane before the fragment shader starts, and
   only for a RAW attachment. Quads of one triangle cover distinct pixels, and
   the next triangle starts only once this one is written, so the word cannot
   go stale. `ZTEST` writes only depth and stencil.
-- **`ATTIDX rd`** returns attachment + 4 x slice: a RAW128 attachment
+- **The CSR `attachment`** holds attachment + 4 x slice: a RAW128 attachment
   renders twice, slice 0 writing bytes 0-7 and slice 1 bytes 8-15.
 
 The compiler therefore does per format:

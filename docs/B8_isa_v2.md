@@ -4,8 +4,9 @@ Status: specification agreed 2026-10-22; on `feat/isa-v2-step1` steps 1-12 and 1
 13 and 14 deferred, 16 open. The v1 forms are gone: opcodes 0x00 and 0x04 hold only HALT, the all-zero
 word, which RISC-V reserves as illegal. The setup and raster ROMs read the triangle's words as
 the CSRs `uniform0..31` (0x840), which go through the window's read port. An 8-bit tile's multi-pass resolve averages an sRGB attachment's stored codes. The private window below is not built: borgc keeps local
-arrays in registers and does not spill shaders that need helper lanes, so nothing uses it yet. The current ISA (v1) is
-`hardware/borg/isa/opcodes`; the facts about it below come from the RTL as of `dbc19e0d`. The
+arrays in registers and does not spill shaders that need helper lanes, so nothing uses it yet. The ISA today is v2 only
+(`hardware/borg/isa/rv_i`); its GPU operations lost the `.v2` suffix on 2026-11-30. The facts
+about v1 below come from the RTL as of `dbc19e0d`. The
 pipeline that follows it is B9.
 
 ## Goals
@@ -143,7 +144,9 @@ a polynomial on `FMA`. A hardware `SIN`/`COS` is added only if measurements ask 
 ## Registers
 
 32 registers of 32 bits per lane; `x0` reads as zero. **No register has a role.** The hardware
-reads and writes registers only where an instruction names them.
+reads and writes registers only where an instruction names them. One v1 habit remains: `BorgCore` still
+loads r30/r31 with the invocation IDs or the pixel centre, and borgc's spill code reads them;
+everything else uses the CSRs.
 
 | v1 fixed role | v2 |
 |---|---|

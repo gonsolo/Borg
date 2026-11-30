@@ -32,11 +32,12 @@ program.
 
 ## Instruction Format
 
-Every instruction is a 32-bit word in RISC-V's R-type or R4-type layout.
-R-type operations use funct7 to select the operation; R4-type instructions
-(FMA, TEX, TEXA) use rs3 as the third source operand. The `f3` field selects
-which operand, if any, is read from the uniform window. The encodings are
-defined in one file, described under
+Every instruction is a 32-bit RISC-V word ([ISA v2](B8_isa_v2.md)): the base
+instructions in RISC-V's own formats, the GPU operations in the custom-0..3
+opcode spaces, R4-type ones (`FMADD.S`, `TEXD`, `TEXAD`) with rs3 as the third
+source operand. Every operand is a register or an immediate; values the
+hardware provides or consumes (the pixel position, the outputs, the root
+table) are CSRs. The encodings are defined in a few files, described under
 [Instruction Set Architecture](#instruction-set-architecture) below.
 
 Here is how the decoder extracts these fields from the fetched instruction:
@@ -121,24 +122,28 @@ iteration.  `FrcpPrecisionTests` guards the 2.5 ULP bound against regressions.
 
 ## Instruction Set Architecture
 
-Beyond the FMA family, the ISA has integer arithmetic, shifts and compares;
-conversions between integer, FP32 and FP16; derivatives across the quad
-(`DDX`, `DDY`); memory access (`LOAD`, `STORE`); texture sampling (`TEX`,
-`TEXA`); the execution mask of the quad (`EXPUSH`, `EXELSE`, `EXPOP`,
-`EXANY`); PC-relative branches (`BRZ`, `BRNZ` by a signed 10-bit word offset,
-`JMP` by 18 bits); `BARRIER` for compute; and the draw front end's varyings
-(`SOUT`, `FATTR`).
+The ISA is a RISC-V subset: RV32I with Zmmul, parts of Zbb, Zicond, Zfinx
+(FP32 in the integer registers) with Zhinxmin's conversions, Zaamo and Zacas
+atomics, and `CSRRS`/`CSRRW` on the system-value CSRs. The GPU operations
+add the special functions (`FRCP`, `FRSQ`, `FEXP2`, `FLOG2`), derivatives
+across the quad (`DDX`, `DDY`), texture sampling by descriptor address
+(`TEXS`, `TEXD`, `TEXAD`), the tile read (`TLD`), `ZTEST`, the raster step
+(`RAST`), the draw front end's varyings (`SOUT`, `FATTR`), the helper-lane
+store `SWS`, the execution mask of the quad (`EXPUSH`, `EXELSE`, `EXPOP`,
+`EXANY`) and `BARRIER` for compute. Branches are RISC-V's (`BEQ`..`BGEU`,
+`JAL`).
 
-The ISA is defined in one file, `hardware/borg/isa/opcodes`, in the format of
-the RISC-V riscv-opcodes project: a name, the operand fields from `fields.csv`,
-and the fixed bits. Every bit of a word is either an operand or fixed, and the
-generator rejects overlapping encodings:
+The ISA is defined in `hardware/borg/isa/`: `rv_i` (the instructions),
+`rv_zicsr`, `opcodes` (the `HALT` pseudo-op, the all-zero word) and
+`csrs.csv`, in the format of the RISC-V riscv-opcodes project: a name, the
+operand fields from `fields.csv`, and the fixed bits. Every bit of a word is
+either an operand or fixed, and the generator rejects overlapping encodings:
 
 ```
-fadd    rd rs1 rs2 f3       31..25=0x00 6..0=0x00
-fmadd   rd rs1 rs2 rs3 f3   26..25=0 6..0=0x04
-tex     rd rs1 rs2 rs3 f3   26..25=2 6..0=0x04
-brnz    rs1 offset f3       31..25=0x28 6..0=0x00
+add     rd rs1 rs2 31..25=0  14..12=0 6..2=0x0C 1..0=3
+fmadd.s   rd rs1 rs2 rs3 rm 26..25=0 6..2=0x10 1..0=3
+texd    rd rs1 rs2 rs3 26..25=0 14..12=0 6..2=0x0A 1..0=3
+expush    rs1 31..25=0 24..20=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
 ```
 
 `scripts/isa_gen.py` generates the Scala decoder constants (`Opcodes.scala`,
