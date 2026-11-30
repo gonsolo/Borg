@@ -5,6 +5,18 @@
 ![FPGA](../../workflows/fpga/badge.svg)
 [![DOI](.github/badges/zenodo-doi.svg)](https://doi.org/10.5281/zenodo.21189252)
 
+## News
+
+- **2026-11-27** — borgvk passes the full Vulkan CTS 1.4.7.1 on Borg on the Nexys Video board:
+  3,215,469 cases, 0 failures (194,155 Pass, the rest NotSupported or allowed warnings), with two
+  test fixes pending upstream ([#664](https://github.com/KhronosGroup/VK-GL-CTS/pull/664),
+  [#665](https://github.com/KhronosGroup/VK-GL-CTS/pull/665)). Tagged `vk-conformance-2026-11-27` in
+  [Borg](https://github.com/gonsolo/Borg/tree/vk-conformance-2026-11-27),
+  [mesa](https://github.com/gonsolo/mesa/tree/vk-conformance-2026-11-27) and
+  [VK-GL-CTS](https://github.com/gonsolo/VK-GL-CTS/tree/vk-conformance-2026-11-27).
+- **FOSDEM 2027** (Brussels, 30–31 January) — a stand with vkQuake running live on Borg on the Nexys Video.
+- **Vulkanised 2027** (Kortrijk, 8–10 February) — a poster and a Video Vault talk.
+
 ## Foundational workflow for an open-source GPU
 
 The Borg (**B**ring yer **O**wn **GR**aphics) project—supported by [NLnet](https://nlnet.nl/project/Borg)—is
