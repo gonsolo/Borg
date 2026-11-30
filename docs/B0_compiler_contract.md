@@ -183,12 +183,10 @@ a lowering convention, each pinned by a hand-written ISA test in
   re-derived on every trigger. Barriers must be in uniform control flow; a
   divergent one sets `COMPUTE_CTRL` bit 3 (barrier fault) rather than
   hanging.
-- **Atomics:** lower `atomicAdd` and friends as a per-lane critical section:
-  for each lane `i`, `EXPUSH(LocalInvocationIndex == i)`, then LOAD, the ALU
-  op and STORE, then `EXPOP`. Masked lanes perform no memory access at all,
-  so this is race-free. Without the mask, all four lanes read the same old
-  value and three of four updates are lost (see
-  `atomic_add_without_expush_loses_updates`).
+- **Atomics:** one RISC-V AMO instruction (`AMOADD.W` to `AMOCAS.W`); the
+  memory unit serves the lanes in turn. (Before ISA v2 they were lowered as a
+  per-lane critical section of `EXPUSH`, load, the operation, store and
+  `EXPOP`.)
 - **Divergent loops:** use `EXANY rd`, which writes 1 if any lane in the
   current exec mask is still active, and branch on it with BRNZ. BRZ/BRNZ
   only look at lane 0, so a per-lane loop counter must never drive the back
