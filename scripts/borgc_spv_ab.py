@@ -22,7 +22,7 @@ env = dict(os.environ, BORGC_VFETCH="1")
 
 
 def entries(path):
-    dis = subprocess.run(["spirv-dis", path], capture_output=True, text=True).stdout
+    dis = subprocess.run(["spirv-dis", path], capture_output=True, text=True, errors="replace").stdout
     return [(STAGES[m[1]], m[2]) for m in re.finditer(r'OpEntryPoint (\w+) %\w+ "([^"]+)"', dis) if m[1] in STAGES]
 
 
