@@ -106,7 +106,7 @@ object BorgTests extends TestSuite {
       case FMA(r3) => Opcodes.FMADD_S(rd, rs1, rs2, r3)
       case FNEG    => Instructions.FNEG(rs1, rd)
       case FMOV    => Instructions.FMOV(rs1, rd)
-      case FRCP    => Opcodes.FRCP_V2(rd, rs1)
+      case FRCP    => Opcodes.FRCP(rd, rs1)
     }
     instVal
   }

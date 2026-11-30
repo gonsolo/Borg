@@ -93,7 +93,7 @@ object BorgCoreRvTests extends TestSuite {
         resetCore(core)
         // r1 = 77; lane 0 masked off (r30 = lane x: 0, 1, 0, 1) for the second write.
         for ((w, i) <- Seq(ADDI(1, 0, 77), CSRRW(0, 1, Csr.OutC2), Opcodes.FCVT_W_S(5, 30, 1),
-                           Opcodes.EXPUSH_V2(5), CSRRW(0, 1, Csr.OutDepth), Opcodes.EXPOP_V2(),
+                           Opcodes.EXPUSH(5), CSRRW(0, 1, Csr.OutDepth), Opcodes.EXPOP(),
                            BigInt(0)).zipWithIndex) writeImem(core, i, w)
         core.io.control.start.poke(true.B); core.clock.step(1); core.io.control.start.poke(false.B)
         val seen = scala.collection.mutable.ArrayBuffer[(Int, Int, BigInt)]()
@@ -240,8 +240,8 @@ object BorgCoreRvTests extends TestSuite {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         // FRCP of 2; a masked-off EXPUSH skips the then arm; DDX of a uniform value.
-        val rd = run(core, Seq(FRCP_V2(3, 1), EXPUSH_V2(10), ADDI(6, 0, 1), EXELSE_V2(), ADDI(7, 0, 1), EXPOP_V2(),
-                               EXANY_V2(8), DDX_V2(9, 1, 1)), Map(1 -> u(0x40000000L), 6 -> 0, 7 -> 0, 9 -> 5, 10 -> 0))
+        val rd = run(core, Seq(FRCP(3, 1), EXPUSH(10), ADDI(6, 0, 1), EXELSE(), ADDI(7, 0, 1), EXPOP(),
+                               EXANY(8), DDX(9, 1, 1)), Map(1 -> u(0x40000000L), 6 -> 0, 7 -> 0, 9 -> 5, 10 -> 0))
         println(s"  rcp ${rd(3)} then ${rd(6)} else ${rd(7)} any ${rd(8)} ddx ${rd(9)}")
         utest.assert(math.abs(java.lang.Float.intBitsToFloat(rd(3).toInt) - 0.5f) < 1e-3f && rd(6) == 0 && rd(7) == 1 && rd(8) == 1 && rd(9) == 0)
       }

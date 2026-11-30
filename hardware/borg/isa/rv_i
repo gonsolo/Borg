@@ -100,22 +100,21 @@ texad   rs1 rs2 rs3 26..25=1 14..12=0 11..7=0 6..2=0x0A 1..0=3
 texs    rs1 rs2 31..25=0 14..12=1 11..7=0 6..2=0x0A 1..0=3
 # RAST: the draw front end's per-pixel planes, barycentrics and depths from the pixel centre.
 rast    rs1 rs2 31..25=0 14..12=4 11..7=0 6..2=0x0A 1..0=3
-# Custom-0..3 (B8 step 15), v1's special, attachment, geometry and control ops; named .v2 until
-# v1's go. Operand fields stay where v1 has them.
-frcp.v2   rd rs1 31..25=0 24..20=0 14..12=0 6..2=0x02 1..0=3
-frsq.v2   rd rs1 31..25=1 24..20=0 14..12=0 6..2=0x02 1..0=3
+# Custom-0..3 (B8 step 15): the special, attachment, geometry and control ops.
+frcp      rd rs1 31..25=0 24..20=0 14..12=0 6..2=0x02 1..0=3
+frsq      rd rs1 31..25=1 24..20=0 14..12=0 6..2=0x02 1..0=3
 fexp2     rd rs1 31..25=2 24..20=0 14..12=0 6..2=0x02 1..0=3
 flog2     rd rs1 31..25=3 24..20=0 14..12=0 6..2=0x02 1..0=3
-ddx.v2    rd rs1 fine 31..25=0 14..12=1 6..2=0x02 1..0=3
-ddy.v2    rd rs1 fine 31..25=1 14..12=1 6..2=0x02 1..0=3
+ddx       rd rs1 fine 31..25=0 14..12=1 6..2=0x02 1..0=3
+ddy       rd rs1 fine 31..25=1 14..12=1 6..2=0x02 1..0=3
 # TLD: the word in the rs2 field.
-tld.v2    rd fine 31..25=0 19..15=0 14..12=2 6..2=0x0A 1..0=3
-ztest.v2  31..25=0 24..15=0 14..12=3 11..7=0 6..2=0x0A 1..0=3
-sout.v2   rs2 index 31..25=0 14..12=0 6..2=0x16 1..0=3
-fattr.v2  rd aindex 31..25=0 14..12=1 6..2=0x16 1..0=3
+tld       rd fine 31..25=0 19..15=0 14..12=2 6..2=0x0A 1..0=3
+ztest     31..25=0 24..15=0 14..12=3 11..7=0 6..2=0x0A 1..0=3
+sout      rs2 index 31..25=0 14..12=0 6..2=0x16 1..0=3
+fattr     rd aindex 31..25=0 14..12=1 6..2=0x16 1..0=3
 sws       imm12hi rs1 rs2 imm12lo 14..12=2 6..2=0x16 1..0=3
-expush.v2 rs1 31..25=0 24..20=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
-exelse.v2 31..25=1 24..15=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
-expop.v2  31..25=2 24..15=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
-exany.v2  rd 31..25=3 24..15=0 14..12=0 6..2=0x1E 1..0=3
-barrier.v2 31..25=0 24..15=0 14..12=1 11..7=0 6..2=0x1E 1..0=3
+expush    rs1 31..25=0 24..20=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
+exelse    31..25=1 24..15=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
+expop     31..25=2 24..15=0 14..12=0 11..7=0 6..2=0x1E 1..0=3
+exany     rd 31..25=3 24..15=0 14..12=0 6..2=0x1E 1..0=3
+barrier    31..25=0 24..15=0 14..12=1 11..7=0 6..2=0x1E 1..0=3

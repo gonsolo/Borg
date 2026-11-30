@@ -32,8 +32,8 @@ object Instructions {
   def FNEG(rs1: Int, rd: Int): BigInt = FSGNJN_S(rd, rs1, rs1)
   def FMOV(rs1: Int, rd: Int): BigInt = FSGNJ_S(rd, rs1, rs1)
   /** fine = true: DPdxFine/DPdyFine (each lane's own row/column); else coarse. */
-  def DDX(rs1: Int, rd: Int, fine: Boolean = false): BigInt = DDX_V2(rd, rs1, if (fine) 1 else 0)
-  def DDY(rs1: Int, rd: Int, fine: Boolean = false): BigInt = DDY_V2(rd, rs1, if (fine) 1 else 0)
+  def DDX(rs1: Int, rd: Int, fine: Boolean = false): BigInt = Opcodes.DDX(rd, rs1, if (fine) 1 else 0)
+  def DDY(rs1: Int, rd: Int, fine: Boolean = false): BigInt = Opcodes.DDY(rd, rs1, if (fine) 1 else 0)
   /** BRZ rs1, offset: if rs1 == 0, jump by offset words from this instruction (-512..511). */
   def BRZ(rs1: Int, offset: Int): BigInt = BEQ(branch(rs1, offset), rs1, 0)
   def BRNZ(rs1: Int, offset: Int): BigInt = BNE(branch(rs1, offset), rs1, 0)
@@ -43,18 +43,18 @@ object Instructions {
   }
   def SMASK(rd: Int): BigInt = CSRRS(rd, 0, Csr.SampleMask)
   def ATTIDX(rd: Int): BigInt = CSRRS(rd, 0, Csr.Attachment)
-  def TLD(rd: Int, word: Int = 0): BigInt = { require(word < 2, s"TLD word $word"); TLD_V2(rd, word) }
+  def TLD(rd: Int, word: Int = 0): BigInt = { require(word < 2, s"TLD word $word"); Opcodes.TLD(rd, word) }
   def JMP(offset: Int): BigInt = {
     require(offset >= -(1 << 17) && offset < (1 << 17), s"JMP offset out of range: $offset")
     JAL(0, 4 * offset)
   }
   /** SOUT: store rs2 as output component `index` (packed into rs1:rd). */
-  def SOUT(rs2: Int, index: Int): BigInt = { indexFields(index); SOUT_V2(rs2, index) }
+  def SOUT(rs2: Int, index: Int): BigInt = { indexFields(index); Opcodes.SOUT(rs2, index) }
   /** FATTR: rd..rd+2 = component `index`'s per-vertex values (packed into rs2:rs1). */
   def FATTR(rd: Int, index: Int): BigInt = {
     require(rd <= 29, s"FATTR writes rd..rd+2, so rd <= 29: $rd")
     indexFields(index)
-    FATTR_V2(rd, index)
+    Opcodes.FATTR(rd, index)
   }
   // @doc:end
 

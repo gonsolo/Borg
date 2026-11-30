@@ -10,6 +10,7 @@ package borg
 private[borg] object BorgRasterRom {
   import Instructions._
   import Opcodes._
+  import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
   private def ld(rd: Int, k: Int): BigInt = CSRRS(rd, 0, Csr.Uniform0 + k)
   private def out(csr: Int, rs: Int): BigInt = CSRRW(0, rs, csr)
 

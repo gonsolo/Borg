@@ -65,6 +65,7 @@ private[borg] object BorgSetupRom {
   private val program: (Seq[BigInt], Seq[Int]) = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val uu = 1; val rOne = 2          // a uniform word read by CSR; 1.0
     val rS = Seq(3, 4, 5, 6, 7, 22)   // screen x, y of corners 0..2, on the long path
     val rW  = Seq(9, 10, 11);  val rX  = Seq(12, 13, 14); val rY = Seq(15, 16, 17)
@@ -85,7 +86,7 @@ private[borg] object BorgSetupRom {
     // (the bounding box), two give FP32 (det M scales the depth plane, D32_SFLOAT needs an ulp).
     // tmp must differ from negX when steps > 1.
     def rcp(x: Int, negX: Int, r: Int, tmp: Int, steps: Int = 1): Unit = {
-      p += FRCP_V2(r, x)
+      p += FRCP(r, x)
       for (_ <- 0 until steps) {
         p += FMADD_S(tmp, negX, r, rOne)
         p += FMADD_S(r, r, tmp, r)
@@ -388,7 +389,7 @@ private[borg] object BorgSetupRom {
       }
       p += FNEG(rs1 = w, rd = nw)
       // 1/W after one Newton step (the box) and after two (the snap and the depth plane).
-      p += FRCP_V2(r1, w)
+      p += FRCP(r1, w)
       p += FMADD_S(tmp, nw, r1, rOne); p += FMADD_S(r1, r1, tmp, r1)
       p += FMADD_S(tmp, nw, r1, rOne); p += FMADD_S(r2, r1, tmp, r1)
       val (magic, negMagic) = (21, 22)

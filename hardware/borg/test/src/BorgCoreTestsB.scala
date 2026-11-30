@@ -136,7 +136,7 @@ object BorgCoreTestsB extends TestSuite {
         def testFrcp(input: Float, expected: Float, label: String): Unit = {
           resetCore(core)
           writeReg(core, 9, floatToBits(input))
-          writeImem(core, 0, Opcodes.FRCP_V2(2, 9))
+          writeImem(core, 0, Opcodes.FRCP(2, 9))
           writeImem(core, 1, 0)  // halt
           startAndWait(core)
           val result = bitsToFloat(readReg(core, 2))
@@ -167,7 +167,7 @@ object BorgCoreTestsB extends TestSuite {
         def testFrsq(input: Float, expected: Float, label: String): Unit = {
           resetCore(core)
           writeReg(core, 9, floatToBits(input))
-          writeImem(core, 0, Opcodes.FRSQ_V2(2, 9))
+          writeImem(core, 0, Opcodes.FRSQ(2, 9))
           writeImem(core, 1, 0) // halt
           startAndWait(core)
           val result = bitsToFloat(readReg(core, 2))
@@ -243,6 +243,7 @@ object BorgCoreTestsB extends TestSuite {
         resetCore(core)
         import Instructions._
         import Opcodes._
+        import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
         Seq(FMUL_S(1, 30, 31),              // v = x*y
             DDX(rs1 = 1, rd = 2, fine = true),            // (4.5, 4.5, 5.5, 5.5)
             DDY(rs1 = 2, rd = 3),                         // lane2 - lane0 = 1

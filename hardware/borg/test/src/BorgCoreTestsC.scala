@@ -63,7 +63,7 @@ object BorgCoreTestsC extends TestSuite {
         idleInputs(core)
         resetCore(core)
         writeReg(core, 0, 5); writeReg(core, 2, 5)
-        writeImem(core, 0, Opcodes.ZTEST_V2())
+        writeImem(core, 0, Opcodes.ZTEST())
         writeImem(core, 1, Opcodes.ADD(1, 2, 2))  // r1 = 10
         writeImem(core, 2, 0)
         core.io.control.start.poke(true.B); core.clock.step(1); core.io.control.start.poke(false.B)
@@ -216,6 +216,7 @@ object BorgCoreTestsC extends TestSuite {
       // r1 += 100, HALT. r1 = 405; any wrong target changes it.
       import Instructions._
       import Opcodes._
+      import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
       for (cfg <- Seq(small, BorgConfig.Wafer)) {
         simulate(new BorgCore(cfg)) { core =>
           println(s"\n--- BorgCore: a 2300-word program, pcBits ${cfg.pcBits} ---")

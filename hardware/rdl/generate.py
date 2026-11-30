@@ -207,7 +207,7 @@ def emit_python(path, rdl_consts):
         f.write("def encode_rv32_fneg(rs1=1, rd=2):\n")
         f.write(f"    return 0x{enc('fsgnjn.s'):08X} | (rs1 << 20) | (rs1 << 15) | (rd << 7)\n")
         f.write("def encode_rv32_frcp(rs1=1, rd=2):\n")
-        f.write(f"    return 0x{enc('frcp.v2'):08X} | (rs1 << 15) | (rd << 7)\n")
+        f.write(f"    return 0x{enc('frcp'):08X} | (rs1 << 15) | (rd << 7)\n")
         f.write("def encode_rv32_halt(): return 0x00000000\n")
 
 

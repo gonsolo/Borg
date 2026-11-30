@@ -134,7 +134,7 @@ object BorgPipelineTests extends TestSuite {
       // r5 = 0, 1, 0, 1 across the quad: EXPUSH masks lane 0, the only one readable. r8's ADD is
       // still in flight when EXPUSH changes the mask; r6's issues after it.
       val prog = Seq(Opcodes.FCVT_W_S(5, 30, 1)) ++ (10 to 14).map(Opcodes.FADD_S(_, 7, 7)) ++
-        Seq(Opcodes.FADD_S(8, 7, 7), Opcodes.EXPUSH_V2(5), Opcodes.FADD_S(6, 7, 7), Opcodes.EXPOP_V2())
+        Seq(Opcodes.FADD_S(8, 7, 7), Opcodes.EXPUSH(5), Opcodes.FADD_S(6, 7, 7), Opcodes.EXPOP())
       val ops = Seq(6 -> floatToBits(9.0f), 8 -> floatToBits(9.0f), 7 -> floatToBits(1.0f))
       val (cycles, r) = run(SIMT, ops, prog, Seq(6, 8), quad = true)
       println(s"  lane 0 r6, r8 = ${r.map(b => bitsToFloat(b))}, cycles $cycles")

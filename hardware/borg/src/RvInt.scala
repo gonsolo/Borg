@@ -41,13 +41,13 @@ class RvInt(instr: UInt) {
   val rast  = (instr & Opcodes.MASK_RAST.U(32.W)) === Opcodes.MATCH_RAST.U(32.W)
   /** Custom-0..3: v1's special, attachment, geometry and control ops, same operand fields. */
   private def is(m: Long, k: Long) = (instr & k.U(32.W)) === m.U(32.W)
-  val frcp   = is(Opcodes.MATCH_FRCP_V2, Opcodes.MASK_FRCP_V2); val frsq = is(Opcodes.MATCH_FRSQ_V2, Opcodes.MASK_FRSQ_V2)
-  val ddx    = is(Opcodes.MATCH_DDX_V2, Opcodes.MASK_DDX_V2); val ddy = is(Opcodes.MATCH_DDY_V2, Opcodes.MASK_DDY_V2)
-  val tld    = is(Opcodes.MATCH_TLD_V2, Opcodes.MASK_TLD_V2); val ztest = is(Opcodes.MATCH_ZTEST_V2, Opcodes.MASK_ZTEST_V2)
-  val sout   = is(Opcodes.MATCH_SOUT_V2, Opcodes.MASK_SOUT_V2); val fattr = is(Opcodes.MATCH_FATTR_V2, Opcodes.MASK_FATTR_V2)
-  val expush = is(Opcodes.MATCH_EXPUSH_V2, Opcodes.MASK_EXPUSH_V2); val exelse = is(Opcodes.MATCH_EXELSE_V2, Opcodes.MASK_EXELSE_V2)
-  val expop  = is(Opcodes.MATCH_EXPOP_V2, Opcodes.MASK_EXPOP_V2); val exany = is(Opcodes.MATCH_EXANY_V2, Opcodes.MASK_EXANY_V2)
-  val barrier = is(Opcodes.MATCH_BARRIER_V2, Opcodes.MASK_BARRIER_V2)
+  val frcp   = is(Opcodes.MATCH_FRCP, Opcodes.MASK_FRCP); val frsq = is(Opcodes.MATCH_FRSQ, Opcodes.MASK_FRSQ)
+  val ddx    = is(Opcodes.MATCH_DDX, Opcodes.MASK_DDX); val ddy = is(Opcodes.MATCH_DDY, Opcodes.MASK_DDY)
+  val tld    = is(Opcodes.MATCH_TLD, Opcodes.MASK_TLD); val ztest = is(Opcodes.MATCH_ZTEST, Opcodes.MASK_ZTEST)
+  val sout   = is(Opcodes.MATCH_SOUT, Opcodes.MASK_SOUT); val fattr = is(Opcodes.MATCH_FATTR, Opcodes.MASK_FATTR)
+  val expush = is(Opcodes.MATCH_EXPUSH, Opcodes.MASK_EXPUSH); val exelse = is(Opcodes.MATCH_EXELSE, Opcodes.MASK_EXELSE)
+  val expop  = is(Opcodes.MATCH_EXPOP, Opcodes.MASK_EXPOP); val exany = is(Opcodes.MATCH_EXANY, Opcodes.MASK_EXANY)
+  val barrier = is(Opcodes.MATCH_BARRIER, Opcodes.MASK_BARRIER)
   val fexp2  = is(Opcodes.MATCH_FEXP2, Opcodes.MASK_FEXP2); val flog2 = is(Opcodes.MATCH_FLOG2, Opcodes.MASK_FLOG2)
   /** Zaamo AMO*.W and Zacas AMOCAS.W at rs1; AMOCAS compares with rd. */
   val amo    = opc === Opcodes.OPCODE_AMOADD_W.U && f3 === 2.U

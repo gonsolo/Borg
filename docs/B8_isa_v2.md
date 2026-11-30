@@ -73,7 +73,7 @@ end of a program: RISC-V defines it as illegal, so no valid program loses an enc
 
 Custom instructions use the R format (funct7, rs2, rs1, funct3, rd) or R4 (rs3 in 31..27,
 funct2 in 26..25), so every register field sits where RISC-V puts it. The values as the opcode
-file has them (`hardware/borg/isa/rv_i`, named `.v2` until v1's forms go):
+file has them (`hardware/borg/isa/rv_i`; named `.v2` until v1's forms went):
 
 | Instruction | Opcode | Format | funct3 | funct7 / funct2 | Operands |
 |---|---|---|---|---|---|

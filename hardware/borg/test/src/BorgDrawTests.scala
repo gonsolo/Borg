@@ -117,6 +117,7 @@ object BorgDrawTests extends TestSuite {
     import Instructions._
 
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     // Vertex pulling: vertex i is six words (X, Y, Z, W, r, g) at byte
     // u25 + 24*i; u26 = 24 and u27 = 4 are integers. Varyings r and g are
     // output components 0 and 1. The position goes out through out_pos0..3.
@@ -350,6 +351,7 @@ object BorgDrawTests extends TestSuite {
   def renderToTexture(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val fbA = 0x10000; val fbB = 0x14000
     rig.fbBase = fbA
     val t = Seq(at(0, 0, 1.0, r = 1), at(8, 0, 4.0, g = 1), at(0, 8, 2.0))
@@ -390,6 +392,7 @@ object BorgDrawTests extends TestSuite {
   def csrOutputs(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val t = Seq(at(0, 0, 1.0, r = 1), at(8, 0, 4.0, g = 1), at(0, 8, 2.0))
     rig.draw(t)
     val a = for (y <- 0 until Size; x <- 0 until Size) yield rig.pixel(x, y)
@@ -434,6 +437,7 @@ object BorgDrawTests extends TestSuite {
   def masks(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val quad = Seq(at(8, 0, 1), at(0, 0, 1), at(8, 8, 1), at(0, 8, 1))
     val tri = Seq(at(0, 0, 1.0, r = 1), at(8, 0, 4.0, g = 1), at(0, 8, 2.0))
     def samplesIn(t: Seq[V], mask: Int) = (for (py <- 0 until Size; px <- 0 until Size; ((ox, oy), s) <- offsets.zipWithIndex
@@ -567,6 +571,7 @@ object BorgDrawTests extends TestSuite {
   def attachments(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val bases = Seq(0x10000, 0x14000, 0x18000)
     val t = Seq(at(0, 0, 1.0, r = 1), at(8, 0, 4.0, g = 1), at(0, 8, 2.0))
     // Attachment 2's previous content: every pixel (10, 20, 30, 40).
@@ -632,6 +637,7 @@ object BorgDrawTests extends TestSuite {
   def renderListWith(rig: DrawRig, rowBytes: Int, oneShader: Boolean = false): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val one = 0x40                               // one sample: a load is then exact
     val tris = Seq(
       Seq(at(0, 0, 1, r = 1.0, g = 0.25), at(8, 0, 1, r = 0.5, g = 0.25), at(0, 8, 1, r = 0.25, g = 1.0)),
@@ -733,6 +739,7 @@ object BorgDrawTests extends TestSuite {
   def singleSample(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val one = 0x40
     val quad = Seq(at(8, 0, 1), at(0, 0, 1), at(8, 8, 1), at(0, 8, 1))
     // No edge through a pixel centre (x + y = 8.5 on the long one), so the
@@ -828,6 +835,7 @@ object BorgDrawTests extends TestSuite {
   def srgbAttachment(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val tri = Seq(at(0.25, 0.25, 1.0), at(8, 0.5, 4.0), at(0.5, 8, 2.0))
     val in = (for (py <- 0 until Size; px <- 0 until Size if inside(tri, px + 0.5, py + 0.5)) yield (px, py)).toSet
     def u(k: Int, v: Float): Unit = rig.rom(rig.fsConst + 4 * k) = BigInt(java.lang.Float.floatToRawIntBits(v)) & 0xFFFFFFFFL
@@ -858,6 +866,7 @@ object BorgDrawTests extends TestSuite {
   def rawFormats(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val one = 0x40
     val tri = Seq(at(0.25, 0.25, 1.0), at(8, 0.5, 4.0), at(0.5, 8, 2.0))
     val in = (for (py <- 0 until Size; px <- 0 until Size if inside(tri, px + 0.5, py + 0.5)) yield (px, py)).toSet
@@ -1022,6 +1031,7 @@ object BorgDrawTests extends TestSuite {
   def flatStrip(rig: DrawRig): Unit = {
     import Instructions._
     import Opcodes._
+    import Instructions.{DDX, DDY, FATTR, SOUT, TLD}
     val q = Seq(at(8, 0, 1, r = 0.2), at(0, 0, 1, r = 0.6), at(8, 8, 1, r = 0.4), at(0, 8, 1, r = 0.8))
     val flat = Seq(FATTR(rd = 10, index = 0), XOR(26, 0, 0), OR(26, 26, 10),
                    XOR(27, 0, 0), XOR(28, 0, 0), BigInt(0))

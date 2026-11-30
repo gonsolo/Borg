@@ -233,7 +233,7 @@ object BorgSequencerTests extends TestSuite {
             Opcodes.XOR(25, 25, 25),                // r25 = 0 (index, no kill)
             Opcodes.CSRRS(29, 0, Csr.Uniform0 + 12),      // r29 = depth = u12
             Opcodes.CSRRS(27, 0, Csr.Uniform0 + 12),      // r27 = colour = u12
-            if (useZTest) Opcodes.ZTEST_V2()
+            if (useZTest) Opcodes.ZTEST()
             else Opcodes.XOR(25, 25, 25),            // same length, no test
             Opcodes.LUI(rd = 16, imm20 = lsBase >> 12), Opcodes.SW(rs1 = 16, rs2 = 27),   // mem[lsBase] = colour
             BigInt(0))
