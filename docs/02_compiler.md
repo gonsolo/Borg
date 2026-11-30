@@ -12,7 +12,9 @@ The earlier Python compiler (`spirv_compiler.py`, `borg_backend.py`) is gone.
 
 One `ShaderState` carries a shader through five steps: selection fills its
 `Program` (the instructions and where their values live), and the later steps
-work on that and on its `Consts` (where the constants live). The driver calls
+work on that and on its `Consts` (where the constants live). Selection runs as
+a `Selection`, which owns selection's own state and drops it when it ends, so
+the later steps cannot read it. The driver calls
 `borgc_compile_nir` (`lib.rs`) for vertex and fragment shaders and
 `borgc_compile_compute` (`compute.rs`) for compute; both run the same steps
 (`pipeline.rs`):
@@ -49,7 +51,7 @@ loads sunk to their uses.
 
 | Step | Modules |
 |------|---------|
-| Entry, IR | `lib.rs` (vertex and fragment entry), `ir.rs` (`BorgInstr`, `Mnem`, `Program`, the `Comp` alias for a value's component), `state.rs` (`ShaderState`, and `Selector`, selection's own state), `config.rs` (environment, the driver's option word) |
+| Entry, IR | `lib.rs` (vertex and fragment entry), `ir.rs` (`BorgInstr`, `Mnem`, `Program`, the `Comp` alias for a value's component), `state.rs` (`ShaderState`, `Selection`, and `Selector`, selection's own state), `config.rs` (environment, the driver's option word) |
 | Survey | `survey.rs` |
 | Selection | `select.rs`, `isel.rs` (one-opcode ops), `phis.rs` (phi webs), `cf.rs` (control-flow markers) |
 | Constants | `consts.rs` (`Consts`: presets, the window and its pool) |
