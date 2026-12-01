@@ -504,7 +504,8 @@ reg occ_tri_range_reg_t {
     name = "Occlusion Query Triangle Window";
     desc = "nogen. Triangles counted: first <= index < last.";
     field { sw = rw; hw = r; desc = "First counted triangle index."; } first[16] = 0;
-    field { sw = rw; hw = r; desc = "One past the last counted triangle index."; } last[16] = 0xFFFF;
+    field { sw = rw; hw = r;
+            desc = "One past the last counted triangle index."; } last[16] = 0xFFFF;
 };
 reg occ_count_reg_t {
     name = "Occlusion Query Count";
@@ -523,7 +524,8 @@ reg occ_count_reg_t {
 reg tile_load_reg_t {
     name = "Tile Load";
     desc = "nogen: decoded from the raw bus by Borg.scala.";
-    field { sw = rw; hw = r; desc = "Load colour (and alpha) from the colour attachment."; } color[1] = 0;
+    field { sw = rw; hw = r;
+            desc = "Load colour (and alpha) from the colour attachment."; } color[1] = 0;
     field { sw = rw; hw = r; desc = "Load depth (D16_UNORM) from FLUSH_ZB_BASE."; } depth[1] = 0;
     field { sw = rw; hw = r; desc = "Load stencil (S8_UINT) from FLUSH_SB_BASE."; } stencil[1] = 0;
     field { sw = rw; hw = r; desc = "Keep: a tile no triangle of this render reaches is not cleared, loaded or flushed. For a render that continues its attachments (every aspect loads)."; } keep[1] = 0;
@@ -582,11 +584,15 @@ reg draw_cfg_reg_t {
             raster ROMs, and varyings in per-triangle records. The mode bit
             only selects the MMIO pixel path's (CMD_ENQUEUE/ITER) program: 0
             (reset) the three-plane edge test, 1 the draw raster program.";
-    field { sw = rw; hw = r; desc = "MMIO pixel path: 0 = edge test, 1 = draw raster program."; } mode[1] = 0;
+    field { sw = rw; hw = r;
+            desc = "MMIO pixel path: 0 = edge test, 1 = draw raster program."; } mode[1] = 0;
     field { sw = rw; hw = r; desc = "0 = triangle list, 1 = strip, 2 = fan."; } topology[2] = 0;
-    field { sw = rw; hw = r; desc = "0 = no index buffer, 1 = 16-bit, 2 = 32-bit indices."; } index_type[2] = 0;
+    field { sw = rw; hw = r;
+            desc = "0 = no index buffer, 1 = 16-bit, 2 = 32-bit indices."; } index_type[2] = 0;
     field { sw = rw; hw = r; desc = "Primitive restart (strips and fans)."; } restart[1] = 0;
-    field { sw = rw; hw = r; desc = "Record stride: triangle t's record is at SEQ_SETUP_BASE + (t << shift)."; } record_shift[4] = 8;
+    field { sw = rw; hw = r;
+            desc = "Record stride: triangle t's record is at SEQ_SETUP_BASE + (t << shift).";
+    } record_shift[4] = 8;
     field { sw = rw; hw = r; desc = "Points: every triangle has the same Z and W at its corners (the setup ROM's point path)."; } points[1] = 0;
     field { sw = rw; hw = na; } RSVD[21] = 0;
 };

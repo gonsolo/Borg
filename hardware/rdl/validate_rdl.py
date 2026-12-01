@@ -42,7 +42,8 @@ if args.verbose:
                     base = child.raw_address_offset
                     name = f"{child.inst_name}[0..{dim-1}]"
                     end = base + (dim - 1) * stride
-                    print(f"{indent}  {name:<28} 0x{base:03X}–0x{end:03X}  {child.size:>3}B × {dim}")
+                    print(
+                        f"{indent}  {name:<28} 0x{base:03X}–0x{end:03X}  {child.size:>3}B × {dim}")
                 else:
                     print(f"{indent}  {child.inst_name:<28} 0x{child.address_offset:03X}    {child.size:>3}B")
                 

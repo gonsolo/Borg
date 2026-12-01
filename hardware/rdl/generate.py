@@ -77,7 +77,8 @@ def emit_rust_reg_map(path):
 emit_rust_reg_map(os.path.join(c_out_dir, "borg_reg_map.rs"))
 
 rdlc_soc = systemrdl.RDLCompiler()
-for f in [os.path.join(rdl_dir, n) for n in ["gpio.rdl", "uart.rdl", "dram.rdl", "borg.rdl", "soc.rdl"]]:
+for f in [os.path.join(rdl_dir, n)
+          for n in ["gpio.rdl", "uart.rdl", "dram.rdl", "borg.rdl", "soc.rdl"]]:
     rdlc_soc.compile_file(f)
 root_soc = rdlc_soc.elaborate()
 for child in root_soc.children():
@@ -125,20 +126,23 @@ def emit_python(path, rdl_consts):
         f.write("\n")
 
         f.write("# --- Borg GPU register offsets (from borg.rdl) ---\n")
-        borg_regs = {k: v for k, v in sorted(rdl_consts.items()) if k.startswith("BORG_") and k.endswith("_OFFSET")}
+        borg_regs = {k: v for k, v in sorted(rdl_consts.items())
+                     if k.startswith("BORG_") and k.endswith("_OFFSET")}
         for k, v in borg_regs.items():
             # Strip BORG_ prefix for cleaner names matching legacy convention
             f.write(f"{k} = 0x{v:03X}\n")
         f.write("\n")
 
         f.write("# --- GPIO register offsets (from gpio.rdl) ---\n")
-        gpio_regs = {k: v for k, v in sorted(rdl_consts.items()) if k.startswith("GPIO_") and k.endswith("_OFFSET")}
+        gpio_regs = {k: v for k, v in sorted(rdl_consts.items())
+                     if k.startswith("GPIO_") and k.endswith("_OFFSET")}
         for k, v in gpio_regs.items():
             f.write(f"{k} = {v}\n")
         f.write("\n")
 
         f.write("# --- UART register offsets (from uart.rdl) ---\n")
-        uart_regs = {k: v for k, v in sorted(rdl_consts.items()) if k.startswith("UART_") and k.endswith("_OFFSET")}
+        uart_regs = {k: v for k, v in sorted(rdl_consts.items())
+                     if k.startswith("UART_") and k.endswith("_OFFSET")}
         for k, v in uart_regs.items():
             f.write(f"{k} = {v}\n")
         f.write("\n")
