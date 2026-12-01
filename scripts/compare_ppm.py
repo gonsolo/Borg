@@ -71,12 +71,14 @@ def compare(candidate: str, golden: str, max_diff: int = 0, max_fail_pixels: int
 
     if n_fail > max_fail_pixels:
         print(f"  FAIL  {n_fail}/{cw*ch} pixels differ "
-              f"(max_diff={max_diff}, max_fail_pixels={max_fail_pixels}, worst={worst} at {worst_pos})")
+              f"(max_diff={max_diff}, max_fail_pixels={max_fail_pixels}, "
+              f"worst={worst} at {worst_pos})")
         return False
 
     if n_fail > 0:
         print(f"  PASS  {cw}x{ch} pixels match with {n_fail} discrepancies "
-              f"(max_diff={max_diff}, max_fail_pixels={max_fail_pixels}, worst={worst} at {worst_pos})")
+              f"(max_diff={max_diff}, max_fail_pixels={max_fail_pixels}, "
+              f"worst={worst} at {worst_pos})")
     else:
         print(f"  PASS  {cw}x{ch} pixels match (max_diff={max_diff})")
     return True

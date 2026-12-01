@@ -20,12 +20,14 @@ for f in "$HERE"/ref/*.out; do
   elif cmp -s "$f" "$NEW/$b"; then same=$((same+1))
   else diff=$((diff+1)); fi
 done
-echo "blobs: identical $same, different $diff, missing $missing (new: $(comm -13 <(ls "$HERE/ref") <(ls "$NEW") | wc -l))"
+echo "blobs: identical $same, different $diff, missing $missing (new: $(comm -13 <(ls "$HERE/ref") \
+  <(ls "$NEW") | wc -l))"
 sort "$NEW.run/results.txt" > "$NEW.status"
 regress=$(comm -23 <(grep '^Pass ' "$HERE/status.txt" | sed 's/^Pass //; s/ (.*//' | sort) \
   <(grep '^Pass ' "$NEW.status" | sed 's/^Pass //; s/ (.*//' | sort))
 gained=$(comm -13 <(grep '^Pass ' "$HERE/status.txt" | sed 's/^Pass //; s/ (.*//' | sort) \
   <(grep '^Pass ' "$NEW.status" | sed 's/^Pass //; s/ (.*//' | sort))
-echo "status: $(grep -c '^Pass ' "$NEW.status") Pass, $(grep -c '^Fail ' "$NEW.status") Fail; lost $(echo -n "$regress" | grep -c .), gained $(echo -n "$gained" | grep -c .)"
+echo "status: $(grep -c '^Pass ' "$NEW.status") Pass, $(grep -c '^Fail ' "$NEW.status") Fail; \
+lost $(echo -n "$regress" | grep -c .), gained $(echo -n "$gained" | grep -c .)"
 [[ -n "$regress" ]] && echo "LOST: $regress"
 [[ -z "$regress" ]] && { [[ "${BLOBS:-}" != strict ]] || [[ $diff -eq 0 && $missing -eq 0 ]]; }

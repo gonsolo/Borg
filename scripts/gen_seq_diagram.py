@@ -100,7 +100,8 @@ def generate_diagram(states, descriptions, transitions):
     )
     
     dot.attr(rankdir="TB", bgcolor="#0d1117", fontcolor="#e2e8f0", 
-             label=r"BorgSequencer 33-State FSM\n(Pass 1: Geometry & Binning | Pass 2: Tile Render)")
+             label=r"BorgSequencer 33-State FSM\n"
+                   r"(Pass 1: Geometry & Binning | Pass 2: Tile Render)")
 
     pass1_states = states[:16]
     pass2_states = states[16:]

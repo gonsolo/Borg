@@ -51,7 +51,8 @@ def check_message(msg: str) -> list[str]:
         errs.append("AI-Assisted must name the model AND its version (e.g. 'Claude Sonnet 5.5')")
     prompts = trailer(msg, "AI-Prompts")
     if not prompts or len(prompts) < 40:
-        errs.append("AI-Assisted commits need an 'AI-Prompts:' line quoting or closely paraphrasing the relevant prompts (40+ chars)")
+        errs.append("AI-Assisted commits need an 'AI-Prompts:' line quoting or closely "
+                    "paraphrasing the relevant prompts (40+ chars)")
     if not trailer(msg, "Reviewed-by"):
         errs.append("AI-Assisted commits need a 'Reviewed-by: <human>' trailer")
     basis = trailer(msg, "AI-Basis")

@@ -241,9 +241,11 @@ TOTAL=$(( PASS + FAIL ))
 WALL=$(elapsed "$START_TIME")
 echo -e "  ──────────────────────────────────────────────────────────"
 if [[ $FAIL -eq 0 ]]; then
-    echo -e "  ${GREEN}${BOLD}✓  All ${PASS}/${TOTAL} suites passed${RESET}  ${DIM}(${WALL})${RESET}"
+    echo -e "  ${GREEN}${BOLD}✓  All ${PASS}/${TOTAL} suites passed${RESET}  \
+${DIM}(${WALL})${RESET}"
 else
-    echo -e "  ${RED}${BOLD}✗  ${FAIL}/${TOTAL} suite(s) FAILED: ${FAILURES[*]}${RESET}  ${DIM}(${WALL})${RESET}"
+    echo -e "  ${RED}${BOLD}✗  ${FAIL}/${TOTAL} suite(s) FAILED: ${FAILURES[*]}${RESET}  \
+${DIM}(${WALL})${RESET}"
     exit 1
 fi
 echo ""

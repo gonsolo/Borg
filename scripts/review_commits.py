@@ -107,7 +107,8 @@ def rewrite_todo(todo_path: str, reword: list[str], exec_cmd: str, none_list: li
             if any(full.startswith(parts[1]) for full in reword):
                 line = line.replace("pick", "reword", 1)
             out.append(line)
-            out.append(f"exec {none_cmd if any(full.startswith(parts[1]) for full in none_list) else exec_cmd}")
+            out.append(f"exec {none_cmd if any(full.startswith(parts[1]) for full in none_list)
+                               else exec_cmd}")
         else:
             out.append(line)
     Path(todo_path).write_text("\n".join(out) + "\n")
@@ -212,7 +213,8 @@ def main():
             seq_args = (f"--rewrite-todo \"$1\" '{','.join(other)}' \"true\" '{','.join(ai)}' "
                         f"\"{trailer_cmd('AI-Assisted: none')}\"")
             if not run_rebase(base, seq_args):
-                sys.exit(f"rebase failed; back: git rebase --abort; git switch {cur}; git branch -D {reviewed}")
+                sys.exit(f"rebase failed; back: git rebase --abort; git switch {cur}; "
+                         f"git branch -D {reviewed}")
             left = policy_problems(f"{base}..HEAD")
             if left:
                 print("Still failing:\n" + "\n".join("  " + l for l in left[:30]))
@@ -226,11 +228,13 @@ def main():
     reword = []
     none = []
     for i, rev in enumerate(revs, 1):
-        print(f"\n\033[1m=== commit {i}/{len(revs)}: {git('log', '-1', '--format=%h %s', rev)}\033[0m"
+        print(f"\n\033[1m=== commit {i}/{len(revs)}: "
+              f"{git('log', '-1', '--format=%h %s', rev)}\033[0m"
               f"  [{i - 1} done / {len(revs) - i + 1} left]")
         show(rev)
         while True:
-            c = ask(f"[{i - 1} done / {len(revs) - i + 1} left] accept, edit msg, vim, refuse, diff again, stat, quit?", "aevrdsq")
+            c = ask(f"[{i - 1} done / {len(revs) - i + 1} left] accept, edit msg, vim, refuse, "
+                    "diff again, stat, quit?", "aevrdsq")
             if c == "d":
                 show(rev)
             elif c == "s":
@@ -241,7 +245,8 @@ def main():
                 break
         if c in "ae":
             if c == "a" and not has_trailer(rev, "AI-Assisted"):
-                n = ask("no AI-Assisted trailer: add 'AI-Assisted: none' (n), reword in vim (e), keep as is (k)?", "nek")
+                n = ask("no AI-Assisted trailer: add 'AI-Assisted: none' (n), reword in vim (e), "
+                        "keep as is (k)?", "nek")
                 if n == "n":
                     none.append(rev)
                 elif n == "e":
@@ -263,16 +268,19 @@ def main():
     # 1. append Reviewed-by where missing, rewriting the range.
     exec_cmd = trailer_cmd(f"Reviewed-by: {reviewer}")
     none_cmd = trailer_cmd("AI-Assisted: none", f"Reviewed-by: {reviewer}")
-    seq_args = f"--rewrite-todo \"$1\" '{','.join(reword)}' \"{exec_cmd}\" '{','.join(none)}' \"{none_cmd}\""
+    seq_args = (f"--rewrite-todo \"$1\" '{','.join(reword)}' \"{exec_cmd}\" "
+                f"'{','.join(none)}' \"{none_cmd}\"")
     ok = run_rebase(base, seq_args)
     if not ok:
-        sys.exit(f"rebase failed; fix with 'git rebase --abort' or resolve, nothing was pushed. Back: git rebase --abort; git switch {cur}; git branch -D {reviewed}")
+        sys.exit(f"rebase failed; fix with 'git rebase --abort' or resolve, nothing was pushed. "
+                 f"Back: git rebase --abort; git switch {cur}; git branch -D {reviewed}")
 
     # 2. policy check on the rewritten range.
     chk = subprocess.run([sys.executable, str(Path(__file__).with_name("check_ai_policy.py")),
                           "--repo", str(ROOT), "--range", f"{base}..HEAD"])
     if chk.returncode:
-        sys.exit(f"policy check failed -- fix the commit messages, nothing was pushed. Back: git switch {cur}; git branch -D {reviewed}")
+        sys.exit(f"policy check failed -- fix the commit messages, nothing was pushed. "
+                 f"Back: git switch {cur}; git branch -D {reviewed}")
 
     # 3. warn about submodule bumps whose commit is not on the submodule's remote.
     unpushed = False
@@ -293,7 +301,8 @@ def main():
         git("switch", "main")
         where = ROOT
     if subprocess.run(["git", "merge", "--ff-only", reviewed], cwd=where).returncode:
-        sys.exit(f"main cannot fast-forward to {reviewed}; nothing pushed. Rebase {reviewed} on main first.")
+        sys.exit(f"main cannot fast-forward to {reviewed}; nothing pushed. "
+                 f"Rebase {reviewed} on main first.")
     if ask(f"Delete {cur} and {reviewed}?", "yn") == "y":
         if where != ROOT:
             git("switch", "--detach", "main")

@@ -298,7 +298,8 @@ async def test_borg_rotation_shader(dut):
 
         rx = driver.bits_to_float(await tqv.read_word_reg(1 * 4))
         ry = driver.bits_to_float(await tqv.read_word_reg(2 * 4))
-        dut._log.info(f"  Result: rx={float(rx):.4f} (exp {tc['exp_rx']:.4f}), ry={float(ry):.4f} (exp {tc['exp_ry']:.4f})")
+        dut._log.info(f"  Result: rx={float(rx):.4f} (exp {tc['exp_rx']:.4f}), "
+                      f"ry={float(ry):.4f} (exp {tc['exp_ry']:.4f})")
 
         assert driver.is_close(float(rx), tc["exp_rx"]), \
             f"rx mismatch: got {float(rx)}, expected {tc['exp_rx']}"

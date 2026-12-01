@@ -86,10 +86,12 @@ if [[ -n "${MUSTPASS:-}" && -z "${MUSTPASS_NATIVE:-}" ]]; then
       'function g(n,  i,s){s=$1;for(i=2;i<=d;i++)s=s"."$i;return s}
       NR==FNR{k[g($0)]=1;next} (g($0) in k)' "$OUT/mustpass.txt" <(sort -u "$OUT/all.txt") \
       > "$OUT/all_mp.txt"
-    echo "mustpass $MUSTPASS by group (depth ${MUSTPASS_GROUP_DEPTH:-4}): $(wc -l < "$OUT/mustpass.txt") listed, $(wc -l < "$OUT/all_mp.txt") cases in their groups"
+    echo "mustpass $MUSTPASS by group (depth ${MUSTPASS_GROUP_DEPTH:-4}): $(wc -l \
+      < "$OUT/mustpass.txt") listed, $(wc -l < "$OUT/all_mp.txt") cases in their groups"
   else
     sort -u "$OUT/all.txt" | comm -12 - "$OUT/mustpass.txt" > "$OUT/all_mp.txt"
-    echo "mustpass $MUSTPASS: $(wc -l < "$OUT/mustpass.txt") listed, $(wc -l < "$OUT/all_mp.txt") exist in this CTS"
+    echo "mustpass $MUSTPASS: $(wc -l < "$OUT/mustpass.txt") listed, $(wc -l \
+      < "$OUT/all_mp.txt") exist in this CTS"
   fi
   mv "$OUT/all_mp.txt" "$OUT/all.txt"
 fi
@@ -130,7 +132,8 @@ run_chunk() {   # $1 = chunk file; its run directory is named after it
   echo $rc > "$d.rc"
   echo "$(( $(date +%s) - t0 )) $(basename "$1") $(wc -l < "$1")" >> "$OUT/chunk_times.txt"
   # A board that timed out or lost cases may hang: BOARD_RESET brings it back for the next chunk.
-  local ran=$(grep -cE '^  (Pass|Fail|NotSupported|QualityWarning|CompatibilityWarning|InternalError|ResourceError)( |$)' "$d/deqp.log" 2>/dev/null)
+  local ran=$(grep -cE '^  (Pass|Fail|NotSupported|QualityWarning|CompatibilityWarning|'\
+'InternalError|ResourceError)( |$)' "$d/deqp.log" 2>/dev/null)
   if [[ -n "${BOARD_RESET:-}" ]] && { [[ $rc != 0 ]] || (( ${ran:-0} < $(wc -l < "$1") )); }; then
     echo "$(basename "$1") rc $rc: $($BOARD_RESET 2>&1 | tail -1)" >> "$OUT/board_resets.txt"
   fi
@@ -141,7 +144,8 @@ run_chunk() {   # $1 = chunk file; its run directory is named after it
   fi
   # With DIRECT_PROGRESS: the chunk's simulated cycles, and cts_one's exit status (124: timeout).
   if [[ -n "${DIRECT_PROGRESS:-}" ]]; then
-    echo "$(awk '$3 == "total" {c += $4} END {print c + 0}' "$d/deqp.log" 2>/dev/null) $(basename "$1") $(cat "$d.rc")" \
+    echo "$(awk '$3 == "total" {c += $4} END {print c + 0}' "$d/deqp.log" 2>/dev/null) \
+$(basename "$1") $(cat "$d.rc")" \
       >> "$OUT/chunk_cycles.txt"
   fi
 }
@@ -150,7 +154,8 @@ collect() {     # per-case results of the run directories given
   for d in "$@"; do
     [[ -f "$d/deqp.log" ]] || continue
     awk '/^Test case \x27/{c=$3; gsub(/\x27|\.\.$/,"",c)}
-         /^  (Pass|Fail|NotSupported|QualityWarning|CompatibilityWarning|InternalError|ResourceError|Crash|Timeout)( |$)/ \
+         /^  (Pass|Fail|NotSupported|QualityWarning|CompatibilityWarning|InternalError|'\
+'ResourceError|Crash|Timeout)( |$)/ \
            {print $1, c, substr($0, index($0,$2))}' "$d/deqp.log"
   done
 }
@@ -202,6 +207,7 @@ if [[ -n "${PASS_DB:-}" ]]; then
   awk '{print "Pass", $1, "(cached)"}' "$OUT/cached_pass.txt" >> "$OUT/results.txt"
 fi
 {
-  echo "pattern: $1   cases: $((total + cached))   (run: $total, cached passes: $cached)   workers: $JOBS   wall: ${elapsed}s"
+  echo "pattern: $1   cases: $((total + cached))   (run: $total, cached passes: $cached)   \
+workers: $JOBS   wall: ${elapsed}s"
   awk '{n[$1]++} END{for (k in n) printf "%-22s %d\n", k, n[k]}' "$OUT/results.txt" | sort
 } | tee "$OUT/summary.txt"

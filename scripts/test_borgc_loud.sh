@@ -3,7 +3,8 @@
 set -e
 CLI=${BORGC_CLI:-mesa/build-borg/src/borg/compiler/borgc-cli}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-printf '#version 450\nlayout(location=0) in float x;\nlayout(location=0) out vec4 o;\nvoid main(){ o = vec4(sin(x)); }\n' > "$T/bad.frag"
+printf '#version 450\nlayout(location=0) in float x;\nlayout(location=0) out vec4 o;\n'\
+'void main(){ o = vec4(sin(x)); }\n' > "$T/bad.frag"
 glslangValidator -V "$T/bad.frag" -o "$T/bad.spv" >/dev/null
 if "$CLI" -s frag -o "$T/bad.borg" "$T/bad.spv" 2>"$T/err"; then
   echo "FAIL: sin compiled"; exit 1; fi

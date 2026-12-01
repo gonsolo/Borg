@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Turn a DIRECT_TIMELINE recording into a Perfetto trace and a flame graph's folded stacks.
 
-    scripts/timeline.py rec.bin [rec2.bin ...] [--mhz 25] [--bin 1024] [--last CYCLES] [--out PREFIX]
+    scripts/timeline.py rec.bin [rec2.bin ...] [--mhz 25] [--bin 1024] \
+[--last CYCLES] [--out PREFIX]
 
 Several recordings (one per shadowed pass) follow each other on one time axis.
 
@@ -146,7 +147,8 @@ def main():
         for k, v in sorted(folded.items()):
             f.write(f'{k} {v}\n')
     span = recs[-1][0] - recs[0][0] + win
-    print(f'{len(recs)} windows of {win} cycles, recorded {tot["windows"] / 1e6:.2f}M of {span / 1e6:.2f}M cycles')
+    print(f'{len(recs)} windows of {win} cycles, '
+          f'recorded {tot["windows"] / 1e6:.2f}M of {span / 1e6:.2f}M cycles')
     for k, v in sorted(tot.items(), key=lambda kv: -kv[1]):
         if k != 'windows' and v:
             print(f'  {k:28} {v / 1e6:8.2f}M  {100.0 * v / tot["windows"]:5.1f}%')

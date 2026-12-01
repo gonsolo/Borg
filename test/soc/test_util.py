@@ -340,7 +340,8 @@ async def read_byte(dut, reg, expected_val):
   while dut.debug_uart_tx.value == 1:
       await Timer(5, "ns")
       if get_sim_time("ns") - start_sim_time > timeout_ns:
-          dut._log.error(f"Timeout waiting for UART start bit. debug_uart_tx={dut.debug_uart_tx.value}, uo_out={dut.uo_out.value}")
+          dut._log.error(f"Timeout waiting for UART start bit. "
+                         f"debug_uart_tx={dut.debug_uart_tx.value}, uo_out={dut.uo_out.value}")
           assert False, "Timeout waiting for UART start bit"
   # Debug UART defaults to 115200 baud: divider = (CLOCK_MHZ * 1_000_000) // 115200
   # Hardware counts 0..divider, so cycles_per_bit = divider + 1

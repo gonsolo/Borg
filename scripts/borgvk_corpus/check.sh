@@ -23,10 +23,13 @@ if [[ "${2:-}" == "--update" ]]; then
   mkdir -p "$HERE/ref"; cp "$NEW.lines" "$HERE/ref/lines.txt";
   cp "$NEW.status" "$HERE/ref/status.txt"; exit 0
 fi
-echo "hash lines: $(comm -12 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) identical, $(comm -23 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) missing, $(comm -13 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) new"
+echo "hash lines: $(comm -12 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) identical, $(comm -23 \
+  "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) missing, $(comm -13 "$HERE/ref/lines.txt" \
+  "$NEW.lines" | wc -l) new"
 if [[ -n "${QUICK:-}" ]]; then
   echo "status: $(comm -13 "$HERE/ref/status.txt" "$NEW.status" | wc -l) lines not in ref"
-  [[ -z "$(comm -13 "$HERE/ref/lines.txt" "$NEW.lines")$(comm -13 "$HERE/ref/status.txt" "$NEW.status")" ]]; exit
+  [[ -z "$(comm -13 "$HERE/ref/lines.txt" "$NEW.lines")$(comm -13 "$HERE/ref/status.txt" \
+    "$NEW.status")" ]]; exit
 fi
 diff -q "$HERE/ref/lines.txt" "$NEW.lines" > /dev/null || st=1
 echo "status: $(diff "$HERE/ref/status.txt" "$NEW.status" | grep -c '^[<>]') lines differ"

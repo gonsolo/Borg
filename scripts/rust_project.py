@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write mesa/rust-project.json for rust-analyzer: meson's file with the std sources from the devshell."""
+"""Write mesa/rust-project.json for rust-analyzer: meson's file with the std sources from the \
+devshell."""
 import json, os, subprocess, sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

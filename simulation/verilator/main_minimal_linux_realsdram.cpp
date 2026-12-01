@@ -54,7 +54,8 @@ int main(int argc, char** argv) {
         if (positional.empty()) {
             fprintf(stderr, "Usage: %s <firmware.bin> [max_cycles] [trace_start] [trace_end] "
                              "[--save-at CYCLE --save-path PATH]\n", argv[0]);
-            fprintf(stderr, "   or: %s --load PATH --start-cycle CYCLE [max_cycles] [trace_start] [trace_end]\n", argv[0]);
+            fprintf(stderr, "   or: %s --load PATH --start-cycle CYCLE [max_cycles] [trace_start] "
+                            "[trace_end]\n", argv[0]);
             return 1;
         }
         fw_path = positional[posIdx++];
@@ -93,7 +94,8 @@ int main(int argc, char** argv) {
         if (file_size >= 4 && header_len == file_size - 4) {
             fw_size = file_size - 4;
             fw_data = raw.data() + 4;
-            fprintf(stderr, "Loaded wrapped firmware: %zu bytes total, stripped 4-byte header, %zu bytes payload\n",
+            fprintf(stderr, "Loaded wrapped firmware: %zu bytes total, stripped 4-byte header, %zu "
+                            "bytes payload\n",
                     file_size, fw_size);
         } else {
             fw_size = file_size;
@@ -199,8 +201,10 @@ int main(int argc, char** argv) {
         // this task actually enqueued on a runqueue right now?
         readMemBytes(physAddr + 280, buf, 1);
         uint8_t on_rq = buf[0];
-        fprintf(stderr, "[TASK-SNAPSHOT cyc %llu] task_struct=0x%llx pid=%d tgid=%d comm=\"%s\" __state=%u exit_state=%d "
-                "se.deadline=0x%llx se.vruntime=0x%llx se.vlag=0x%llx(%lld) se.sum_exec_runtime=0x%llx se.on_rq=%u\n",
+        fprintf(stderr, "[TASK-SNAPSHOT cyc %llu] task_struct=0x%llx pid=%d tgid=%d comm=\"%s\" "
+                "__state=%u exit_state=%d "
+                "se.deadline=0x%llx se.vruntime=0x%llx se.vlag=0x%llx(%lld) "
+                "se.sum_exec_runtime=0x%llx se.on_rq=%u\n",
                 (unsigned long long)atCyc, (unsigned long long)simTaskVirtAddr, pid, tgid, comm,
                 state, exit_state,
                 (unsigned long long)deadline, (unsigned long long)vruntime,
@@ -337,7 +341,8 @@ int main(int argc, char** argv) {
             if (top->dbg_store_seq != last_mtimecmp_store_seq) {
                 last_mtimecmp_store_seq = top->dbg_store_seq;
                 long long delta = (long long)top->dbg_store_data - (long long)top->dbg_mtime;
-                fprintf(stderr, "[MTIMECMP-WRITE seq=%u cyc %llu] pc=0x%llx phys_addr=0x%llx data=0x%llx mtime=0x%llx delta=%lld\n",
+                fprintf(stderr, "[MTIMECMP-WRITE seq=%u cyc %llu] pc=0x%llx phys_addr=0x%llx "
+                                "data=0x%llx mtime=0x%llx delta=%lld\n",
                         mtimecmp_hits, (unsigned long long)cyc,
                         (unsigned long long)top->dbg_store_pc,
                         (unsigned long long)top->dbg_store_phys_addr,
@@ -867,8 +872,10 @@ int main(int argc, char** argv) {
 
         if (cyc >= 159'978'440ULL && cyc <= 159'978'500ULL) {
             fprintf(stderr,
-                "[REGW cyc %llu] pc=0x%llx wen=%d waddr=%llu wdata=0x%llx state=%d wbExecEn=%d d.rd=%llu instr=0x%08x | "
-                "mem_state=%d be_state=%d ctrl_state=%d ctrl_rdy=%d instr(req_v=%d req_r=%d resp_v=%d addr=0x%x) | "
+                "[REGW cyc %llu] pc=0x%llx wen=%d waddr=%llu wdata=0x%llx state=%d wbExecEn=%d "
+                "d.rd=%llu instr=0x%08x | "
+                "mem_state=%d be_state=%d ctrl_state=%d ctrl_rdy=%d instr(req_v=%d req_r=%d "
+                "resp_v=%d addr=0x%x) | "
                 "ic_state=%d ic_addr_reg=0x%x ic_is_hit=%d\n",
                 (unsigned long long)cyc, (unsigned long long)top->dbg_pc,
                 top->dbg_reg_wen, (unsigned long long)top->dbg_reg_waddr,
@@ -917,7 +924,8 @@ int main(int argc, char** argv) {
             // never asserts, or a req/resp handshake never completes).
             if (cyc >= 159'977'800ULL && cyc <= 159'980'300ULL) {
                 fprintf(stderr,
-                    "[FINE cyc %llu] addr 0x%x -> 0x%x | s1=0x%llx a5=0x%llx s3=0x%llx s5=0x%llx s2=0x%llx a0=0x%llx\n",
+                    "[FINE cyc %llu] addr 0x%x -> 0x%x | s1=0x%llx a5=0x%llx s3=0x%llx s5=0x%llx "
+                    "s2=0x%llx a0=0x%llx\n",
                     (unsigned long long)cyc, last_instr_addr, top->dbg_instr_addr,
                     (unsigned long long)top->dbg_s1, (unsigned long long)top->dbg_a5,
                     (unsigned long long)top->dbg_s3, (unsigned long long)top->dbg_s5,

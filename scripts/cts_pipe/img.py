@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""img.py result.qpa [v|diff]: decode the PNG images in a CTS result; v prints pixels, diff lists mismatches."""
+"""img.py result.qpa [v|diff]: decode the PNG images in a CTS result; v prints pixels, \
+diff lists mismatches."""
 import re,base64,zlib,struct,sys
 t=open(sys.argv[1],errors="ignore").read()
 def unf(raw,w,h,bpp):

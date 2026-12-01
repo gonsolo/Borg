@@ -66,5 +66,6 @@ LD_PRELOAD="$SHIM${LD_PRELOAD:+:$LD_PRELOAD}" ./deqp-vk "${sel[@]}" ${DEQP_ARGS:
   > "$OUT/deqp.log" 2>&1 || true
 elapsed=$(( $(date +%s) - start ))
 
-grep -E "^\s+(Pass|Fail|NotSupported|QualityWarning|CompatibilityWarning)|Test case|Passed:|Failed:|Not supported:" "$OUT/deqp.log" || true
+grep -E "^\s+(Pass|Fail|NotSupported|QualityWarning|CompatibilityWarning)|Test case|\
+Passed:|Failed:|Not supported:" "$OUT/deqp.log" || true
 echo "elapsed ${elapsed}s  (log: $OUT/deqp.log, qpa: $OUT/result.qpa)"

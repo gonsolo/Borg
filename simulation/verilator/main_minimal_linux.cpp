@@ -111,7 +111,8 @@ int main(int argc, char** argv) {
         if (file_size >= 4 && header_len == file_size - 4) {
             fw_size = file_size - 4;
             fw_data = raw.data() + 4;
-            fprintf(stderr, "Loaded wrapped firmware: %zu bytes total, stripped 4-byte header, %zu bytes payload\n",
+            fprintf(stderr, "Loaded wrapped firmware: %zu bytes total, stripped 4-byte header, %zu "
+                            "bytes payload\n",
                     file_size, fw_size);
         } else {
             fw_size = file_size;
@@ -371,7 +372,8 @@ int main(int argc, char** argv) {
             // or genuinely different mms (post-execve, meaning the new stack
             // wrongly aliased a stale physical page).
             if (top->dbg_load_pc == 0xb8310ULL && top->dbg_load_rd == 1) {
-                fprintf(stderr, "[CRASH-LOAD cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx val=0x%llx satp=0x%llx priv=%d\n",
+                fprintf(stderr, "[CRASH-LOAD cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx "
+                                "val=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_load_seq,
                         (unsigned long long)top->dbg_load_pc, (unsigned long long)top->dbg_load_va,
                         (unsigned long long)top->dbg_load_phys_addr,
@@ -418,7 +420,8 @@ int main(int argc, char** argv) {
             // a write landing at an unexpected offset within the same page.
             if ((sp >= 0x608000ULL && sp <= 0x608FFFULL) ||
                 (sp >= 0x60e000ULL && sp <= 0x60eFFFULL)) {
-                fprintf(stderr, "[STACKWORD-STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx data=0x%llx satp=0x%llx priv=%d\n",
+                fprintf(stderr, "[STACKWORD-STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx "
+                                "paddr=0x%llx data=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_store_seq,
                         (unsigned long long)top->dbg_store_pc,
                         (unsigned long long)top->dbg_store_va,
@@ -441,7 +444,8 @@ int main(int argc, char** argv) {
         if (top->dbg_store_seq != last_store_seq4) {
             last_store_seq4 = top->dbg_store_seq;
             if (top->dbg_store_pc == 0xb8190ULL) {
-                fprintf(stderr, "[FORK-PROLOGUE-STORE cyc %llu seq=%u] va=0x%llx paddr=0x%llx data=0x%llx satp=0x%llx\n",
+                fprintf(stderr, "[FORK-PROLOGUE-STORE cyc %llu seq=%u] va=0x%llx paddr=0x%llx "
+                                "data=0x%llx satp=0x%llx\n",
                         (unsigned long long)cyc, top->dbg_store_seq,
                         (unsigned long long)top->dbg_store_va,
                         (unsigned long long)top->dbg_store_phys_addr,
@@ -452,7 +456,8 @@ int main(int argc, char** argv) {
         if (top->dbg_load_seq != last_load_seq2) {
             last_load_seq2 = top->dbg_load_seq;
             if (top->dbg_load_pc == 0xb8310ULL) {
-                fprintf(stderr, "[FORK-EPILOGUE-LOAD cyc %llu seq=%u] va=0x%llx paddr=0x%llx val=0x%llx satp=0x%llx priv=%d\n",
+                fprintf(stderr, "[FORK-EPILOGUE-LOAD cyc %llu seq=%u] va=0x%llx paddr=0x%llx "
+                                "val=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_load_seq,
                         (unsigned long long)top->dbg_load_va,
                         (unsigned long long)top->dbg_load_phys_addr,

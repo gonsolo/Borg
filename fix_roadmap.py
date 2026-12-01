@@ -49,7 +49,10 @@ if phase_5_match:
         # We add "### Step 31.5: Fragment Interpolation (Hardware-Assisted)\n\nOptimize shader
         # interpolation path to utilize the hardware edge-equation signals for
         # perspective-correct barycentric weights. [Grant Task 5]\n\n"
-        interpolation_step = "### Step 32: Fragment Interpolation (Hardware-Assisted)\n\nOptimize shader interpolation path to utilize the hardware edge-equation signals for perspective-correct barycentric weights. [Grant Task 5]\n\n"
+        interpolation_step = ("### Step 32: Fragment Interpolation (Hardware-Assisted)\n\n"
+                              "Optimize shader interpolation path to utilize the hardware "
+                              "edge-equation signals for perspective-correct barycentric "
+                              "weights. [Grant Task 5]\n\n")
         
         # Renumber the steps 40-45 to 33-38. 
         phase_5_text_cleaned = phase_5_text_cleaned.replace('### Step 40:', '### Step 33:')
@@ -97,7 +100,11 @@ content = content.replace('### Step 39: Vulkan CTS Subset',
                           '### Step 48: Vulkan CTS Subset [Grant Task 7]')
 
 # Also add the [Grant Task X] to step 31
-content = content.replace('Extend Step 30 to process a list of triangle descriptors from PSRAM without\nCPU involvement.', 'Extend Step 30 to process a list of triangle descriptors from PSRAM without\nCPU involvement. [Grant Task 5 - Full Autonomous Pipeline]')
+content = content.replace(
+    'Extend Step 30 to process a list of triangle descriptors from PSRAM without\n'
+    'CPU involvement.',
+    'Extend Step 30 to process a list of triangle descriptors from PSRAM without\n'
+    'CPU involvement. [Grant Task 5 - Full Autonomous Pipeline]')
 
 with open('docs/A0_roadmap.md', 'w') as f:
     f.write(content)

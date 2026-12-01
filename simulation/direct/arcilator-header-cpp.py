@@ -44,7 +44,8 @@ const std::array<Signal, {{ model.io|length }}> {{ model.name }}Layout::io = {
 {% endfor %}
 };
 
-const Hierarchy {{ model.name }}Layout::hierarchy = {{ indent(format_hierarchy(model.hierarchy[0])) }};
+const Hierarchy {{ model.name }}Layout::hierarchy = \
+{{ indent(format_hierarchy(model.hierarchy[0])) }};
 
 class {{ model.name }}View {
 public:
@@ -58,7 +59,8 @@ public:
 {% for io in model.io %}
     {{ io.name }}({{ state_cpp_ref(io) }}),
 {% endfor %}
-    {{ model.hierarchy[0].name }}({{ indent(format_view_constructor(model.hierarchy[0], view_depth), 2) }}),
+    {{ model.hierarchy[0].name }}(\
+{{ indent(format_view_constructor(model.hierarchy[0], view_depth), 2) }}),
     state(state) {}
 };
 
@@ -241,7 +243,8 @@ def format_hierarchy(hierarchy: StateHierarchy) -> str:
   if children:
     children = "\n  " + children + "\n"
   children = "{" + children + "}"
-  return f"Hierarchy{{\"{hierarchy.name}\", {len(hierarchy.states)}, {len(hierarchy.children)}, (Signal[]){states}, (Hierarchy[]){children}}}"
+  return (f"Hierarchy{{\"{hierarchy.name}\", {len(hierarchy.states)}, {len(hierarchy.children)}, "
+          f"(Signal[]){states}, (Hierarchy[]){children}}}")
 
 
 def state_cpp_type_nonmemory(state: StateInfo) -> str:

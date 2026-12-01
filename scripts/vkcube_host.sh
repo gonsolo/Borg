@@ -9,7 +9,9 @@ if [[ -z "${DISPLAY:-}" ]]; then
   exec xvfb-run -a -s "-screen 0 640x480x24" "$0" "$@"
 fi
 libdir() { pkg-config --variable=libdir "$1"; }
-export LD_LIBRARY_PATH="$(libdir vulkan):$(libdir wayland-client):$(libdir libdrm):$(libdir xcb):$(libdir x11-xcb):$(libdir xshmfence):$(libdir xcb-keysyms):$(libdir expat):$(libdir libzstd):$(dirname "$(g++ -print-file-name=libstdc++.so.6)")"
+export LD_LIBRARY_PATH="$(libdir vulkan):$(libdir wayland-client):$(libdir libdrm):\
+$(libdir xcb):$(libdir x11-xcb):$(libdir xshmfence):$(libdir xcb-keysyms):$(libdir expat):\
+$(libdir libzstd):$(dirname "$(g++ -print-file-name=libstdc++.so.6)")"
 export VK_DRIVER_FILES="$REPO/mesa/build-borg/src/borg/vulkan/borg_devenv_icd.x86_64.json"
 export BORGVK_SIM_DIRECT="${DIRECT_BIN:-$REPO/simulation/direct/direct_sim}"
 exec "$REPO/Vulkan-Tools/build/cube/vkcube" --wsi xcb --suppress_popups "$@"
