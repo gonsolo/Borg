@@ -19,7 +19,15 @@ jobs:
           ${{ github.event.pull_request.head.sha }}"
           elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] &&
               [ -n "${{ github.event.before }}" ]; then
-            range="${{ github.event.before }}..${{ github.sha }}"
+            # After a force push the old head is not in the clone: fetch it, check from the
+            # common ancestor (for an ordinary push that is the old head itself).
+            b="${{ github.event.before }}"
+            git cat-file -e "$b^{commit}" 2>/dev/null || git fetch -q --no-tags origin "$b" || true
+            if git cat-file -e "$b^{commit}" 2>/dev/null; then
+              range="$(git merge-base "$b" "${{ github.sha }}")..${{ github.sha }}"
+            else
+              range="${{ github.sha }}~1..${{ github.sha }}"
+            fi
           else
             range="${{ github.sha }}~1..${{ github.sha }}"
           fi
