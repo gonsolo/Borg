@@ -1,4 +1,5 @@
-// link_sim: the board's data path (HostLink, GpuMemMig) on stdin/stdout as direct_sim (BORG_HW_RAW).
+// link_sim: the board's data path (HostLink, GpuMemMig) on stdin/stdout as direct_sim
+// (BORG_HW_RAW).
 // The protocol runs in the RTL; this side moves bytes and plays the MIG on a flat memory.
 #include "direct_sim.h"
 #include <cstring>
@@ -51,6 +52,8 @@ int main() {
     if (took) in.pop_front();
     if (gave) out.push_back(b);
   }
-  if (sim.progress) fprintf(stderr, "[direct %d] total %llu cycles\n", (int)getpid(), (unsigned long long)sim.cycles);
+  if (sim.progress)
+    fprintf(stderr, "[direct %d] total %llu cycles\n", (int)getpid(),
+            (unsigned long long)sim.cycles);
   return 0;
 }

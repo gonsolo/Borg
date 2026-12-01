@@ -17,7 +17,8 @@
 static void report_faults(DirectSim &sim) {
   uint32_t st = sim.mmio_read(offsetof(borg_gpu_t, status));
   if (st & STATUS_REG_T__BRANCH_DIVERGENT_bm) fprintf(stderr, "[direct] FAULT: divergent branch\n");
-  if (st & STATUS_REG_T__EXEC_FAULT_bm) fprintf(stderr, "[direct] FAULT: exec mask stack over- or underflow\n");
+  if (st & STATUS_REG_T__EXEC_FAULT_bm)
+    fprintf(stderr, "[direct] FAULT: exec mask stack over- or underflow\n");
 }
 
 // The bare device on stdin/stdout, standing in for the DRM render node.
@@ -34,7 +35,8 @@ static void wr(const void *p, size_t n) {
   const uint8_t *b = (const uint8_t *)p;
   while (n) { ssize_t r = write(1, b, n); if (r <= 0) exit(0); b += r; n -= (size_t)r; }
 }
-// The memories may be the driver's: the private one and the device heap (memfds, -1: the process's own).
+// The memories may be the driver's: the private one and the device heap (memfds, -1: the
+// process's own).
 static int raw_loop(DirectSim &sim) {
   for (uint8_t c; rd(&c, 1);) {
     uint32_t a[2];
@@ -50,13 +52,18 @@ static int raw_loop(DirectSim &sim) {
       if (!rd(a, 8)) return 0;
       std::vector<uint8_t> d(a[1]);
       if (!rd(d.data(), a[1])) return 0;
-      for (uint32_t i = 0; i < a[1]; i += 4) { uint32_t w; memcpy(&w, &d[i], 4); sim.w32(a[0] + i, w); }
+      for (uint32_t i = 0; i < a[1]; i += 4) {
+        uint32_t w; memcpy(&w, &d[i], 4); sim.w32(a[0] + i, w);
+      }
     } else if (c == 'm') {
       if (!rd(a, 8)) return 0;
       std::vector<uint8_t> d(a[1]);
-      for (uint32_t i = 0; i < a[1]; i += 4) { uint32_t w = sim.r32(a[0] + i); memcpy(&d[i], &w, 4); }
+      for (uint32_t i = 0; i < a[1]; i += 4) {
+        uint32_t w = sim.r32(a[0] + i); memcpy(&d[i], &w, 4);
+      }
       wr(d.data(), d.size());
-    } else if (c == 'P') {   // poll: offset, mask, value; answers once (reg & mask) == value, or after 200M cycles
+    } else if (c == 'P') {   // poll: offset, mask, value; answers once (reg & mask) == value, or
+                             // after 200M cycles
       uint32_t q[3];
       if (!rd(q, 12)) return 0;
       uint32_t v;
@@ -75,7 +82,9 @@ static int run_raw(int mem_fd, int heap_fd) {
   DirectSim sim(mem_fd, heap_fd);
   int r = raw_loop(sim);
   report_faults(sim);
-  if (sim.progress) fprintf(stderr, "[direct %d] total %llu cycles\n", (int)getpid(), (unsigned long long)sim.cycles);
+  if (sim.progress)
+    fprintf(stderr, "[direct %d] total %llu cycles\n", (int)getpid(),
+            (unsigned long long)sim.cycles);
   return r;
 }
 

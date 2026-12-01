@@ -9,7 +9,8 @@ from riscvmodel.insn import *
 from riscvmodel.regnames import x0, x1, gp, tp, a0
 from riscvmodel import csrnames # Added by the change
 
-from borg_mmio import SOC_PERI_DEBUG_UART_OFFSET, SOC_PERI_GPIO_OUT_SEL_OFFSET, GPIO_FUNC_SEL_BIT, GPIO_BASE, USER_BASE
+from borg_mmio import SOC_PERI_DEBUG_UART_OFFSET, SOC_PERI_GPIO_OUT_SEL_OFFSET, GPIO_FUNC_SEL_BIT, \
+    GPIO_BASE, USER_BASE
 
 CLOCK_MHZ = int(os.environ.get("CLOCK_MHZ", "4")) # Added by the change
 print(f"DEBUG: CLOCK_MHZ (util) = {CLOCK_MHZ}")

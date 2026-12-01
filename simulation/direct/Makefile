@@ -53,8 +53,10 @@ $(VDIR)/filelist.f: $(ROOT)/out/hardware/borg/firrtl_direct/BorgDirectSimTop.fir
 
 direct_sim_v: $(VDIR)/filelist.f main_v.cpp main.cpp direct_sim.h
 	rm -rf obj_v
-	verilator --cc --exe --build -j 0 -O3 -x-assign fast -x-initial fast -Wno-fatal -Wno-lint -Wno-style \
-	  --Mdir obj_v -I$(VDIR) -I$(VDIR)/verification -I$(VDIR)/verification/assert --top-module BorgDirectSimTop \
+	verilator --cc --exe --build -j 0 -O3 -x-assign fast -x-initial fast \
+	  -Wno-fatal -Wno-lint -Wno-style \
+	  --Mdir obj_v -I$(VDIR) -I$(VDIR)/verification -I$(VDIR)/verification/assert \
+	  --top-module BorgDirectSimTop \
 	  -CFLAGS "-std=c++17 -O3 -DDIRECT_VERILATOR -I$(CURDIR) -I$(RDL_C_OUT)" \
 	  -DENABLE_INITIAL_MEM_ \
 	  $$(sed 's|^|$(VDIR)/|' $(VDIR)/filelist.f) $(wildcard $(VDIR)/verification/layers-*.sv) \
@@ -67,7 +69,8 @@ $(ROOT)/out/hardware/borg/firrtl_link/BorgLinkSimTop.fir: $(CHISEL_SRCS)
 link.mlir: $(ROOT)/out/hardware/borg/firrtl_link/BorgLinkSimTop.fir
 	$(FIRTOOL) $< --disable-layers=Verification --ir-hw > $@
 link.ll link_state.json &: link.mlir
-	$(ARCILATOR) $< --no-runtime --inline --observe-memories --state-file link_state.json -o link.ll
+	$(ARCILATOR) $< --no-runtime --inline --observe-memories \
+	  --state-file link_state.json -o link.ll
 link.bc: link.ll
 	$(OPT) -O3 $< -o $@
 link.o: link.bc
@@ -87,7 +90,10 @@ clean:
 GOLD = ../golden
 .PHONY: golden
 golden: direct_sim
-	env -u DISPLAY -u WAYLAND_DISPLAY BORGVK_DUMP_PPM=/tmp/direct_vkcube.ppm DIRECT_BIN=$(CURDIR)/direct_sim \
-	  $(ROOT)/scripts/vkcube_host.sh --c 1 --width 128 --height 128 > /tmp/direct_vkcube.log 2>&1 \
+	env -u DISPLAY -u WAYLAND_DISPLAY BORGVK_DUMP_PPM=/tmp/direct_vkcube.ppm \
+	  DIRECT_BIN=$(CURDIR)/direct_sim \
+	  $(ROOT)/scripts/vkcube_host.sh --c 1 --width 128 --height 128 \
+	  > /tmp/direct_vkcube.log 2>&1 \
 	  || { rc=$$?; tail -20 /tmp/direct_vkcube.log; echo "vkcube exit $$rc"; exit 1; }
-	python3 $(ROOT)/scripts/compare_ppm.py /tmp/direct_vkcube.ppm $(GOLD)/vkcube_00.ppm --max-diff 0
+	python3 $(ROOT)/scripts/compare_ppm.py /tmp/direct_vkcube.ppm $(GOLD)/vkcube_00.ppm \
+	  --max-diff 0

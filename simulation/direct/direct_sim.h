@@ -28,7 +28,8 @@ using BorgDirectSimTop = BorgLinkSimTop;
 
 class DirectSim {
 public:
-  // GPU addresses: the private memory (BORG_SIM_MEM_BYTES) at 0, the device heap at BORG_DEVICE_BASE.
+  // GPU addresses: the private memory (BORG_SIM_MEM_BYTES) at 0, the device heap at
+  // BORG_DEVICE_BASE.
   static constexpr uint32_t MEM_BYTES = BORG_DEVICE_BASE + BORG_DEVICE_BYTES;
 
   BorgDirectSimTop model;
@@ -38,12 +39,14 @@ public:
   uint32_t last_rd = 0, last_wr = 0;
   std::vector<uint32_t> region_rd = std::vector<uint32_t>(MEM_BYTES >> 16);
   const bool progress = getenv("DIRECT_PROGRESS") != nullptr;
-  uint32_t trace_lo = 0, trace_hi = 0;   // DIRECT_TRACE=lo:hi (hex): log the GPU's reads in [lo, hi)
+  uint32_t trace_lo = 0, trace_hi = 0;   // DIRECT_TRACE=lo:hi (hex): log the GPU's reads in
+                                         // [lo, hi)
 
   // DIRECT_TIMELINE=file[:N]: per window of N cycles (default 64) in which anything runs, how many
   // cycles each unit was busy or waiting, then the state machines, tile and draw at its end.
   // scripts/timeline.py turns the file into a Perfetto trace and a flame graph.
-  enum { T_BUSY, T_CORE, T_FLUSH, T_DMA, T_MEM, T_ISSUED, T_WREG, T_WBRANCH, T_WDRAIN, T_WEMPTY, T_WUNIT,
+  enum { T_BUSY, T_CORE, T_FLUSH, T_DMA, T_MEM, T_ISSUED, T_WREG, T_WBRANCH, T_WDRAIN, T_WEMPTY,
+         T_WUNIT,
          T_ACT0, T_ISS0 = T_ACT0 + 4, T_TEXREQ = T_ISS0 + 4, T_TEX1, T_COUNTS = T_TEX1 + 8 };
   struct TimelineRec { uint64_t cycle; uint16_t n[T_COUNTS]; uint32_t fsm, tile, draw; };
   FILE *tl = nullptr;
@@ -64,10 +67,13 @@ public:
 
   explicit DirectSim(int shared_fd = -1, int device_fd = -1) {
     const int prot = PROT_READ | PROT_WRITE;
-    mem = (uint8_t *)mmap(nullptr, MEM_BYTES, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    mem = (uint8_t *)mmap(nullptr, MEM_BYTES, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE,
+                          -1, 0);
     if (mem == MAP_FAILED) { perror("[direct] mmap"); exit(1); }
-    if ((shared_fd >= 0 && mmap(mem, BORG_SIM_MEM_BYTES, prot, MAP_SHARED | MAP_FIXED, shared_fd, 0) == MAP_FAILED) ||
-        (device_fd >= 0 && mmap(mem + BORG_DEVICE_BASE, BORG_DEVICE_BYTES, prot, MAP_SHARED | MAP_FIXED, device_fd, 0) == MAP_FAILED)) {
+    if ((shared_fd >= 0 &&
+         mmap(mem, BORG_SIM_MEM_BYTES, prot, MAP_SHARED | MAP_FIXED, shared_fd, 0) == MAP_FAILED) ||
+        (device_fd >= 0 && mmap(mem + BORG_DEVICE_BASE, BORG_DEVICE_BYTES, prot,
+                                MAP_SHARED | MAP_FIXED, device_fd, 0) == MAP_FAILED)) {
       perror("[direct] mmap");
       exit(1);
     }
@@ -86,9 +92,10 @@ public:
     if (const char *t = getenv("DIRECT_TRACE")) sscanf(t, "%x:%x", &trace_lo, &trace_hi);
     // DIRECT_LATENCY=read:write (cycles): how long the memory takes; 0:0 is the test harness's.
     if (const char *t = getenv("DIRECT_LATENCY")) sscanf(t, "%u:%u", &read_latency, &write_latency);
-    // DIRECT_JITTER=n[:seed]: each access waits up to n cycles more, as DDR3 refresh and the board's
-    // arbitration do; the seed makes a run repeatable.
-    if (const char *t = getenv("DIRECT_JITTER")) sscanf(t, "%u:%llu", &jitter, (unsigned long long *)&jseed);
+    // DIRECT_JITTER=n[:seed]: each access waits up to n cycles more, as DDR3 refresh and the
+    // board's arbitration do; the seed makes a run repeatable.
+    if (const char *t = getenv("DIRECT_JITTER"))
+      sscanf(t, "%u:%llu", &jitter, (unsigned long long *)&jseed);
     if (const char *t = getenv("DIRECT_TIMELINE")) {
       char path[4096];
       snprintf(path, sizeof path, "%s", t);
@@ -125,8 +132,9 @@ public:
     if (tl) timeline_sample();
 #endif
     if (progress && (cycles & ((1u << 22) - 1)) == 0) {
-      fprintf(stderr, "[direct %d] %llu Mcycles: %llu reads (last %07x), %llu writes (last %07x)\n", (int)getpid(),
-              (unsigned long long)(cycles >> 20), (unsigned long long)nrd, last_rd, (unsigned long long)nwr, last_wr);
+      fprintf(stderr, "[direct %d] %llu Mcycles: %llu reads (last %07x), %llu writes (last %07x)\n",
+              (int)getpid(), (unsigned long long)(cycles >> 20), (unsigned long long)nrd, last_rd,
+              (unsigned long long)nwr, last_wr);
       for (int k = 0; k < 4; k++) {
         size_t m = 0;
         for (size_t r = 1; r < region_rd.size(); r++) if (region_rd[r] > region_rd[m]) m = r;
@@ -162,7 +170,8 @@ public:
         gaddr = v.gpu_addr & (MEM_BYTES - 1);
         nrd++; last_rd = gaddr; region_rd[gaddr >> 16]++;
         gdata = r32(gaddr);
-        if (trace_lo <= gaddr && gaddr < trace_hi) fprintf(stderr, "[mem] rd %07x = %08x\n", gaddr, gdata);
+        if (trace_lo <= gaddr && gaddr < trace_hi)
+          fprintf(stderr, "[mem] rd %07x = %08x\n", gaddr, gdata);
         gdelay = read_latency + extra(); gread = true; gstate = DELAY;
       }
       break;
@@ -203,7 +212,9 @@ public:
       model.eval();
       if (v.mmio_resp_valid) { uint32_t d = v.mmio_resp_data; tick(); return d; }
       tick();
-      if (++guard > 100000000) { fprintf(stderr, "[direct] mmio resp stuck @%x\n", addr); return 0; }
+      if (++guard > 100000000) {
+        fprintf(stderr, "[direct] mmio resp stuck @%x\n", addr); return 0;
+      }
     }
   }
   void mmio_write(uint32_t addr, uint32_t d) { mmio(addr, true, d); }
@@ -230,7 +241,8 @@ private:
     if (--tl_left) return;
     tl_left = tl_window;
     if (n[T_BUSY] | n[T_CORE] | n[T_FLUSH] | n[T_DMA]) {
-      tl_rec.cycle = cycles; tl_rec.fsm = fsm; tl_rec.tile = v.trace_tile; tl_rec.draw = v.trace_draw;
+      tl_rec.cycle = cycles; tl_rec.fsm = fsm; tl_rec.tile = v.trace_tile;
+      tl_rec.draw = v.trace_draw;
       fwrite(&tl_rec, sizeof tl_rec, 1, tl);
     }
     tl_rec = TimelineRec{};

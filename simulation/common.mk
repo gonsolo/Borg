@@ -5,7 +5,8 @@ RDL_C_OUT    ?= $(ROOT)/out/hardware/borg/rdl
 
 # Chisel + RDL sources: a change re-emits the model.
 CHISEL_SRCS = $(shell find $(ROOT)/hardware/borg/src $(ROOT)/hardware/soc/src \
-                           $(ROOT)/hardware/hutt/src $(ROOT)/hardware/riscv/src $(ROOT)/hardware/memory/src \
+                           $(ROOT)/hardware/hutt/src $(ROOT)/hardware/riscv/src \
+                           $(ROOT)/hardware/memory/src \
                            -name '*.scala' -not -path '*/generated/*' 2>/dev/null) \
               $(wildcard $(ROOT)/hardware/rdl/*.rdl)
 

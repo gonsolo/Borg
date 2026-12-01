@@ -50,10 +50,14 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--load" && i + 1 < argc) { load_path = argv[++i]; }
-        else if (a == "--start-cycle" && i + 1 < argc) { start_cycle = strtoull(argv[++i], nullptr, 10); }
+        else if (a == "--start-cycle" && i + 1 < argc) {
+            start_cycle = strtoull(argv[++i], nullptr, 10);
+        }
         else if (a == "--save-at" && i + 1 < argc) { save_at = strtoull(argv[++i], nullptr, 10); }
         else if (a == "--save-path" && i + 1 < argc) { save_path = argv[++i]; }
-        else if (a == "--save-every" && i + 1 < argc) { save_every = strtoull(argv[++i], nullptr, 10); }
+        else if (a == "--save-every" && i + 1 < argc) {
+            save_every = strtoull(argv[++i], nullptr, 10);
+        }
         else if (a == "--save-dir" && i + 1 < argc) { save_dir = argv[++i]; }
         else { positional.push_back(a); }
     }
@@ -62,16 +66,21 @@ int main(int argc, char** argv) {
     if (load_path.empty()) {
         if (positional.empty()) {
             fprintf(stderr, "Usage: %s <firmware.bin> [max_cycles] [trace_start] [trace_end] "
-                             "[--save-at CYCLE --save-path PATH] [--save-every N --save-dir DIR]\n", argv[0]);
-            fprintf(stderr, "   or: %s --load PATH --start-cycle CYCLE [max_cycles] [trace_start] [trace_end] "
+                             "[--save-at CYCLE --save-path PATH] [--save-every N --save-dir DIR]\n",
+                             argv[0]);
+            fprintf(stderr,
+                "   or: %s --load PATH --start-cycle CYCLE [max_cycles] [trace_start] [trace_end] "
                              "[--save-every N --save-dir DIR]\n", argv[0]);
             return 1;
         }
         fw_path = positional[posIdx++];
     }
-    uint64_t max_cycles = positional.size() > posIdx ? strtoull(positional[posIdx++].c_str(), nullptr, 10) : 20'000'000ULL;
-    uint64_t trace_start = positional.size() > posIdx ? strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
-    uint64_t trace_end   = positional.size() > posIdx ? strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
+    uint64_t max_cycles = positional.size() > posIdx ?
+        strtoull(positional[posIdx++].c_str(), nullptr, 10) : 20'000'000ULL;
+    uint64_t trace_start = positional.size() > posIdx ?
+        strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
+    uint64_t trace_end   = positional.size() > posIdx ?
+        strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
 
     Verilated::commandArgs(argc, argv);
     Verilated::traceEverOn(true);
@@ -163,7 +172,8 @@ int main(int argc, char** argv) {
     }
 
     UartDecoder dec;
-    dec.set_cycles_per_bit(getenv("UART_CPB") ? atoi(getenv("UART_CPB")) : 217);  // 25 MHz / 115200 baud
+    dec.set_cycles_per_bit(getenv("UART_CPB") ? atoi(getenv("UART_CPB"))
+                                              : 217);  // 25 MHz / 115200 baud
 
     std::string line_buf;
     uint64_t last_report = start_cycle;
@@ -181,8 +191,10 @@ int main(int argc, char** argv) {
         // cycle 0). One file per multiple, named by absolute cycle.
         if (save_every > 0 && !save_dir.empty() && cyc > 0 && cyc % save_every == 0) {
             char path[1024];
-            snprintf(path, sizeof(path), "%s/ckpt_%020llu.dat", save_dir.c_str(), (unsigned long long)cyc);
-            fprintf(stderr, "[CHECKPOINT] periodic save at cyc %llu -> %s\n", (unsigned long long)cyc, path);
+            snprintf(path, sizeof(path), "%s/ckpt_%020llu.dat", save_dir.c_str(),
+                     (unsigned long long)cyc);
+            fprintf(stderr, "[CHECKPOINT] periodic save at cyc %llu -> %s\n",
+                    (unsigned long long)cyc, path);
             VerilatedSave pos;
             pos.open(path);
             pos << *top;
@@ -209,9 +221,11 @@ int main(int argc, char** argv) {
             fflush(stdout);
             if (c == '\n') {
                 if (!line_buf.empty()) fprintf(stderr, "[UART] %s\n", line_buf.c_str());
-                // DUMP_ON=<line> DUMP_ADDR=<byte> DUMP_LEN=<bytes> DUMP_FILE=<path>: save SDRAM when the line appears, then stop.
+                // DUMP_ON=<line> DUMP_ADDR=<byte> DUMP_LEN=<bytes> DUMP_FILE=<path>:
+                // save SDRAM when the line appears, then stop.
                 if (getenv("DUMP_ON") && line_buf == getenv("DUMP_ON")) {
-                    uint32_t a0 = strtoul(getenv("DUMP_ADDR"), nullptr, 0), n = strtoul(getenv("DUMP_LEN"), nullptr, 0);
+                    uint32_t a0 = strtoul(getenv("DUMP_ADDR"), nullptr, 0),
+                             n = strtoul(getenv("DUMP_LEN"), nullptr, 0);
                     FILE *f = fopen(getenv("DUMP_FILE"), "wb");
                     for (uint32_t i = 0; i < n; i += 2) {
                         top->dbg_raddr = (a0 + i) >> 1;
@@ -232,7 +246,8 @@ int main(int argc, char** argv) {
         }
 
         if (cyc - last_report >= 2'000'000) {
-            fprintf(stderr, "... %llu cycles simulated | pc=0x%llx mtime=0x%llx mtimecmp=0x%llx irq=%d\n",
+            fprintf(stderr,
+                    "... %llu cycles simulated | pc=0x%llx mtime=0x%llx mtimecmp=0x%llx irq=%d\n",
                     (unsigned long long)cyc, (unsigned long long)top->dbg_pc,
                     (unsigned long long)top->dbg_mtime, (unsigned long long)top->dbg_mtimecmp,
                     (int)top->dbg_timer_irq);
@@ -270,7 +285,8 @@ int main(int argc, char** argv) {
             last_ptw_fill_seq = top->dbg_ptw_fill_seq;
             fprintf(stderr, "[PTW-FILL cyc %llu seq=%u] va=0x%llx ppn=0x%llx level=%d\n",
                     (unsigned long long)cyc, top->dbg_ptw_fill_seq,
-                    (unsigned long long)top->dbg_ptw_fill_va, (unsigned long long)top->dbg_ptw_fill_ppn,
+                    (unsigned long long)top->dbg_ptw_fill_va,
+                    (unsigned long long)top->dbg_ptw_fill_ppn,
                     (int)top->dbg_ptw_fill_level);
         }
         static uint32_t last_store_seq = 0xFFFFFFFFu;
@@ -280,7 +296,8 @@ int main(int argc, char** argv) {
             uint64_t vpage = va >> 12;
             // Set to whatever VA page(s) matter for the current investigation.
             if (false) {
-                fprintf(stderr, "[STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx data=0x%llx\n",
+                fprintf(stderr,
+                        "[STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx data=0x%llx\n",
                         (unsigned long long)cyc, top->dbg_store_seq,
                         (unsigned long long)top->dbg_store_pc, va,
                         (unsigned long long)top->dbg_store_phys_addr,
@@ -315,9 +332,11 @@ int main(int argc, char** argv) {
         if (top->dbg_x1_write_seq != last_x1_write_seq) {
             last_x1_write_seq = top->dbg_x1_write_seq;
             if (inWindow) {
-                fprintf(stderr, "[X1-WRITE cyc %llu seq=%u] pc=0x%llx val=0x%llx satp=0x%llx priv=%d\n",
+                fprintf(stderr,
+                        "[X1-WRITE cyc %llu seq=%u] pc=0x%llx val=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_x1_write_seq,
-                        (unsigned long long)top->dbg_x1_write_pc, (unsigned long long)top->dbg_x1_write_val,
+                        (unsigned long long)top->dbg_x1_write_pc,
+                        (unsigned long long)top->dbg_x1_write_val,
                         (unsigned long long)top->dbg_satp, (int)top->dbg_priv_level);
             }
         }
@@ -328,14 +347,16 @@ int main(int argc, char** argv) {
             if (inWindow) {
                 fprintf(stderr, "[SEPC-WRITE cyc %llu seq=%u] pc=0x%llx val=0x%llx\n",
                         (unsigned long long)cyc, top->dbg_sepc_write_seq,
-                        (unsigned long long)top->dbg_sepc_write_pc, (unsigned long long)top->dbg_sepc_write_val);
+                        (unsigned long long)top->dbg_sepc_write_pc,
+                        (unsigned long long)top->dbg_sepc_write_val);
             }
         }
         static uint32_t last_load_seq = 0xFFFFFFFFu;
         if (top->dbg_load_seq != last_load_seq) {
             last_load_seq = top->dbg_load_seq;
             if (inWindow) {
-                fprintf(stderr, "[LOAD cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx rd=%u val=0x%llx\n",
+                fprintf(stderr,
+                    "[LOAD cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx rd=%u val=0x%llx\n",
                         (unsigned long long)cyc, top->dbg_load_seq,
                         (unsigned long long)top->dbg_load_pc, (unsigned long long)top->dbg_load_va,
                         (unsigned long long)top->dbg_load_phys_addr, (unsigned)top->dbg_load_rd,
@@ -353,7 +374,8 @@ int main(int argc, char** argv) {
                 fprintf(stderr, "[CRASH-LOAD cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx val=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_load_seq,
                         (unsigned long long)top->dbg_load_pc, (unsigned long long)top->dbg_load_va,
-                        (unsigned long long)top->dbg_load_phys_addr, (unsigned long long)top->dbg_load_val,
+                        (unsigned long long)top->dbg_load_phys_addr,
+                        (unsigned long long)top->dbg_load_val,
                         (unsigned long long)top->dbg_satp, (int)top->dbg_priv_level);
             }
         }
@@ -361,9 +383,11 @@ int main(int argc, char** argv) {
         if (top->dbg_store_seq != last_store_seq2) {
             last_store_seq2 = top->dbg_store_seq;
             if (inWindow) {
-                fprintf(stderr, "[STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx data=0x%llx\n",
+                fprintf(stderr,
+                        "[STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx data=0x%llx\n",
                         (unsigned long long)cyc, top->dbg_store_seq,
-                        (unsigned long long)top->dbg_store_pc, (unsigned long long)top->dbg_store_va,
+                        (unsigned long long)top->dbg_store_pc,
+                        (unsigned long long)top->dbg_store_va,
                         (unsigned long long)top->dbg_store_phys_addr,
                         (unsigned long long)top->dbg_store_data);
             }
@@ -396,7 +420,8 @@ int main(int argc, char** argv) {
                 (sp >= 0x60e000ULL && sp <= 0x60eFFFULL)) {
                 fprintf(stderr, "[STACKWORD-STORE cyc %llu seq=%u] pc=0x%llx va=0x%llx paddr=0x%llx data=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_store_seq,
-                        (unsigned long long)top->dbg_store_pc, (unsigned long long)top->dbg_store_va,
+                        (unsigned long long)top->dbg_store_pc,
+                        (unsigned long long)top->dbg_store_va,
                         (unsigned long long)top->dbg_store_phys_addr,
                         (unsigned long long)top->dbg_store_data,
                         (unsigned long long)top->dbg_satp, (int)top->dbg_priv_level);
@@ -418,7 +443,8 @@ int main(int argc, char** argv) {
             if (top->dbg_store_pc == 0xb8190ULL) {
                 fprintf(stderr, "[FORK-PROLOGUE-STORE cyc %llu seq=%u] va=0x%llx paddr=0x%llx data=0x%llx satp=0x%llx\n",
                         (unsigned long long)cyc, top->dbg_store_seq,
-                        (unsigned long long)top->dbg_store_va, (unsigned long long)top->dbg_store_phys_addr,
+                        (unsigned long long)top->dbg_store_va,
+                        (unsigned long long)top->dbg_store_phys_addr,
                         (unsigned long long)top->dbg_store_data, (unsigned long long)top->dbg_satp);
             }
         }
@@ -428,8 +454,10 @@ int main(int argc, char** argv) {
             if (top->dbg_load_pc == 0xb8310ULL) {
                 fprintf(stderr, "[FORK-EPILOGUE-LOAD cyc %llu seq=%u] va=0x%llx paddr=0x%llx val=0x%llx satp=0x%llx priv=%d\n",
                         (unsigned long long)cyc, top->dbg_load_seq,
-                        (unsigned long long)top->dbg_load_va, (unsigned long long)top->dbg_load_phys_addr,
-                        (unsigned long long)top->dbg_load_val, (unsigned long long)top->dbg_satp, (int)top->dbg_priv_level);
+                        (unsigned long long)top->dbg_load_va,
+                        (unsigned long long)top->dbg_load_phys_addr,
+                        (unsigned long long)top->dbg_load_val, (unsigned long long)top->dbg_satp,
+                        (int)top->dbg_priv_level);
             }
         }
         // Chasing whether the kernel ever flushes Hutt's TLB (sfence.vma)
@@ -443,7 +471,8 @@ int main(int argc, char** argv) {
             last_sfence_seq = top->dbg_sfence_seq;
             fprintf(stderr, "[SFENCE-VMA cyc %llu seq=%u] pc=0x%llx satp=0x%llx priv=%d\n",
                     (unsigned long long)cyc, top->dbg_sfence_seq,
-                    (unsigned long long)top->dbg_sfence_pc, (unsigned long long)top->dbg_satp, (int)top->dbg_priv_level);
+                    (unsigned long long)top->dbg_sfence_pc, (unsigned long long)top->dbg_satp,
+                    (int)top->dbg_priv_level);
         }
     }
 

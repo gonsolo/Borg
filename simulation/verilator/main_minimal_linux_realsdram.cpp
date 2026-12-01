@@ -41,7 +41,9 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--load" && i + 1 < argc) { load_path = argv[++i]; }
-        else if (a == "--start-cycle" && i + 1 < argc) { start_cycle = strtoull(argv[++i], nullptr, 10); }
+        else if (a == "--start-cycle" && i + 1 < argc) {
+            start_cycle = strtoull(argv[++i], nullptr, 10);
+        }
         else if (a == "--save-at" && i + 1 < argc) { save_at = strtoull(argv[++i], nullptr, 10); }
         else if (a == "--save-path" && i + 1 < argc) { save_path = argv[++i]; }
         else { positional.push_back(a); }
@@ -57,9 +59,12 @@ int main(int argc, char** argv) {
         }
         fw_path = positional[posIdx++];
     }
-    uint64_t max_cycles = positional.size() > posIdx ? strtoull(positional[posIdx++].c_str(), nullptr, 10) : 20'000'000ULL;
-    uint64_t trace_start = positional.size() > posIdx ? strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
-    uint64_t trace_end   = positional.size() > posIdx ? strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
+    uint64_t max_cycles = positional.size() > posIdx ?
+        strtoull(positional[posIdx++].c_str(), nullptr, 10) : 20'000'000ULL;
+    uint64_t trace_start = positional.size() > posIdx ?
+        strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
+    uint64_t trace_end   = positional.size() > posIdx ?
+        strtoull(positional[posIdx++].c_str(), nullptr, 10) : (uint64_t)-1;
 
     Verilated::commandArgs(argc, argv);
     Verilated::traceEverOn(true);
@@ -188,14 +193,16 @@ int main(int argc, char** argv) {
         // task. If identical across two snapshots, it received ZERO CPU
         // time in between, regardless of __state/comm.
         readMemBytes(physAddr + 296, buf, 8);
-        uint64_t sum_exec_runtime = 0; for (int i = 0; i < 8; i++) sum_exec_runtime |= (uint64_t)buf[i] << (8 * i);
+        uint64_t sum_exec_runtime = 0;
+        for (int i = 0; i < 8; i++) sum_exec_runtime |= (uint64_t)buf[i] << (8 * i);
         // sched_entity.on_rq (offset 88 within se -> task_struct+280): is
         // this task actually enqueued on a runqueue right now?
         readMemBytes(physAddr + 280, buf, 1);
         uint8_t on_rq = buf[0];
         fprintf(stderr, "[TASK-SNAPSHOT cyc %llu] task_struct=0x%llx pid=%d tgid=%d comm=\"%s\" __state=%u exit_state=%d "
                 "se.deadline=0x%llx se.vruntime=0x%llx se.vlag=0x%llx(%lld) se.sum_exec_runtime=0x%llx se.on_rq=%u\n",
-                (unsigned long long)atCyc, (unsigned long long)simTaskVirtAddr, pid, tgid, comm, state, exit_state,
+                (unsigned long long)atCyc, (unsigned long long)simTaskVirtAddr, pid, tgid, comm,
+                state, exit_state,
                 (unsigned long long)deadline, (unsigned long long)vruntime,
                 (unsigned long long)vlag, (long long)vlag,
                 (unsigned long long)sum_exec_runtime, on_rq);
@@ -324,7 +331,8 @@ int main(int argc, char** argv) {
         // miscalculation if this is a units/scaling bug.
         static uint32_t mtimecmp_hits = 0;
         if (top->dbg_store_seq != 0 &&
-            (top->dbg_store_phys_addr == 0x02000008ULL || top->dbg_store_phys_addr == 0x0200000cULL)) {
+            (top->dbg_store_phys_addr == 0x02000008ULL ||
+             top->dbg_store_phys_addr == 0x0200000cULL)) {
             static uint32_t last_mtimecmp_store_seq = 0;
             if (top->dbg_store_seq != last_mtimecmp_store_seq) {
                 last_mtimecmp_store_seq = top->dbg_store_seq;
@@ -362,7 +370,8 @@ int main(int argc, char** argv) {
                 fprintf(stderr,
                     "[CHIP-WRITE seq=%u cyc %llu] acc_addr=0x%06x data=0x%04x dqm=0x%x\n",
                     top->dbg_chip_write_seq, (unsigned long long)cyc,
-                    top->dbg_chip_write_acc_addr, top->dbg_chip_write_data, (unsigned)top->dbg_chip_write_dqm);
+                    top->dbg_chip_write_acc_addr, top->dbg_chip_write_data,
+                    (unsigned)top->dbg_chip_write_dqm);
             }
         }
 
@@ -458,7 +467,8 @@ int main(int argc, char** argv) {
         // scheduler/RCU/interrupt-delivery stall instead).
         static uint64_t last_pc_trace = 0xffffffffffffffffULL;
         if (cyc >= 910'000'000ULL && cyc <= 910'050'000ULL && top->dbg_pc != last_pc_trace) {
-            fprintf(stderr, "[PCTRACE cyc %llu] pc=0x%llx instr=0x%08x wen=%d waddr=%llu wdata=0x%llx\n",
+            fprintf(stderr,
+                    "[PCTRACE cyc %llu] pc=0x%llx instr=0x%08x wen=%d waddr=%llu wdata=0x%llx\n",
                     (unsigned long long)cyc, (unsigned long long)top->dbg_pc,
                     (unsigned int)top->dbg_instr, top->dbg_reg_wen,
                     (unsigned long long)top->dbg_reg_waddr, (unsigned long long)top->dbg_reg_wdata);
@@ -597,11 +607,13 @@ int main(int argc, char** argv) {
         static uint32_t vfs_statx_hits = 0;
         static uint32_t filename_lookup_hits = 0;
         if (top->dbg_pc == 0xffffffff800f9704ULL) {
-            fprintf(stderr, "[VFS-STATX hit=%u cyc %llu]\n", vfs_statx_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[VFS-STATX hit=%u cyc %llu]\n", vfs_statx_hits,
+                    (unsigned long long)cyc);
             vfs_statx_hits++;
         }
         if (top->dbg_pc == 0xffffffff80104e84ULL) {
-            fprintf(stderr, "[FILENAME-LOOKUP hit=%u cyc %llu]\n", filename_lookup_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[FILENAME-LOOKUP hit=%u cyc %llu]\n", filename_lookup_hits,
+                    (unsigned long long)cyc);
             filename_lookup_hits++;
         }
         // Follow-up: vfs_statx is called exactly 3x (cyc ~4569M/4870M/4876M)
@@ -610,15 +622,18 @@ int main(int argc, char** argv) {
         // getdents64/iterate_dir/dcache_readdir are ever reached, or within?
         static uint32_t getdents_hits = 0, iterdir_hits = 0, dcachedir_hits = 0;
         if (top->dbg_pc == 0xffffffff8010a454ULL) {
-            fprintf(stderr, "[GETDENTS64 hit=%u cyc %llu]\n", getdents_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[GETDENTS64 hit=%u cyc %llu]\n", getdents_hits,
+                    (unsigned long long)cyc);
             getdents_hits++;
         }
         if (top->dbg_pc == 0xffffffff80109ce0ULL) {
-            fprintf(stderr, "[ITERATE-DIR hit=%u cyc %llu]\n", iterdir_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[ITERATE-DIR hit=%u cyc %llu]\n", iterdir_hits,
+                    (unsigned long long)cyc);
             iterdir_hits++;
         }
         if (top->dbg_pc == 0xffffffff80125e64ULL) {
-            fprintf(stderr, "[DCACHE-READDIR hit=%u cyc %llu]\n", dcachedir_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[DCACHE-READDIR hit=%u cyc %llu]\n", dcachedir_hits,
+                    (unsigned long long)cyc);
             dcachedir_hits++;
         }
         // Follow-up 2: getdents64/iterate_dir/dcache_readdir are NEVER
@@ -628,11 +643,13 @@ int main(int argc, char** argv) {
         // sets up their pipe, at all.
         static uint32_t clone_hits = 0, execve_hits = 0, pipe_hits = 0, wait_hits = 0;
         if (top->dbg_pc == 0xffffffff800140e0ULL) {
-            fprintf(stderr, "[KERNEL-CLONE hit=%u cyc %llu]\n", clone_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[KERNEL-CLONE hit=%u cyc %llu]\n", clone_hits,
+                    (unsigned long long)cyc);
             clone_hits++;
         }
         if (top->dbg_pc == 0xffffffff800fa650ULL) {
-            fprintf(stderr, "[BPRM-EXECVE hit=%u cyc %llu]\n", execve_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[BPRM-EXECVE hit=%u cyc %llu]\n", execve_hits,
+                    (unsigned long long)cyc);
             execve_hits++;
             takeTaskSnapshot(cyc);
         }
@@ -642,12 +659,14 @@ int main(int argc, char** argv) {
         // rename function and the top-level execveat dispatcher instead.
         static uint32_t setcomm_hits = 0, execveat_hits = 0;
         if (top->dbg_pc == 0xffffffff800fba40ULL) {
-            fprintf(stderr, "[SET-TASK-COMM hit=%u cyc %llu]\n", setcomm_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SET-TASK-COMM hit=%u cyc %llu]\n", setcomm_hits,
+                    (unsigned long long)cyc);
             setcomm_hits++;
             takeTaskSnapshot(cyc);
         }
         if (top->dbg_pc == 0xffffffff800fb858ULL) {
-            fprintf(stderr, "[DO-EXECVEAT-COMMON hit=%u cyc %llu]\n", execveat_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[DO-EXECVEAT-COMMON hit=%u cyc %llu]\n", execveat_hits,
+                    (unsigned long long)cyc);
             execveat_hits++;
             takeTaskSnapshot(cyc);
         }
@@ -665,13 +684,15 @@ int main(int argc, char** argv) {
             takeTaskSnapshot(cyc);
         }
         if (top->dbg_pc == 0xffffffff800fc598ULL) {
-            fprintf(stderr, "[SYS-EXECVEAT hit=%u cyc %llu]\n", sysexecveat_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SYS-EXECVEAT hit=%u cyc %llu]\n", sysexecveat_hits,
+                    (unsigned long long)cyc);
             sysexecveat_hits++;
             takeTaskSnapshot(cyc);
         }
         static uint32_t beginnewexec_hits = 0;
         if (top->dbg_pc == 0xffffffff800fbc64ULL) {
-            fprintf(stderr, "[BEGIN-NEW-EXEC hit=%u cyc %llu]\n", beginnewexec_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[BEGIN-NEW-EXEC hit=%u cyc %llu]\n", beginnewexec_hits,
+                    (unsigned long long)cyc);
             beginnewexec_hits++;
             takeTaskSnapshot(cyc);
         }
@@ -693,7 +714,8 @@ int main(int argc, char** argv) {
         // prctl(PR_SET_NAME)).
         static uint32_t commwrite_hits = 0;
         if (top->dbg_pc == 0xffffffff8015c0d4ULL) {
-            fprintf(stderr, "[COMM-WRITE hit=%u cyc %llu]\n", commwrite_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[COMM-WRITE hit=%u cyc %llu]\n", commwrite_hits,
+                    (unsigned long long)cyc);
             commwrite_hits++;
             takeTaskSnapshot(cyc);
         }
@@ -715,11 +737,13 @@ int main(int argc, char** argv) {
             wakenew_hits++;
         }
         if (top->dbg_pc == 0xffffffff8003e6f0ULL) {
-            fprintf(stderr, "[SCHEDULE-TAIL hit=%u cyc %llu]\n", schedtail_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SCHEDULE-TAIL hit=%u cyc %llu]\n", schedtail_hits,
+                    (unsigned long long)cyc);
             schedtail_hits++;
         }
         if (top->dbg_pc == 0xffffffff8000a524ULL) {
-            fprintf(stderr, "[RET-FROM-FORK-USER hit=%u cyc %llu]\n", retforkuser_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[RET-FROM-FORK-USER hit=%u cyc %llu]\n", retforkuser_hits,
+                    (unsigned long long)cyc);
             retforkuser_hits++;
         }
         // Follow-up 4: neither forked child (ls @ ~3.99B, cat @ ~5.182B)
@@ -743,7 +767,8 @@ int main(int argc, char** argv) {
             close_hits++;
         }
         if (top->dbg_pc == 0xffffffff80115d08ULL) {
-            fprintf(stderr, "[SYS-CLOSE-RANGE hit=%u cyc %llu]\n", closerange_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SYS-CLOSE-RANGE hit=%u cyc %llu]\n", closerange_hits,
+                    (unsigned long long)cyc);
             closerange_hits++;
         }
         // Follow-up 5: neither dup2 nor dup3 ever fires around the pipe
@@ -780,8 +805,10 @@ int main(int argc, char** argv) {
         // address range.
         static uint64_t pcfull_last = 0xffffffffffffffffULL;
         static uint8_t pcfull_last_priv = 0xFF;
-        static uint64_t pcfullWinLo = getenv("PCFULL_LO") ? strtoull(getenv("PCFULL_LO"), nullptr, 0) : 10'687'500'000ULL;
-        static uint64_t pcfullWinHi = getenv("PCFULL_HI") ? strtoull(getenv("PCFULL_HI"), nullptr, 0) : 10'689'500'000ULL;
+        static uint64_t pcfullWinLo = getenv("PCFULL_LO") ?
+            strtoull(getenv("PCFULL_LO"), nullptr, 0) : 10'687'500'000ULL;
+        static uint64_t pcfullWinHi = getenv("PCFULL_HI") ?
+            strtoull(getenv("PCFULL_HI"), nullptr, 0) : 10'689'500'000ULL;
         if (cyc >= pcfullWinLo && cyc <= pcfullWinHi &&
             (top->dbg_pc != pcfull_last || top->dbg_priv != pcfull_last_priv)) {
             fprintf(stderr, "[PCFULL cyc %llu] pc=0x%llx priv=%u\n",
@@ -811,9 +838,11 @@ int main(int argc, char** argv) {
         // children commonly call setpgid()/tcsetpgrp() (a tty ioctl) for
         // job control right after fork, before exec -- check if that's
         // where this blocks.
-        static uint32_t setpgid_hits = 0, ioctl_hits = 0, jobctl_hits = 0, sigprocmask_hits = 0, sigaction_hits = 0;
+        static uint32_t setpgid_hits = 0, ioctl_hits = 0, jobctl_hits = 0, sigprocmask_hits = 0,
+                        sigaction_hits = 0;
         if (top->dbg_pc == 0xffffffff80027424ULL) {
-            fprintf(stderr, "[SYS-SETPGID hit=%u cyc %llu]\n", setpgid_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SYS-SETPGID hit=%u cyc %llu]\n", setpgid_hits,
+                    (unsigned long long)cyc);
             setpgid_hits++;
         }
         if (top->dbg_pc == 0xffffffff80108fb0ULL) {
@@ -821,15 +850,18 @@ int main(int argc, char** argv) {
             ioctl_hits++;
         }
         if (top->dbg_pc == 0xffffffff8025d8b8ULL) {
-            fprintf(stderr, "[TTY-JOBCTL-IOCTL hit=%u cyc %llu]\n", jobctl_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[TTY-JOBCTL-IOCTL hit=%u cyc %llu]\n", jobctl_hits,
+                    (unsigned long long)cyc);
             jobctl_hits++;
         }
         if (top->dbg_pc == 0xffffffff80021bdcULL) {
-            fprintf(stderr, "[SYS-SIGPROCMASK hit=%u cyc %llu]\n", sigprocmask_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SYS-SIGPROCMASK hit=%u cyc %llu]\n", sigprocmask_hits,
+                    (unsigned long long)cyc);
             sigprocmask_hits++;
         }
         if (top->dbg_pc == 0xffffffff80024ec4ULL) {
-            fprintf(stderr, "[SYS-SIGACTION hit=%u cyc %llu]\n", sigaction_hits, (unsigned long long)cyc);
+            fprintf(stderr, "[SYS-SIGACTION hit=%u cyc %llu]\n", sigaction_hits,
+                    (unsigned long long)cyc);
             sigaction_hits++;
         }
 
@@ -948,7 +980,8 @@ int main(int argc, char** argv) {
     fprintf(stderr, "\nDone: %llu cycles simulated, no more output expected within budget.\n",
             (unsigned long long)max_cycles);
 
-    fprintf(stderr, "\nFinal s2 (flush-loop progress counter) = 0x%llx, s3 (flush length) = 0x%llx\n",
+    fprintf(stderr,
+            "\nFinal s2 (flush-loop progress counter) = 0x%llx, s3 (flush length) = 0x%llx\n",
             (unsigned long long)top->dbg_s2, (unsigned long long)top->dbg_s3);
 
     // Dump OpenSBI's console_tbuf itself (fixed address 0x42108, per
@@ -957,7 +990,8 @@ int main(int argc, char** argv) {
     // actually buffered and being (endlessly) flushed.
     {
         uint64_t dumpStart = 0x42100;
-        fprintf(stderr, "Memory dump [0x%llx, 0x%llx) (console_out_lock/console_tbuf_len/console_tbuf):\n",
+        fprintf(stderr,
+                "Memory dump [0x%llx, 0x%llx) (console_out_lock/console_tbuf_len/console_tbuf):\n",
                 (unsigned long long)dumpStart, (unsigned long long)(dumpStart + 128));
         for (uint64_t base = dumpStart; base < dumpStart + 128; base += 16) {
             fprintf(stderr, "  0x%06llx: ", (unsigned long long)base);

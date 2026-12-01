@@ -166,7 +166,8 @@ async def test_start(dut):
         gpio_out = random.randint(0, 255)
         for j in range(8):
             await send_instr(dut, InstructionADDI(x1, x0, (gpio_sel >> j) & 1).encode())
-            await send_instr(dut, InstructionSW(tp, x1, GPIO_TP_BASE + (1 << GPIO_FUNC_SEL_BIT) + j * 4).encode())
+            await send_instr(dut, InstructionSW(tp, x1, GPIO_TP_BASE + (1 << GPIO_FUNC_SEL_BIT)
+                                                + j * 4).encode())
         await send_instr(dut, InstructionADDI(x1, x0, gpio_out).encode())
         await send_instr(dut, InstructionSW(tp, x1, GPIO_TP_BASE + GPIO_GPIO_OUT_OFFSET).encode())
         for _ in range(5):

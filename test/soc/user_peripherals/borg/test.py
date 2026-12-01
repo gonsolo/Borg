@@ -13,7 +13,8 @@ from borg_mmio import (
     BORG_CONTROL_OFFSET,
     BORG_STATUS_OFFSET,
 )
-from borg_mmio import encode_rv32_fadd, encode_rv32_fmul, encode_rv32_fmadd, encode_rv32_fneg, encode_rv32_frcp
+from borg_mmio import encode_rv32_fadd, encode_rv32_fmul, encode_rv32_fmadd, encode_rv32_fneg, \
+    encode_rv32_frcp
 
 FP16_MAX = 65504
 PERIPHERAL_NUM = 3
@@ -299,8 +300,10 @@ async def test_borg_rotation_shader(dut):
         ry = driver.bits_to_float(await tqv.read_word_reg(2 * 4))
         dut._log.info(f"  Result: rx={float(rx):.4f} (exp {tc['exp_rx']:.4f}), ry={float(ry):.4f} (exp {tc['exp_ry']:.4f})")
 
-        assert driver.is_close(float(rx), tc["exp_rx"]), f"rx mismatch: got {float(rx)}, expected {tc['exp_rx']}"
-        assert driver.is_close(float(ry), tc["exp_ry"]), f"ry mismatch: got {float(ry)}, expected {tc['exp_ry']}"
+        assert driver.is_close(float(rx), tc["exp_rx"]), \
+            f"rx mismatch: got {float(rx)}, expected {tc['exp_rx']}"
+        assert driver.is_close(float(ry), tc["exp_ry"]), \
+            f"ry mismatch: got {float(ry)}, expected {tc['exp_ry']}"
 
     dut._log.info("Borg Rotation Shader Test Passed!")
 
@@ -334,7 +337,8 @@ async def test_borg_frcp(dut):
         rel_err = abs(result - expected) / abs(expected) if expected != 0 else abs(result)
         assert rel_err < 0.005, \
             f"FRCP({val}) = {result}, expected ~{expected}, rel_err={rel_err:.4f}"
-        dut._log.info(f"FRCP({val:6.3f}) -> {result:.4f}  (exp {expected:.4f}, err {rel_err*100:.3f}%)")
+        dut._log.info(
+            f"FRCP({val:6.3f}) -> {result:.4f}  (exp {expected:.4f}, err {rel_err*100:.3f}%)")
 
     dut._log.info("Borg FRCP Test Passed!")
 
