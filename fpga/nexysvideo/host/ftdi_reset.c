@@ -16,7 +16,8 @@ int main(void) {
       fprintf(stderr, "ftdi_reset: channel %c: %s\n", 'A' + i, ftdi_get_error_string(f));
       bad = 1;
     } else {
-      bad |= ftdi_set_bitmode(f, 0xff, BITMODE_RESET) < 0 || ftdi_tcioflush(f) < 0 || ftdi_usb_reset(f) < 0;
+      bad |= ftdi_set_bitmode(f, 0xff, BITMODE_RESET) < 0 || ftdi_tcioflush(f) < 0 ||
+             ftdi_usb_reset(f) < 0;
       ftdi_usb_close(f);
     }
     ftdi_free(f);

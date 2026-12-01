@@ -80,7 +80,8 @@ module ecp5pll
         feedback_div_min = 1;
       if(feedback_div_max > 80)
         feedback_div_max = 80;
-      for(feedback_div = feedback_div_min; feedback_div <= feedback_div_max; feedback_div = feedback_div+1)
+      for(feedback_div = feedback_div_min; feedback_div <= feedback_div_max;
+          feedback_div = feedback_div+1)
       begin
         output_div_min = (VCO_MIN/feedback_div) / (in_hz/input_div);
         if(output_div_min < 1)
@@ -177,10 +178,14 @@ module ecp5pll
   localparam params_secondary3_fphase   = F_secondary_phase  (out3_hz, out3_deg) % 8;
 
   // check if generated frequencies are out of range
-  localparam error_out0_hz =               abs(out0_hz - params_fout)                         > out0_tol_hz;
-  localparam error_out1_hz = out1_hz > 0 ? abs(out1_hz - params_fvco / params_secondary1_div) > out1_tol_hz : 0;
-  localparam error_out2_hz = out2_hz > 0 ? abs(out2_hz - params_fvco / params_secondary2_div) > out2_tol_hz : 0;
-  localparam error_out3_hz = out3_hz > 0 ? abs(out3_hz - params_fvco / params_secondary3_div) > out3_tol_hz : 0;
+  localparam error_out0_hz =               abs(out0_hz - params_fout)
+                                           > out0_tol_hz;
+  localparam error_out1_hz = out1_hz > 0 ? abs(out1_hz - params_fvco / params_secondary1_div)
+                                           > out1_tol_hz : 0;
+  localparam error_out2_hz = out2_hz > 0 ? abs(out2_hz - params_fvco / params_secondary2_div)
+                                           > out2_tol_hz : 0;
+  localparam error_out3_hz = out3_hz > 0 ? abs(out3_hz - params_fvco / params_secondary3_div)
+                                           > out3_tol_hz : 0;
   // diamond: won't compile this, comment it out. Workaround follows using division by zero
 
   if(error_out0_hz) $error("out0_hz tolerance exceeds out0_tol_hz");
@@ -205,7 +210,8 @@ module ecp5pll
   // (* FREQUENCY_PIN_CLKOS="034.234567" *)
   // (* FREQUENCY_PIN_CLKOS2="111.345678" *)
   // (* FREQUENCY_PIN_CLKOS3="123.456789" *)
-  (* ICP_CURRENT="12" *) (* LPF_RESISTOR="8" *) (* MFG_ENABLE_FILTEROPAMP="1" *) (* MFG_GMCREF_SEL="2" *)
+  (* ICP_CURRENT="12" *) (* LPF_RESISTOR="8" *)
+  (* MFG_ENABLE_FILTEROPAMP="1" *) (* MFG_GMCREF_SEL="2" *)
   EHXPLLL
   #(
     .CLKI_DIV     (params_refclk_div),

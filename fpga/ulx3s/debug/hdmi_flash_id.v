@@ -181,10 +181,14 @@ module hdmi_flash_id (
     .out_clock(tmds_clock), .out_red(tmds_red), .out_green(tmds_green), .out_blue(tmds_blue)
   );
 
-  ODDRX1F ddr_clk   (.D0(tmds_clock[0]), .D1(tmds_clock[1]), .Q(gpdi_dp[3]), .SCLK(clk_shift), .RST(0));
-  ODDRX1F ddr_red   (.D0(tmds_red  [0]), .D1(tmds_red  [1]), .Q(gpdi_dp[2]), .SCLK(clk_shift), .RST(0));
-  ODDRX1F ddr_green (.D0(tmds_green[0]), .D1(tmds_green[1]), .Q(gpdi_dp[1]), .SCLK(clk_shift), .RST(0));
-  ODDRX1F ddr_blue  (.D0(tmds_blue [0]), .D1(tmds_blue [1]), .Q(gpdi_dp[0]), .SCLK(clk_shift), .RST(0));
+  ODDRX1F ddr_clk   (.D0(tmds_clock[0]), .D1(tmds_clock[1]), .Q(gpdi_dp[3]),
+                    .SCLK(clk_shift), .RST(0));
+  ODDRX1F ddr_red   (.D0(tmds_red  [0]), .D1(tmds_red  [1]), .Q(gpdi_dp[2]),
+                    .SCLK(clk_shift), .RST(0));
+  ODDRX1F ddr_green (.D0(tmds_green[0]), .D1(tmds_green[1]), .Q(gpdi_dp[1]),
+                    .SCLK(clk_shift), .RST(0));
+  ODDRX1F ddr_blue  (.D0(tmds_blue [0]), .D1(tmds_blue [1]), .Q(gpdi_dp[0]),
+                    .SCLK(clk_shift), .RST(0));
 
 endmodule
 `default_nettype wire

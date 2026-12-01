@@ -7,7 +7,8 @@ pkill -x borg_ftdi; sleep 1; pkill -9 -x borg_ftdi
 [[ -x "$here/ftdi_reset" ]] || make -s -C "$here" ftdi_reset
 for try in 1 2 3; do
   timeout 20 "$here/ftdi_reset"
-  timeout 120 openFPGALoader -b nexysVideo "$1" > /dev/null 2>&1 && { echo "$(date +%T) reloaded"; exit 0; }
+  timeout 120 openFPGALoader -b nexysVideo "$1" > /dev/null 2>&1 &&
+    { echo "$(date +%T) reloaded"; exit 0; }
   sleep 5
 done
 echo "$(date +%T) reload failed"; exit 1

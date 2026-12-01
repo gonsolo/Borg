@@ -23,7 +23,10 @@ LIBWAYLAND=$(pkg-config --variable=libdir wayland-client)
 # LD_LIBRARY_PATH, so listing every one of their deps here (again resolved
 # via pkg-config, not hardcoded hashes) papers over a stale RUNPATH without
 # needing to rebuild mesa just to pick up a store-path bump.
-DEPLIBS=$(pkg-config --variable=libdir libdrm):$(pkg-config --variable=libdir xcb):$(pkg-config --variable=libdir x11-xcb):$(pkg-config --variable=libdir xshmfence):$(pkg-config --variable=libdir xcb-keysyms):$(pkg-config --variable=libdir expat):$(pkg-config --variable=libdir libzstd):$(dirname "$(g++ -print-file-name=libstdc++.so.6)")
+DEPLIBS=$(pkg-config --variable=libdir libdrm):$(pkg-config --variable=libdir xcb):\
+$(pkg-config --variable=libdir x11-xcb):$(pkg-config --variable=libdir xshmfence):\
+$(pkg-config --variable=libdir xcb-keysyms):$(pkg-config --variable=libdir expat):\
+$(pkg-config --variable=libdir libzstd):$(dirname "$(g++ -print-file-name=libstdc++.so.6)")
 export LD_LIBRARY_PATH="$LOADER:$LIBWAYLAND:$DEPLIBS:${LD_LIBRARY_PATH:-}"
 
 # Point the loader at the in-tree (build-tree) borgvk driver, not the installed one:

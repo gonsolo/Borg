@@ -133,7 +133,8 @@ $(MINIMAL_BIT): .verilog_stamp_minimal build.tcl NexysVideoMinimal.xdc $(wildcar
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log minimal.log \
 	    -source $(call host_path,build.tcl) \
-	    -tclargs nexysvideo_minimal_top $(call host_path,$(MINIMAL_VERILOG)) $(call host_path,NexysVideoMinimal.xdc) minimal \
+	    -tclargs nexysvideo_minimal_top $(call host_path,$(MINIMAL_VERILOG)) \
+	    $(call host_path,NexysVideoMinimal.xdc) minimal \
 	    $(call host_path,$(MIG_IP))
 
 # Full SoC with the Borg GPU. Same pins as the minimal SoC, so it reuses its XDC.
@@ -143,7 +144,8 @@ $(BORG_BIT): .verilog_stamp_borg build.tcl NexysVideoMinimal.xdc $(wildcard $(MI
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log borg.log \
 	    -source $(call host_path,build.tcl) \
-	    -tclargs nexysvideo_top $(call host_path,$(BORG_VERILOG)) $(call host_path,NexysVideoMinimal.xdc) borg \
+	    -tclargs nexysvideo_top $(call host_path,$(BORG_VERILOG)) \
+	    $(call host_path,NexysVideoMinimal.xdc) borg \
 	    $(call host_path,$(MIG_IP))
 
 link: $(LINK_BIT)
@@ -153,15 +155,18 @@ $(LINK_BIT): .verilog_stamp_link build.tcl NexysLink.xdc $(LITEDRAM_XDC) $(LITED
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log link.log \
 	    -source $(call host_path,build.tcl) \
 	    -tclargs NexysLinkTop $(call host_path,$(LINK_VERILOG)) \
-	    "$(foreach f,NexysLink.xdc $(LITEDRAM_XDC),$(call host_path,$(f)))" link "" $(call host_path,$(LITEDRAM_V))
+	    "$(foreach f,NexysLink.xdc $(LITEDRAM_XDC),$(call host_path,$(f)))" link "" \
+	    $(call host_path,$(LITEDRAM_V))
 
 program-link: $(LINK_BIT)
 	openFPGALoader -b nexysVideo $<
 
-# vkQuake (gonsolo/vkQuake, branch borg) on the board after program-link, with the paths Borg lacks off.
+# vkQuake (gonsolo/vkQuake, branch borg) on the board after program-link, with the paths Borg
+# lacks off.
 VKQUAKE ?= vkquake
 vkquake:
-	@test -f "$(QUAKE)/id1/pak0.pak" || { echo "set QUAKE to the folder holding id1/pak0.pak"; exit 1; }
+	@test -f "$(QUAKE)/id1/pak0.pak" || \
+	  { echo "set QUAKE to the folder holding id1/pak0.pak"; exit 1; }
 	$(MAKE) -C host borg_ftdi
 	$(MAKE) -C $(ROOT) mesa/build-borg/build.ninja
 	ninja -C $(ROOT)/mesa/build-borg
@@ -179,7 +184,8 @@ $(LINUX_BIT): .verilog_stamp_linux build.tcl NexysLinux.xdc $(LITEDRAM_XDC) $(LI
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log linux.log \
 	    -source $(call host_path,build.tcl) \
 	    -tclargs NexysLinuxTop $(call host_path,$(LINUX_VERILOG)) \
-	    "$(foreach f,NexysLinux.xdc $(LITEDRAM_XDC),$(call host_path,$(f)))" linux "" $(call host_path,$(LITEDRAM_V))
+	    "$(foreach f,NexysLinux.xdc $(LITEDRAM_XDC),$(call host_path,$(f)))" linux "" \
+	    $(call host_path,$(LITEDRAM_V))
 
 program-linux: $(LINUX_BIT)
 	openFPGALoader -b nexysVideo $<
@@ -215,8 +221,10 @@ flash-slow-test: $(BUILD_DIR)/slow_test.bin flash.tcl
 $(BUILD_DIR)/uart_hello_fw.bin: $(UART_HELLO_SRC)
 	mkdir -p $(BUILD_DIR)
 	riscv32-none-elf-as -march=rv32i -mabi=ilp32 -o $(BUILD_DIR)/uart_hello.o $<
-	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/uart_hello.elf $(BUILD_DIR)/uart_hello.o
-	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/uart_hello.elf $(BUILD_DIR)/uart_hello_raw.bin
+	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/uart_hello.elf \
+	  $(BUILD_DIR)/uart_hello.o
+	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/uart_hello.elf \
+	  $(BUILD_DIR)/uart_hello_raw.bin
 	python3 -c "import struct; d=open('$(BUILD_DIR)/uart_hello_raw.bin','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
 flash-uart-hello: $(BUILD_DIR)/uart_hello_fw.bin flash.tcl
@@ -228,7 +236,8 @@ flash-uart-hello: $(BUILD_DIR)/uart_hello_fw.bin flash.tcl
 $(BUILD_DIR)/sdram_fb_fw.bin: $(SDRAM_FB_SRC)
 	mkdir -p $(BUILD_DIR)
 	riscv32-none-elf-as -march=rv32i -mabi=ilp32 -o $(BUILD_DIR)/sdram_fb.o $<
-	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/sdram_fb.elf $(BUILD_DIR)/sdram_fb.o
+	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/sdram_fb.elf \
+	  $(BUILD_DIR)/sdram_fb.o
 	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/sdram_fb.elf $(BUILD_DIR)/sdram_fb_raw.bin
 	python3 -c "import struct; d=open('$(BUILD_DIR)/sdram_fb_raw.bin','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
@@ -240,7 +249,8 @@ flash-sdram-fb: $(BUILD_DIR)/sdram_fb_fw.bin flash.tcl
 $(BUILD_DIR)/uart_test_fw.bin: $(UART_TEST_SRC)
 	mkdir -p $(BUILD_DIR)
 	riscv32-none-elf-as -march=rv32i -mabi=ilp32 -o $(BUILD_DIR)/uart_test.o $<
-	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/uart_test.elf $(BUILD_DIR)/uart_test.o
+	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/uart_test.elf \
+	  $(BUILD_DIR)/uart_test.o
 	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/uart_test.elf $(BUILD_DIR)/uart_test_raw.bin
 	python3 -c "import struct; d=open('$(BUILD_DIR)/uart_test_raw.bin','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
@@ -288,14 +298,19 @@ $(LITEDRAM_V): LiteDram.yml
 # The same core on LiteDRAM's DDR3 model, run under GpuMemMig by LiteDramSimTests. litedram_gen
 # stops after the Verilog, wanting the simulator's network tap; the first line quiets Verilator.
 litedram-sim: $(LITEDRAM_SIM_V)
-	cd $(ROOT) && LITEDRAM_SIM_V=$(abspath $<) mill fpga.nexysvideo.soc.test.testOnly nexysvideo.LiteDramSimTests
+	cd $(ROOT) && LITEDRAM_SIM_V=$(abspath $<) \
+	  mill fpga.nexysvideo.soc.test.testOnly nexysvideo.LiteDramSimTests
 
 $(LITEDRAM_SIM_V): LiteDram.yml
 	rm -rf $(BUILD_DIR)/litedram-sim && mkdir -p $(BUILD_DIR)/litedram-sim
-	cd $(BUILD_DIR)/litedram-sim && { litedram_gen $(abspath $<) --sim --name litedram_sim --no-compile > gen.log 2>&1 || test -f $(abspath $@); }
+	cd $(BUILD_DIR)/litedram-sim && \
+	  { litedram_gen $(abspath $<) --sim --name litedram_sim --no-compile > gen.log 2>&1 || \
+	    test -f $(abspath $@); }
 	sed -i '1i /* verilator lint_off WIDTHEXPAND */ /* verilator lint_off WIDTHTRUNC */ /* verilator lint_off CASEINCOMPLETE */' $@
 
 clean:
 	rm -rf $(BUILD_DIR) .verilog_stamp_*
 
-.PHONY: help hdmi program-hdmi ddr3 program-ddr3 litedram litedram-sim minimal program-minimal borg program-borg link program-link vkquake linux program-linux flash-slow-test flash-uart-hello flash-sdram-fb flash-uart-test flash-firmware flash-replay clean
+.PHONY: help hdmi program-hdmi ddr3 program-ddr3 litedram litedram-sim minimal program-minimal \
+	borg program-borg link program-link vkquake linux program-linux flash-slow-test \
+	flash-uart-hello flash-sdram-fb flash-uart-test flash-firmware flash-replay clean

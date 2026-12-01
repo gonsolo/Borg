@@ -82,7 +82,8 @@ LIBRELANE = librelane
 # generated_sources.yaml last: it carries VERILOG_FILES, and LibreLane's
 # multi-config merge is later-wins, so this must come after config.yaml
 # (which no longer sets VERILOG_FILES itself -- see its own comment there).
-LIBRELANE_CONFIGS = librelane/slots/slot_${SLOT}.yaml librelane/macros/macros_${MACROS}.yaml librelane/config.yaml librelane/generated_sources.yaml
+LIBRELANE_CONFIGS = librelane/slots/slot_${SLOT}.yaml librelane/macros/macros_${MACROS}.yaml \
+                    librelane/config.yaml librelane/generated_sources.yaml
 
 .DEFAULT_GOAL := help
 
@@ -90,7 +91,8 @@ help: ## Show this help message
 	@echo 'Usage: make [target]'
 	@echo ''
 	@echo 'Available targets:'
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
+	  awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
 .PHONY: help
 
 all: librelane ## Build the project (runs LibreLane)
@@ -131,31 +133,39 @@ generated-sources:
 .PHONY: generated-sources
 
 librelane: clone-pdk defines generated-sources ## Run LibreLane flow (synthesis, PnR, verification)
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --save-views-to $(MAKEFILE_DIR)/final
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --save-views-to $(MAKEFILE_DIR)/final
 .PHONY: librelane
 
 librelane-condensed: clone-pdk defines generated-sources ## Run LibreLane flow (synthesis, PnR, verification)
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) --condensed ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --save-views-to $(MAKEFILE_DIR)/final
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) --condensed ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --save-views-to $(MAKEFILE_DIR)/final
 .PHONY: librelane-condensed
 
 librelane-nodrc: clone-pdk defines generated-sources ## Run LibreLane flow without DRC checks
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --save-views-to $(MAKEFILE_DIR)/final --skip KLayout.Antenna --skip KLayout.DRC --skip Magic.DRC
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --save-views-to $(MAKEFILE_DIR)/final \
+	  --skip KLayout.Antenna --skip KLayout.DRC --skip Magic.DRC
 .PHONY: librelane-nodrc
 
 librelane-klayoutdrc: clone-pdk defines generated-sources ## Run LibreLane flow without magic DRC checks
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --save-views-to $(MAKEFILE_DIR)/final --skip Magic.DRC
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --save-views-to $(MAKEFILE_DIR)/final --skip Magic.DRC
 .PHONY: librelane-klayoutdrc
 
 librelane-magicdrc: clone-pdk defines generated-sources ## Run LibreLane flow without KLayout DRC checks
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --save-views-to $(MAKEFILE_DIR)/final --skip KLayout.DRC
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --save-views-to $(MAKEFILE_DIR)/final --skip KLayout.DRC
 .PHONY: librelane-magicdrc
 
 librelane-openroad: clone-pdk defines ## Open the last run in OpenROAD
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --last-run --flow OpenInOpenROAD
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --last-run --flow OpenInOpenROAD
 .PHONY: librelane-openroad
 
 librelane-klayout: clone-pdk defines ## Open the last run in KLayout
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --last-run --flow OpenInKLayout
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --last-run --flow OpenInKLayout
 .PHONY: librelane-klayout
 
 librelane-padring: clone-pdk defines generated-sources ## Only create the padring
@@ -173,11 +183,13 @@ COCOTB_PY := $(shell cocotb-config --python-bin 2>/dev/null || echo python3)
 # (BorgOnlyTop1x1 or BorgOnlyTop), and the RTL run reads that slot's
 # emission (out/hardware/borg/verilog_wafer_1x1 or verilog_wafer).
 sim-link: clone-pdk defines ## Borg link pad-level tests at RTL (SLOT=1x1 default)
-	cd cocotb; PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} $(COCOTB_PY) chip_link_tb.py
+	cd cocotb; PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} \
+	  $(COCOTB_PY) chip_link_tb.py
 .PHONY: sim-link
 
 sim-link-gl: clone-pdk defines ## Borg link pad-level tests, gate level (after copy-final)
-	cd cocotb; GL=1 PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} $(COCOTB_PY) chip_link_tb.py
+	cd cocotb; GL=1 PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} \
+	  $(COCOTB_PY) chip_link_tb.py
 .PHONY: sim-link-gl
 
 # The latest synthesis netlist under librelane/runs/. Produced by any full run,
@@ -185,13 +197,17 @@ sim-link-gl: clone-pdk defines ## Borg link pad-level tests, gate level (after c
 SYNTH_NETLIST = $(lastword $(sort $(wildcard librelane/runs/*/*-yosys-synthesis/chip_top.nl.v)))
 
 librelane-synth: clone-pdk defines generated-sources ## LibreLane up to and including Yosys synthesis only
-	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} --to Yosys.Synthesis
+	SRAM_DEFINE=${SRAM_DEFINE} $(LIBRELANE) ${LIBRELANE_CONFIGS} ${LIBRELANE_OPTS} \
+	  --to Yosys.Synthesis
 .PHONY: librelane-synth
 
 sim-link-synth: clone-pdk defines ## Borg link pad-level tests on the latest synthesis netlist
-	@test -n "$(SYNTH_NETLIST)" || { echo "no synthesis netlist under librelane/runs/ -- run make librelane-synth"; exit 1; }
+	@test -n "$(SYNTH_NETLIST)" || \
+	  { echo "no synthesis netlist under librelane/runs/ -- run make librelane-synth"; exit 1; }
 	@echo "netlist: $(SYNTH_NETLIST)"
-	cd cocotb; GL=1 GL_NETLIST=$(MAKEFILE_DIR)/$(SYNTH_NETLIST) PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} $(COCOTB_PY) chip_link_tb.py
+	cd cocotb; GL=1 GL_NETLIST=$(MAKEFILE_DIR)/$(SYNTH_NETLIST) \
+	  PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} \
+	  $(COCOTB_PY) chip_link_tb.py
 .PHONY: sim-link-synth
 
 sim-view: ## View simulation waveforms in GTKWave

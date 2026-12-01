@@ -333,7 +333,8 @@ int main(void) {
             volatile uint64_t *p = (volatile uint64_t *)(base8 + (off & ~7UL));
             uint64_t expect = val ^ widx;
             uint64_t got = *p;
-            if (got != expect) report_mismatch("icache-thrash", TEST_BASE + (off & ~7UL), expect, got);
+            if (got != expect)
+                report_mismatch("icache-thrash", TEST_BASE + (off & ~7UL), expect, got);
         }
 
         iter++;

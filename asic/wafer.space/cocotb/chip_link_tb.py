@@ -206,7 +206,8 @@ async def test_debug_bus(dut):
         if d is not None:
             seen.add((d >> 5) & 1)
         await ClockCycles(dut.clk, 1)
-    assert seen == {0, 1}, f"dbg_o heartbeat never toggled (saw {seen}) -- a dead clock would look like this"
+    assert seen == {0, 1}, \
+        f"dbg_o heartbeat never toggled (saw {seen}) -- a dead clock would look like this"
 
     # View 0's link_up bit must agree with the link_up pad once trained.
     m.strap_bits = 0                             # dbg_sel = 0

@@ -72,7 +72,8 @@ ULX3S_MHZ ?= $(if $(filter 1,$(HDMI_DECOUPLE)),10,25)
 
 # Stamp file — regenerates Verilog only when Chisel sources OR Makefiles change.
 # Makefiles are included so CLOCK_MHZ changes don't silently use stale Verilog.
-.verilog_stamp_ulx3s: $(CHISEL_SRCS) Makefile ../../Makefile .hdmi_decouple_$(HDMI_DECOUPLE)_$(ULX3S_MHZ)
+.verilog_stamp_ulx3s: $(CHISEL_SRCS) Makefile ../../Makefile \
+    .hdmi_decouple_$(HDMI_DECOUPLE)_$(ULX3S_MHZ)
 	$(MAKE) -C ../.. generate_verilog_ulx3s ULX3S_CLOCK_MHZ=$(ULX3S_MHZ)
 	@touch $@
 
@@ -196,13 +197,18 @@ minimal-sdram-rw-test: borg-minimal.bit sdram_rw_test_fw.bin
 SDRAM_TORTURE_DIR := sdram_torture
 SDRAM_TORTURE_ARCH := rv64ima_zicsr_zifencei
 
-sdram_torture_fw.bin: $(SDRAM_TORTURE_DIR)/sdram_torture.c $(SDRAM_TORTURE_DIR)/start.s $(SDRAM_TORTURE_DIR)/trap.s $(SDRAM_TORTURE_DIR)/link.ld
+sdram_torture_fw.bin: $(SDRAM_TORTURE_DIR)/sdram_torture.c $(SDRAM_TORTURE_DIR)/start.s \
+    $(SDRAM_TORTURE_DIR)/trap.s $(SDRAM_TORTURE_DIR)/link.ld
 	@echo -e "$(BOLD)[FW]$(RESET) Building sdram_torture (RV64IMA, M-mode, no OpenSBI) ..."
-	riscv64-unknown-elf-gcc -march=$(SDRAM_TORTURE_ARCH) -mabi=lp64 -mcmodel=medany -O2 -ffreestanding -nostdlib -Wall -Wextra \
+	riscv64-unknown-elf-gcc -march=$(SDRAM_TORTURE_ARCH) -mabi=lp64 -mcmodel=medany -O2 \
+		-ffreestanding -nostdlib -Wall -Wextra \
 		-c -o sdram_torture.o $(SDRAM_TORTURE_DIR)/sdram_torture.c
-	riscv64-unknown-elf-as -march=$(SDRAM_TORTURE_ARCH) -mabi=lp64 -o start.o $(SDRAM_TORTURE_DIR)/start.s
-	riscv64-unknown-elf-as -march=$(SDRAM_TORTURE_ARCH) -mabi=lp64 -o trap.o $(SDRAM_TORTURE_DIR)/trap.s
-	riscv64-unknown-elf-ld -T $(SDRAM_TORTURE_DIR)/link.ld -o sdram_torture.elf start.o trap.o sdram_torture.o
+	riscv64-unknown-elf-as -march=$(SDRAM_TORTURE_ARCH) -mabi=lp64 -o start.o \
+		$(SDRAM_TORTURE_DIR)/start.s
+	riscv64-unknown-elf-as -march=$(SDRAM_TORTURE_ARCH) -mabi=lp64 -o trap.o \
+		$(SDRAM_TORTURE_DIR)/trap.s
+	riscv64-unknown-elf-ld -T $(SDRAM_TORTURE_DIR)/link.ld -o sdram_torture.elf \
+		start.o trap.o sdram_torture.o
 	riscv64-unknown-elf-objcopy -O binary sdram_torture.elf sdram_torture_raw.bin
 	@python3 -c "import struct; d=open('sdram_torture_raw.bin','rb').read(); open('sdram_torture_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> sdram_torture_fw.bin')"
 
@@ -248,14 +254,17 @@ print_resources: yosys.log
 	DFFS=$$(grep -E '^\s+[0-9]+ +TRELLIS_FF$$' yosys.log | tail -n1 | awk '{print $$1}'); \
 	BRAM=$$(grep -E '^\s+[0-9]+ +DP16KD$$' yosys.log | tail -n1 | awk '{print $$1}'); \
 	printf "Synthesis Estimate (Yosys / ECP5-85K):\n"; \
-	printf "  LUT4:       %6d / %d (%3d%%)\n" $$LUTS $(MAX_LUT4) $$((LUTS * 100 / $(MAX_LUT4))); \
+	printf "  LUT4:       %6d / %d (%3d%%)\n" $$LUTS $(MAX_LUT4) \
+	  $$((LUTS * 100 / $(MAX_LUT4))); \
 	printf "  TRELLIS_FF: %6d / %d (%3d%%)\n" $$DFFS $(MAX_DFF) $$((DFFS * 100 / $(MAX_DFF))); \
 	printf "  BRAM (DP16KD): %3d / 208\n" $$BRAM; \
 	if [ -f nextpnr.log ]; then \
-		PNR_LUT=$$(sed -n 's/.*TRELLIS_SLICE:[[:space:]]*\([0-9]*\)\/.*/\1/p' nextpnr.log | tail -n1); \
+		PNR_LUT=$$(sed -n 's/.*TRELLIS_SLICE:[[:space:]]*\([0-9]*\)\/.*/\1/p' \
+		  nextpnr.log | tail -n1); \
 		if [ -n "$$PNR_LUT" ]; then \
 			printf "Final Utilization (nextpnr):\n"; \
-			printf "  Slices:     %6d / %d (%3d%%)\n" $$PNR_LUT $(MAX_LUT4) $$((PNR_LUT * 100 / $(MAX_LUT4))); \
+			printf "  Slices:     %6d / %d (%3d%%)\n" $$PNR_LUT $(MAX_LUT4) \
+			  $$((PNR_LUT * 100 / $(MAX_LUT4))); \
 		fi; \
 	fi
 
@@ -502,10 +511,11 @@ flash-hdmi-halfsplit: hdmi_halfsplit_fw.bin
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash -o 0x400000 hdmi_halfsplit_fw.bin
 	@echo -e "$(BOLD)[DONE]$(RESET) Reset the board. Expect: top half red, bottom half blue."
 
-######### Minimal SoC, RV64 + CLINT (Hutt without Borg, Linux boot isolation) #######################
+######### Minimal SoC, RV64 + CLINT (Hutt without Borg, Linux boot isolation) ######################
 
 ULX3S_MINIMAL_LINUX_VERILOG_DIR = ../../out/ulx3s_minimal_linux/verilog
-MIN_LINUX_SRC_FILES = $$(find $(ULX3S_MINIMAL_LINUX_VERILOG_DIR) -maxdepth 1 -name '*.sv' | tr '\n' ' ')
+MIN_LINUX_SRC_FILES = $$(find $(ULX3S_MINIMAL_LINUX_VERILOG_DIR) \
+    -maxdepth 1 -name '*.sv' | tr '\n' ' ')
 MIN_LINUX_LPF = $(ULX3S_MINIMAL_LINUX_VERILOG_DIR)/ulx3s.lpf
 
 .verilog_stamp_ulx3s_minimal_linux: $(CHISEL_SRCS) Makefile ../../Makefile
@@ -542,7 +552,8 @@ borg-minimal-linux.bit: borg-minimal-linux.config
 
 # RV64 Linux SoC + Borg (BorgConfig.Cube); separate files so the plain bitstream stays.
 ULX3S_MINIMAL_LINUX_BORG_VERILOG_DIR = ../../out/ulx3s_minimal_linux_borg/verilog
-MIN_LINUX_BORG_SRC_FILES = $$(find $(ULX3S_MINIMAL_LINUX_BORG_VERILOG_DIR) -maxdepth 1 -name '*.sv' | tr '\n' ' ')
+MIN_LINUX_BORG_SRC_FILES = $$(find $(ULX3S_MINIMAL_LINUX_BORG_VERILOG_DIR) \
+    -maxdepth 1 -name '*.sv' | tr '\n' ' ')
 MIN_LINUX_BORG_LPF = $(ULX3S_MINIMAL_LINUX_BORG_VERILOG_DIR)/ulx3s.lpf
 
 .verilog_stamp_ulx3s_minimal_linux_borg: $(CHISEL_SRCS) Makefile ../../Makefile
@@ -574,12 +585,14 @@ borg-minimal-linux-borg.config: borg-minimal-linux-borg.json
 
 borg-minimal-linux-borg.bit: borg-minimal-linux-borg.config
 	@echo -e "$(BOLD)[PACK]$(RESET) Packing minimal RV64+Borg bitstream ..."
-	ecppack --svf borg-minimal-linux-borg.svf borg-minimal-linux-borg.config borg-minimal-linux-borg.bit
+	ecppack --svf borg-minimal-linux-borg.svf borg-minimal-linux-borg.config \
+	  borg-minimal-linux-borg.bit
 	@echo -e "$(BOLD)[PACK]$(RESET) Done — borg-minimal-linux-borg.bit ready."
 
 # The same with HDMI scanout of the Borg's frame (borg-minimal-linux-borg-hdmi.bit).
 ULX3S_MINIMAL_LINUX_BORG_HDMI_VERILOG_DIR = ../../out/ulx3s_minimal_linux_borg_hdmi/verilog
-MIN_LINUX_BORG_HDMI_SRC_FILES = $$(find $(ULX3S_MINIMAL_LINUX_BORG_HDMI_VERILOG_DIR) -maxdepth 1 -name '*.sv' | tr '\n' ' ')
+MIN_LINUX_BORG_HDMI_SRC_FILES = $$(find $(ULX3S_MINIMAL_LINUX_BORG_HDMI_VERILOG_DIR) \
+    -maxdepth 1 -name '*.sv' | tr '\n' ' ')
 MIN_LINUX_BORG_HDMI_LPF = $(ULX3S_MINIMAL_LINUX_BORG_HDMI_VERILOG_DIR)/ulx3s.lpf
 
 .verilog_stamp_ulx3s_minimal_linux_borg_hdmi: $(CHISEL_SRCS) Makefile ../../Makefile
@@ -611,7 +624,8 @@ borg-minimal-linux-borg-hdmi.config: borg-minimal-linux-borg-hdmi.json
 
 borg-minimal-linux-borg-hdmi.bit: borg-minimal-linux-borg-hdmi.config
 	@echo -e "$(BOLD)[PACK]$(RESET) Packing minimal RV64+Borg+HDMI bitstream ..."
-	ecppack --svf borg-minimal-linux-borg-hdmi.svf borg-minimal-linux-borg-hdmi.config borg-minimal-linux-borg-hdmi.bit
+	ecppack --svf borg-minimal-linux-borg-hdmi.svf borg-minimal-linux-borg-hdmi.config \
+	  borg-minimal-linux-borg-hdmi.bit
 	@echo -e "$(BOLD)[PACK]$(RESET) Done — borg-minimal-linux-borg-hdmi.bit ready."
 
 # Flash minimal RV64 bitstream only (does NOT reset — flash firmware next, or

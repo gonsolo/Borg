@@ -108,7 +108,8 @@ def convert_to_gds(
     for boundary in boundaries:
         layer, datatype = boundary.split('/')
         boundary_layer = db.LayerInfo(int(layer), int(datatype))
-        top.shapes(boundary_layer).insert(db.DBox.new(0, 0, new_image_binary.width * pixel_size, new_image_binary.height * pixel_size))
+        top.shapes(boundary_layer).insert(db.DBox.new(0, 0, new_image_binary.width * pixel_size,
+                                                      new_image_binary.height * pixel_size))
 
     # Save the layout to a file
     ly.write(output_filepath)

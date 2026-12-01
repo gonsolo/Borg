@@ -83,7 +83,8 @@ module sdram_pnru (
 
     case (state)
     
-      IDLE:   if (init) state <= (ctr==INITLEN) ? RFRSH1 : IDLE; // remain in idle for >100us at init
+      IDLE:   if (init) state <= (ctr==INITLEN) ? RFRSH1 : IDLE; // remain in idle for >100us
+                                                                 // at init
               else begin
                 sys_rdy <= 1'b0;
                 if (ctr>=RFTIME) state <= RFRSH1;         // as needed, refresh a row

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs bench.bin on the board (NexysLinuxTop) and prints the timings.
-cd "$(dirname "$0")/.." && python3 -I hutt_run.py bench/bench.bin --peek 0x100100 44 --wait 20 | tail -1 | python3 -c "
+cd "$(dirname "$0")/.." && python3 -I hutt_run.py bench/bench.bin --peek 0x100100 44 --wait 20 |
+  tail -1 | python3 -c "
 import sys, ast, struct
 c, r, h, n, s, m = struct.unpack('<QQQQQI', ast.literal_eval(sys.stdin.read().strip()))
 assert m == 0x600dc0de, hex(m)

@@ -1,5 +1,6 @@
 # uart_test.s: full SoC check over UART.
-# Prints a message, the SoC ID register (expect 'A'), and a DDR3 write/read-back result (P = pass, F = fail).
+# Prints a message, the SoC ID register (expect 'A'), and a DDR3 write/read-back result (P = pass,
+# F = fail).
 .section .text
 .global _start
 _start:
