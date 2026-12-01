@@ -101,7 +101,8 @@ Bottom: lessons, QR codes to the repository, the book and the video.
   (`anim/vimshot.py`), at 2880 px wide, into `footage/vim/`.
 - Music: 16 s of Home Fries, Alte Kaserne (2026), at full volume under the cold open; then eight
   tracks of the album Im Raum (Gon Solo) as a quiet bed, 3 s crossfades, each normalized
-  (`sound/`, the `music` lines of `video.list`). Both are the user's own.
+  (the `music` lines of `video.list`). Both are the user's own, fetched from SoundCloud by
+  `music.sh` into `build/sound`, never committed.
 - Fonts: Lato and Cinzel (SIL OFL) in `fonts/`.
 - Slides and poster in LaTeX next to `abstract.tex` (beamer, tikzposter); `make slides poster`.
 

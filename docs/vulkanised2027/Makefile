@@ -28,6 +28,7 @@ poster: build/poster.pdf
 
 # build/video.mp4 from the slides and the takes in video.list
 video: slides $(shell grep -o 'build/vim/[^ ]*\.mp4' video.list)
+	./music.sh
 	anim/render.sh
 	./coldopen.sh
 	./placement.sh

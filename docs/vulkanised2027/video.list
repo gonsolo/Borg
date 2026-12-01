@@ -3,15 +3,15 @@
 # sound file under it; - is a silent slide. music: the tracks under the video, one after another
 # with 3 s crossfades, each normalized, at its level (1 = full, quieter ones lose some highs),
 # optionally only from-to seconds of it; all fade out at the video's end.
-music     sound/alte_kaserne_32m00.m4a        1     0-15.7
-music     sound/im_raum/unendliche_weiten.mp3  0.35
-music     sound/im_raum/geister.mp3            0.35
-music     sound/im_raum/gluehen.mp3            0.35
-music     sound/im_raum/abwaerts.m4a           0.35
-music     sound/im_raum/klage.mp3              0.35
-music     sound/im_raum/hammer_im_nebel.mp3    0.35
-music     sound/im_raum/im_spiegel.mp3         0.35
-music     sound/im_raum/schlusslicht.mp3       0.35
+music     build/sound/alte_kaserne_32m00.m4a  1     0-15.7
+music     build/sound/im_raum/unendliche_weiten.audio  0.35
+music     build/sound/im_raum/geister.audio  0.35
+music     build/sound/im_raum/gluehen.audio  0.35
+music     build/sound/im_raum/abwaerts.audio  0.35
+music     build/sound/im_raum/klage.audio  0.35
+music     build/sound/im_raum/hammer_im_nebel.audio  0.35
+music     build/sound/im_raum/im_spiegel.audio  0.35
+music     build/sound/im_raum/schlusslicht.audio  0.35
 coldopen  build/coldopen.mp4  13.7
 title     -  5
 # 1. What Borg is
