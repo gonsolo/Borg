@@ -5,7 +5,8 @@
 \usepackage{qrcode}
 \usetikzlibrary{positioning,arrows.meta}
 
-% The shared stand's poster: revela (Serge Rabyking) left, Borg right. FOSDEM's logo from `make art`.
+% The shared stand's poster: revela (Serge Rabyking) left, Borg right. FOSDEM's logo from
+% `make art`.
 \definecolor{fosdem}{HTML}{AC1D94}
 \definecolor{ink}{HTML}{222222}
 \definecolor{paper}{HTML}{F6F6F6}
@@ -22,15 +23,18 @@
 }
 \definetitlestyle{Gear}{width=\paperwidth, roundedcorners=0, linewidth=0pt, innersep=4cm,
   titletotopverticalspace=0mm, titletoblockverticalspace=15mm}{
-  \fill[fosdem] (\titleposleft, \titleposbottom) rectangle (\titleposright, \titleposbottom + 1.2cm);
-  \IfFileExists{build/art/fosdem.pdf}{\node[anchor=west, inner sep=0] at (\titleposleft + 4cm, 0.5*\titlepostop + 0.5*\titleposbottom + 0.6cm)
+  \fill[fosdem] (\titleposleft, \titleposbottom)
+    rectangle (\titleposright, \titleposbottom + 1.2cm);
+  \IfFileExists{build/art/fosdem.pdf}{\node[anchor=west, inner sep=0]
+    at (\titleposleft + 4cm, 0.5*\titlepostop + 0.5*\titleposbottom + 0.6cm)
     {\includegraphics[height=12cm]{build/art/fosdem.pdf}};}{}}
 \usetheme{Simple}
 \useblockstyle{Default}
 \usetitlestyle{Gear}
 \makeatletter
 \renewcommand{\TP@maketitle}{\hspace*{15cm}\begin{minipage}{54cm}\raggedright\color{titlefgcolor}
-  {\bfseries\Huge\@title\par}\vspace*{0.5em}{\huge two open hardware pipelines, from a high-level model to Verilog\par}
+  {\bfseries\Huge\@title\par}\vspace*{0.5em}
+  {\huge two open hardware pipelines, from a high-level model to Verilog\par}
   \vspace*{1em}{\LARGE\color{fosdem}\@institute}\end{minipage}}
 \makeatother
 \tikzposterlatexaffectionproofoff
@@ -89,7 +93,8 @@
     \node[st] (a) {draw front end: primitives, one vertex shader run per triangle};
     \node[st, below=12mm of a] (b) {setup in homogeneous coordinates, no clipper};
     \node[st, below=12mm of b] (c) {binning: triangles sorted into screen tiles};
-    \node[hw, below=12mm of c] (d) {per tile: 2x2 quads on the FP32 shader core,\\texture unit, depth, stencil, blend};
+    \node[hw, below=12mm of c] (d)
+      {per tile: 2x2 quads on the FP32 shader core,\\texture unit, depth, stencil, blend};
     \node[st, below=12mm of d] (e) {tile written to DDR3, scanned out to HDMI};
     \foreach \x/\y in {a/b, b/c, c/d, d/e} \draw[arr] (\x) -- (\y);
   \end{tikzpicture}
@@ -107,7 +112,8 @@
 \pblock{What both have in common}{
   \begin{minipage}[c]{0.62\linewidth}
     \begin{itemize}
-      \item Hardware generated from a high-level description: NumPy through np2hw, Chisel through CIRCT.
+      \item Hardware generated from a high-level description: NumPy through np2hw, Chisel through
+        CIRCT.
       \item Verified bit for bit against a model, in Verilator and cocotb.
       \item Registers described once, in SystemRDL.
       \item Open source, down to the RTL.

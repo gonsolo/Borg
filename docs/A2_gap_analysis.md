@@ -45,7 +45,7 @@ Firmware-only (no hardware changes):
 Architectural gaps (need hardware or major rework):
 
 | Feature | Challenge |
-| --------- | ----------- |
+|---|---|
 | Performance | Showstopper — 32×32 × 2 tri takes ~60s; SuperTuxKart needs 1080p × 100k+ tri at 60fps. Gap: ~10⁹× |
 | Bilinear filtering | 4 texel reads + 3 lerps per pixel |
 | Alpha blending | Read-modify-write framebuffer + sort order |
@@ -71,7 +71,7 @@ Where Borg already aligns:
 Gaps relative to the idealized hardware:
 
 | Feature | Gap |
-| ------- | --- |
+|---|---|
 | 64-bit GPU pointers | Borg has no pointer model — shaders read only from registers loaded by firmware |
 | Bindless texture heap | No texture hardware — sampling is firmware-driven from DRAM |
 | Compute shader dispatch | No general compute — shader core is rasterization-only |
@@ -118,7 +118,7 @@ differences Borg doesn't have.
 **Omit entirely** — complexity that Aaltonen explicitly argues against:
 
 | Vulkan Feature | Rationale |
-| -------------- | --------- |
+|---|---|
 | Descriptor indexing / bindless descriptors | Borg has no descriptor model — registers are already "bindless" |
 | Pipeline cache / `VkPipelineCache` | No PSO — shader compilation is a trivial SPIR-B translation |
 | Geometry / tessellation shaders | Aaltonen calls these "failed experiments" |

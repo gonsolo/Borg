@@ -2,7 +2,8 @@
 
 Last updated: 2026-04-07 (after Step 12 optimization)
 
-⚠ This document describes the iCE40 UP5K (pico-ice) which is no longer a supported target. The active FPGA target is ULX3S (Lattice ECP5-85K) with ~84k LUTs. Numbers below are iCE40 UP5K only.
+⚠ This document describes the iCE40 UP5K (pico-ice) which is no longer a supported target. The
+active FPGA target is ULX3S (Lattice ECP5-85K) with ~84k LUTs. Numbers below are iCE40 UP5K only.
 
 ## Current State (iCE40 UP5K — HISTORICAL)
 
@@ -17,8 +18,8 @@ Last updated: 2026-04-07 (after Step 12 optimization)
 
 ## BRAM vs SPRAM
 
-| | BRAM (EBR) | SPRAM |
-| --- | --- | --- |
+|  | BRAM (EBR) | SPRAM |
+|---|---|---|
 | Full name | Embedded Block RAM | Single-Port RAM |
 | Count | 30 | 4 |
 | Size each | 4 Kbit (256×16 or 512×8) | 256 Kbit (16K×16) |
@@ -61,7 +62,8 @@ Last updated: 2026-04-07 (after Step 12 optimization)
 | 21: MMU (Sv32) | +800-1200 | ⚠ Likely exceeds UP5K |
 
 Phase 3 with MMU pushes to ~5400 LUTs ≈ 102% of the iCE40 UP5K ceiling. No-MMU Linux (Step 20)
-fits; full MMU likely requires the ASIC tapeout. (Note: actual ASIC submission was 4×2 tiles on IHP SG13G2, not a 4×5 tile target.)
+fits; full MMU likely requires the ASIC tapeout. (Note: actual ASIC submission was 4×2 tiles on IHP
+SG13G2, not a 4×5 tile target.)
 
 ## Phase 5 (ASIC only)
 
@@ -77,7 +79,7 @@ Phase 5 is explicitly "only makes sense on a larger tile or ASIC."
 ## Design Rules
 
 | Rule | Rationale |
-| --- | --- |
+|---|---|
 | No `VecInit` ROMs > 16 entries | Use BRAM instead; saves ~4 LUTs per entry |
 | Store FIFOs/buffers in BRAM | 20 EBRs free; each saves 64–256 FFs |
 | Use SPRAM for runtime caches | 128 KB free; texture/DMA natural fit |

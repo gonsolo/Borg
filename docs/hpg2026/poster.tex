@@ -58,7 +58,8 @@
 \newcommand{\inprog}{{\textcolor{monoMid}{\textbf{[wip]}}}}
 
 % ── Title ──────────────────────────────────────────────────────────────────
-\title{\parbox{0.85\linewidth}{\centering \textbf{Borg} (\textbf{B}ring yer \textbf{O}wn \textbf{G}Raphics): \\
+\title{\parbox{0.85\linewidth}{\centering \textbf{Borg}
+  (\textbf{B}ring yer \textbf{O}wn \textbf{G}Raphics): \\
   An Open-Source Tile-Based GPU with Silicon Tapeout}}
 \author{Andreas Wendleder}
 \institute{Independent Researcher, Landshut, Germany
@@ -95,7 +96,8 @@ The GPU follows the Tile-Based Rendering paradigm:
 \medskip
 Geometry is binned tile-by-tile; shaded fragments are written to an
 on-chip tile buffer (4$\times$4 pixels, FP16 RGBZ), minimising external memory bandwidth.
-The tile buffer is flushed to external memory only after all triangles covering that tile are rendered.
+The tile buffer is flushed to external memory only after all triangles covering that tile are
+rendered.
 }
 
 % ── Three columns below the SoC diagram ───────────────────────────────────
@@ -134,8 +136,10 @@ Running on \textbf{ULX3S} (ECP5-85K) with \textbf{HDMI output}:
   \item 12 textured triangles, 128$\times$128 framebuffer, double-buffered
   \item Full pipeline: vertex shader $\to$ texture fetch $\to$ Z-buffer $\to$ HDMI
   \item Orchestrated by integrated \textbf{Hutt} RISC-V core
-  \item Native \textbf{Mesa Vulkan ICD} (\texttt{borgvk}): unmodified Khronos \texttt{vkcube} renders on ULX3S over USB
-  \item \textbf{Vulkan CTS}: 6{,}887 tests passing, \textbf{0 failures} (of 1.6M total \texttt{dEQP-VK})
+  \item Native \textbf{Mesa Vulkan ICD} (\texttt{borgvk}): unmodified Khronos \texttt{vkcube}
+    renders on ULX3S over USB
+  \item \textbf{Vulkan CTS}: 6{,}887 tests passing, \textbf{0 failures} (of 1.6M total
+    \texttt{dEQP-VK})
 \end{itemize}
 \smallskip
 \begin{center}

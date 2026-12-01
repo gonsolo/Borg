@@ -158,7 +158,10 @@ plus a few pseudo-instructions and checked encoders:
 ## Talking to the CPU
 
 The CPU sees the shader processor as a set of memory addresses. Writing to an
-address loads data; reading from one retrieves it. Rather than maintaining manual offsets, the address map is exclusively managed via **SystemRDL** (see `hardware/rdl/borg.rdl`) which automatically generates both the Chisel `BorgGpuRegs` layout and the C-headers mapping (`borg_regs.h`).
+address loads data; reading from one retrieves it. Rather than maintaining manual offsets, the
+address map is exclusively managed via **SystemRDL** (see `hardware/rdl/borg.rdl`) which
+automatically generates both the Chisel `BorgGpuRegs` layout and the C-headers mapping
+(`borg_regs.h`).
 
 The address map is logically grouped into:
 

@@ -33,7 +33,21 @@ that don't touch the VMA tree (e.g. `getpid()`) cost under a millisecond;
 DRM driver: buffer mappings should happen once at setup and stay mapped
 through steady-state rendering, not be repeated per frame.
 
-Hutt implements the base RV32I/RV64I instruction set (xlen parameter selects 32 or 64), plus the full A extension (LR/SC + all nine AMO* ops) on xlen=64 builds — required for OpenSBI, whose sbi library needs real atomics to compile at all. No M extension, no compressed (RV32C/RV64C) instructions: GCC must be told `-march=...` *without* `c`, or it emits compressed forms by default, which desyncs Hutt's fixed 4-byte fetch/PC-increment and silently misexecutes everything after the first one (found the hard way debugging the first OpenSBI boot attempt — see `software/opensbi/platform/borg/objects.mk`). FENCE is a no-op. Privilege levels: M-mode (reset) and S-mode. CSRs and traps are fully implemented: ECALL (cause 8/9/11 by privilege), EBREAK (cause 3), M/S timer IRQs, page faults (cause 12/13/15). M-mode CSRs: mstatus, mtvec, mscratch, mepc, mcause, mtval, mie, mip, medeleg, mideleg, mhartid, misa. S-mode CSRs: sstatus, stvec, sscratch, sepc, scause, stval, sie, sip, satp. MRET and SRET restore privilege from MPP/SPP. SFENCE.VMA flushes the TLB. An Sv39 MMU (3-level page table, 16-entry direct-mapped TLB) is active in the xlen=64 build when satp.MODE=8. LR/SC use a single-hart reservation (valid bit + address register, no snooping) — correct on this SoC since only one hart exists and Hutt is non-pipelined, but would need real coherence if a second bus master (e.g. Borg) ever raced on the same address.
+Hutt implements the base RV32I/RV64I instruction set (xlen parameter selects 32 or 64), plus the
+full A extension (LR/SC + all nine AMO* ops) on xlen=64 builds — required for OpenSBI, whose sbi
+library needs real atomics to compile at all. No M extension, no compressed (RV32C/RV64C)
+instructions: GCC must be told `-march=...` *without* `c`, or it emits compressed forms by default,
+which desyncs Hutt's fixed 4-byte fetch/PC-increment and silently misexecutes everything after the
+first one (found the hard way debugging the first OpenSBI boot attempt — see
+`software/opensbi/platform/borg/objects.mk`). FENCE is a no-op. Privilege levels: M-mode (reset) and
+S-mode. CSRs and traps are fully implemented: ECALL (cause 8/9/11 by privilege), EBREAK (cause 3),
+M/S timer IRQs, page faults (cause 12/13/15). M-mode CSRs: mstatus, mtvec, mscratch, mepc, mcause,
+mtval, mie, mip, medeleg, mideleg, mhartid, misa. S-mode CSRs: sstatus, stvec, sscratch, sepc,
+scause, stval, sie, sip, satp. MRET and SRET restore privilege from MPP/SPP. SFENCE.VMA flushes the
+TLB. An Sv39 MMU (3-level page table, 16-entry direct-mapped TLB) is active in the xlen=64 build
+when satp.MODE=8. LR/SC use a single-hart reservation (valid bit + address register, no snooping) —
+correct on this SoC since only one hart exists and Hutt is non-pipelined, but would need real
+coherence if a second bus master (e.g. Borg) ever raced on the same address.
 
 ## Module Hierarchy
 
@@ -95,7 +109,7 @@ sFetchReq → sFetchResp → sExec ─┬─ ALU/branch/JAL/JALR/LUI/AUIPC/CSR �
 ```
 
 | State | Action |
-|-------|--------|
+|---|---|
 | `sFetchReq` | Check interrupts; assert `instr.req.valid` (via TLB if MMU enabled); advance on `req.fire` |
 | `sFetchResp` | Assert `instr.resp.ready`; latch instruction word on `resp.fire` |
 | `sExec` | Decode, compute results; handle ECALL/EBREAK/MRET/SRET/SFENCE.VMA/CSR; if load/store go to `sMemReq` (or `sPtwReq` on TLB miss); otherwise writeback + advance PC |
@@ -104,7 +118,9 @@ sFetchReq → sFetchResp → sExec ─┬─ ALU/branch/JAL/JALR/LUI/AUIPC/CSR �
 | `sPtwReq` | Assert `data.req.valid` to read a PTE from the page table (xlen=64 only) |
 | `sPtwResp` | On PTE response: install TLB entry and proceed to fetch/data, descend to next level, or raise a page fault |
 
-ALU instructions, branches, JAL, JALR, LUI, AUIPC, and CSR instructions all complete in `sExec` — three FSM cycles after the start of the instruction. Loads and stores add two more cycles (`sMemReq` + `sMemResp`), plus two more per page-table level on a TLB miss (`sPtwReq` + `sPtwResp`).
+ALU instructions, branches, JAL, JALR, LUI, AUIPC, and CSR instructions all complete in `sExec` —
+three FSM cycles after the start of the instruction. Loads and stores add two more cycles
+(`sMemReq` + `sMemResp`), plus two more per page-table level on a TLB miss (`sPtwReq` + `sPtwResp`).
 
 ## Combinational Decoder (`HuttDecode`)
 
@@ -140,7 +156,10 @@ as the default.
 
 ## Register File (`HuttRegFile`)
 
-32 entries × XLEN bits (32 bits for RV32I, 64 bits for RV64I). Both read ports (`rs1`, `rs2`) are asynchronous (inferred as TRELLIS_DPR16X4 on ECP5 to save LUTs). Writes are synchronous on the rising clock edge when `wen` is asserted. `x0` is hardwired to zero: writes are silently dropped, reads always return 0.
+32 entries × XLEN bits (32 bits for RV32I, 64 bits for RV64I). Both read ports (`rs1`, `rs2`) are
+asynchronous (inferred as TRELLIS_DPR16X4 on ECP5 to save LUTs). Writes are synchronous on the
+rising clock edge when `wen` is asserted. `x0` is hardwired to zero: writes are silently dropped,
+reads always return 0.
 
 ## Writeback and PC Advance
 

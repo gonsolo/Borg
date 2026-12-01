@@ -5,13 +5,16 @@ Project template for wafer.space MPW runs using the gf180mcu PDK.
 ## Dependencies
 
 Too manage all dependencies, the project template includes a Nix shell with all the required tools.
-Install Nix and LibreLane by following the Nix-based installation instructions: https://librelane.readthedocs.io/en/latest/installation/nix_installation/index.html
-To activate the shell, simply run `nix-shell` in the root directory of this repository. The subsequent steps assume that you are in the Nix shell of the project template.
+Install Nix and LibreLane by following the Nix-based installation instructions:
+https://librelane.readthedocs.io/en/latest/installation/nix_installation/index.html To activate the
+shell, simply run `nix-shell` in the root directory of this repository. The subsequent steps assume
+that you are in the Nix shell of the project template.
 
 ## Prerequisites
 
 The project template uses the open_pdks gf180mcuD variant of the PDK.
-To clone the latest PDK version via [Ciel](https://github.com/fossi-foundation/ciel), run `make clone-pdk`.
+To clone the latest PDK version via [Ciel](https://github.com/fossi-foundation/ciel), run
+`make clone-pdk`.
 
 ## Implement the Design
 
@@ -39,15 +42,19 @@ make librelane-klayout
 
 ## Verification and Simulation
 
-For the verification of the chip we use [cocotb](https://www.cocotb.org/). Cocotb is a Python-based testbench environment. The simulator that is used by the project template is [Icarus Verilog](https://github.com/steveicarus/iverilog).
+For the verification of the chip we use [cocotb](https://www.cocotb.org/). Cocotb is a Python-based
+testbench environment. The simulator that is used by the project template is [Icarus
+Verilog](https://github.com/steveicarus/iverilog).
 
-The testbench is `cocotb/chip_link_tb.py`: it drives the Borg link through the real padring (`cocotb/borg_link.py` is the host side of the link). To run it at RTL:
+The testbench is `cocotb/chip_link_tb.py`: it drives the Borg link through the real padring
+(`cocotb/borg_link.py` is the host side of the link). To run it at RTL:
 
 ```
 make sim-link
 ```
 
-To run it on the synthesis netlist (`make librelane-synth` produces one in about 1.5 hours, without the rest of the flow):
+To run it on the synthesis netlist (`make librelane-synth` produces one in about 1.5 hours, without
+the rest of the flow):
 
 ```
 make sim-link-synth
@@ -60,7 +67,8 @@ make sim-link-gl
 ```
 
 > [!NOTE]
-> You need to have the latest implementation of your design in the `final/` folder. After a run has completed without errors, the final views will be copied to `final/`.
+> You need to have the latest implementation of your design in the `final/` folder. After a run has
+> completed without errors, the final views will be copied to `final/`.
 
 Each run writes a waveform to `cocotb/sim_build_<rtl,gl,pnl>/chip_link_tb.fst`.
 You can view it using a waveform viewer, for example, [GTKWave](https://gtkwave.github.io/gtkwave/).
@@ -73,14 +81,28 @@ You can now update the testbench according to your design.
 
 ## Implementing Your Own Design
 
-The source files for this template can be found in the `src/` directory. `chip_top.sv` defines the top-level ports and instantiates `chip_core`, chip ID (QR code) and the wafer.space logo. To allow for the default bonding setup, do not change the number of pads in order to keep the original bondpad positions. To be compatible with the default breakout PCB, do not change any of the power or ground pads. However, you can change the type of the signal pads, e.g. to bidirectional, input-only or e.g. analog pads. The template provides the `NUM_INPUT` and `NUM_BIDIR` parameters for this purpose.
+The source files for this template can be found in the `src/` directory. `chip_top.sv` defines the
+top-level ports and instantiates `chip_core`, chip ID (QR code) and the wafer.space logo. To allow
+for the default bonding setup, do not change the number of pads in order to keep the original
+bondpad positions. To be compatible with the default breakout PCB, do not change any of the power or
+ground pads. However, you can change the type of the signal pads, e.g. to bidirectional, input-only
+or e.g. analog pads. The template provides the `NUM_INPUT` and `NUM_BIDIR` parameters for this
+purpose.
 
-The actual pad positions are defined in the LibreLane configuration file under `librelane/config.yaml`. The variables `PAD_SOUTH`/`PAD_EAST`/`PAD_NORTH`/`PAD_WEST` determine the respective pad placement. The LibreLane configuration also allows you to customize the flow (enable or disable steps), specify the source files, set various variables for the steps, and instantiate macros. For more information about the configuration, please refer to the LibreLane documentation: https://librelane.readthedocs.io/en/latest/
+The actual pad positions are defined in the LibreLane configuration file under
+`librelane/config.yaml`. The variables `PAD_SOUTH`/`PAD_EAST`/`PAD_NORTH`/`PAD_WEST` determine the
+respective pad placement. The LibreLane configuration also allows you to customize the flow (enable
+or disable steps), specify the source files, set various variables for the steps, and instantiate
+macros. For more information about the configuration, please refer to the LibreLane documentation:
+https://librelane.readthedocs.io/en/latest/
 
-To implement your own design, simply edit `chip_core.sv`. The `chip_core` module receives the clock and reset, as well as the signals from the pads defined in `chip_top`. As an example, a 42-bit wide counter is implemented.
+To implement your own design, simply edit `chip_core.sv`. The `chip_core` module receives the clock
+and reset, as well as the signals from the pads defined in `chip_top`. As an example, a 42-bit wide
+counter is implemented.
 
 > [!NOTE]
-> For more comprehensive SystemVerilog support, enable the `USE_SLANG` variable in the LibreLane configuration.
+> For more comprehensive SystemVerilog support, enable the `USE_SLANG` variable in the LibreLane
+> configuration.
 
 ## Choosing a Different Slot Size
 
@@ -100,17 +122,18 @@ Alternatively, you can export the slot size:
 export SLOT=0p5x0p5
 ```
 
-You can change the slot that is selected by default in the Makefile by editing the value of `DEFAULT_SLOT`.
+You can change the slot that is selected by default in the Makefile by editing the value of
+`DEFAULT_SLOT`.
 
 ## Select Different IP Libraries
 
 The project template has support for selecting libraries with the below environment variables:
 
-| Env  | Available Values                                                          | Description                |
-|------|---------------------------------------------------------------------------|----------------------------|
-| SCL  | gf180mcu_fd_sc_mcu7t5v0, gf180mcu_fd_sc_mcu9t5v0, gf180mcu_as_sc_mcu7t3v3 | The standard cell library. |
-| PAD  | gf180mcu_fd_io, gf180mcu_ocd_io                                           | The I/O pad library.       |
-| SRAM | gf180mcu_fd_ip_sram, gf180mcu_ocd_ip_sram                                 | The SRAM library.          |
+| Env | Available Values | Description |
+|---|---|---|
+| SCL | gf180mcu_fd_sc_mcu7t5v0, gf180mcu_fd_sc_mcu9t5v0, gf180mcu_as_sc_mcu7t3v3 | The standard cell library. |
+| PAD | gf180mcu_fd_io, gf180mcu_ocd_io | The I/O pad library. |
+| SRAM | gf180mcu_fd_ip_sram, gf180mcu_ocd_ip_sram | The SRAM library. |
 
 For example, to build the 0p5x0p5 chip with 3v3 libraries:
 
@@ -125,7 +148,8 @@ The default values can be changed in the Makefile.
 
 ## Building a Standalone Padring for Analog Design
 
-To build just the padring without any standard cell rows, digital routing or filler cells, run the following command:
+To build just the padring without any standard cell rows, digital routing or filler cells, run the
+following command:
 
 ```
 make librelane-padring
@@ -139,4 +163,5 @@ SLOT=0p5x0p5 make librelane-padring
 
 ## Precheck
 
-To check whether your design is suitable for manufacturing, run the [gf180mcu-precheck](https://github.com/wafer-space/gf180mcu-precheck) with your layout.
+To check whether your design is suitable for manufacturing, run the
+[gf180mcu-precheck](https://github.com/wafer-space/gf180mcu-precheck) with your layout.

@@ -18,7 +18,8 @@ Target: March 2026 — TTIHP26a shuttle
 - [x] Z-buffer (firmware, per-pixel depth testing)
 - [x] Texture mapping (firmware, UV interpolation + DRAM sampling)
 - [x] FPGA validation on pico-ice
-- [x] GDS submission (4×2 tiles, IHP SG13G2) — [TinyTapeout (tt06)](https://app.tinytapeout.com/projects/3645)
+- [x] GDS submission (4×2 tiles, IHP SG13G2) — [TinyTapeout
+  (tt06)](https://app.tinytapeout.com/projects/3645)
 - [x] 32-bit RISC-V instructions & 32-entry register file
 
 ## Phase 2: GPU Autonomy & Fidelity ✅ (largely complete)
@@ -123,38 +124,79 @@ instead of driving every pixel. **This is the key transition from
 - **Step 10.2: Bounding Box Early-Out** ✅ (2026-03-27)
 - **Step 10.3: Hardware Counter Iterator** ✅ (2026-03-27)
 - **Step 10.4: Hardware Edge Bounding Box Evaluation**
-  - **10.4.1: Edge Sign Evaluation & Inside Flag** ✅ (2026-03-30): Snoop FPU writes to `r0/1/2` to latch edge function signs and expose a unified `inside_flag` via the `BORG_ITER` MMR.
-  - **10.4.2: Rasterizer Auto-Execution** ✅ (2026-03-31): Auto-trigger the shader at `PC=0` on iterator advance, stalling the CPU until completion.
+  - **10.4.1: Edge Sign Evaluation & Inside Flag** ✅ (2026-03-30): Snoop FPU writes to `r0/1/2` to
+    latch edge function signs and expose a unified `inside_flag` via the `BORG_ITER` MMR.
+  - **10.4.2: Rasterizer Auto-Execution** ✅ (2026-03-31): Auto-trigger the shader at `PC=0` on
+    iterator advance, stalling the CPU until completion.
 - **Step 10.5: Hardware Coordinate Expansion (int-to-fp16)** ✅ (2026-04-01)
-  - **10.5.1: Hardware `coordLut` and MMIO Verification** ✅ (2026-03-31): Convert 6-bit int iterator coords into FP16 pixel centers mapped to `r30` and `r31`. Verify via MMIO reads against software computations without altering the running edge shader.
-  - **10.5.2: FPU Coordinate Expansion Pipeline** ✅ (2026-04-01): Pass negative vertex coordinates (`-v.x`, `-v.y`) as uniforms into `rasterize.s`. Rewrite the shader to compute `dpx = px - vx` natively using `fadd.s` with `r30/r31`, keeping pixel accuracy.
-  - **10.5.3: Software Delta Decommissioning** ✅ (2026-04-01): Remove legacy firmware `compute_pixel_deltas`. Validate `make triangle` produces the pixel-perfect rendering using strictly hardware coordinate expansion.
+  - **10.5.1: Hardware `coordLut` and MMIO Verification** ✅ (2026-03-31): Convert 6-bit int iterator
+    coords into FP16 pixel centers mapped to `r30` and `r31`. Verify via MMIO reads against software
+    computations without altering the running edge shader.
+  - **10.5.2: FPU Coordinate Expansion Pipeline** ✅ (2026-04-01): Pass negative vertex coordinates
+    (`-v.x`, `-v.y`) as uniforms into `rasterize.s`. Rewrite the shader to compute `dpx = px - vx`
+    natively using `fadd.s` with `r30/r31`, keeping pixel accuracy.
+  - **10.5.3: Software Delta Decommissioning** ✅ (2026-04-01): Remove legacy firmware
+    `compute_pixel_deltas`. Validate `make triangle` produces the pixel-perfect rendering using
+    strictly hardware coordinate expansion.
 - **Step 10.6: CPU-Drawn Pixel Dispatch**
-  - **10.6.1: Fragment Shader Register Alignment** ✅ (2026-04-01): Recompile `frag.s` so it reads edge values directly from r0/r1/r2 (rasterizer output slots) instead of separate attribute registers. Remove the firmware register copy. No hardware changes.
-  - **10.6.2: Chained Shader Trigger (Hardware)** ✅ (2026-04-01): Add `frag_start_pc` register and phase FSM (`IDLE→RAST→FRAG`) to BorgRasterizer/BorgCore. Fix edge-sign snooping convention (positive=inside, negative=outside). Add attribute copy from rasterizer output regs to fragment attribute regs.
+  - **10.6.1: Fragment Shader Register Alignment** ✅ (2026-04-01): Recompile `frag.s` so it reads
+    edge values directly from r0/r1/r2 (rasterizer output slots) instead of separate attribute
+    registers. Remove the firmware register copy. No hardware changes.
+  - **10.6.2: Chained Shader Trigger (Hardware)** ✅ (2026-04-01): Add `frag_start_pc` register and
+    phase FSM (`IDLE→RAST→FRAG`) to BorgRasterizer/BorgCore. Fix edge-sign snooping convention
+    (positive=inside, negative=outside). Add attribute copy from rasterizer output regs to fragment
+    attribute regs.
   - **10.6.3: Linear Scan Register Allocation** ✅ (2026-04-01)
     - `rasterize.s`: 18 → 17 registers (dpx/dpy reused across edges).
     - `vert.s`: 29 → 24 registers.
     - `shader.frag`: 29/30 registers (28 I/O vregs must be live simultaneously; uniforms persist).
     - Verified pixel-perfect against `golden.ppm`.
 
-  - **10.6.4: Uniform Buffer (Replaces 64-GPR Expansion)**: Add a separate 32-entry × 16-bit read-only uniform buffer to solve rasterizer/fragment shader state clobbering. This follows the universal GPU pattern (PowerVR shared registers, VideoCore IV streaming FIFO, Mali Bifrost fast constant storage, Adreno constant RAM) rather than doubling the GPR file. Adds ~512 flip-flops on ASIC (+11%) vs. ~1,536 for 64 GPRs (+21%), preserves RISC-V 5-bit register encoding, and maps naturally to Vulkan UBOs/push constants. See [A5_register_architecture.md](A5_register_architecture.md) for the full design rationale, GPU architecture survey, and area analysis.
-    - **10.6.4.1: Hardware Uniform Buffer** ✅ (2026-04-04): Add 32-entry register-based uniform buffer (~512 FFs). Decode `funct3[1:0]` to select which operand reads from the uniform buffer (`00`=all GPR, `01`=rs1, `10`=rs2, `11`=rs3). Integrate the read mux into the operand-resolution stage alongside the existing `coordLut` injection. Add MMIO write path (4-byte addressed, 32 entries). To fit in the 9-bit address space, shrink IMEM from 64→56 slots (shaders total ~50 instructions, no functional impact). MMIO loading is scaffolding — Step 21 (DMA) replaces it.
-    - **10.6.4.2: Compiler Uniform Support** ✅ (2026-04-05): Update `borg_backend.py` to distinguish uniform vs. GPR virtual registers and emit the appropriate `funct3` bits. Update `Instructions.scala` encoding functions to accept the uniform operand flag. The register allocator assigns uniforms to the uniform buffer and temporaries/I/O to GPRs separately.
-    - **10.6.4.3: Shader Reallocation** ✅ (2026-04-05): Rebuild `rasterize.s` (12 uniforms → buffer, ~8 GPRs) and `shader.frag` (19 uniforms → buffer, ~13 GPRs). Combined: 31 of 32 uniform slots used, ~16 of 30 GPRs used. Verify pixel-perfect against `golden.ppm`.
-  - **10.6.5: Firmware Auto-Chain Integration** ✅ (2026-04-05): Rewrote `shade_tiles()` to load all 31 uniforms once per triangle (rast u0–u11 + frag u12–u30) and rely on the hardware FSM for autonomous RAST→FRAG chaining via `BORG_FRAG_PC`. Eliminated the per-pixel `borg_run_fragment()` call and per-pixel uniform reloading (~34 MMIO round-trips per inside pixel → ~8). Key changes:
-    - **Compiler**: Added `--uniform-base N` flag to `borg_backend.py` for non-overlapping uniform allocation across shader stages. Fragment shader compiled with `--uniform-base 12`.
+  - **10.6.4: Uniform Buffer (Replaces 64-GPR Expansion)**: Add a separate 32-entry × 16-bit
+    read-only uniform buffer to solve rasterizer/fragment shader state clobbering. This follows the
+    universal GPU pattern (PowerVR shared registers, VideoCore IV streaming FIFO, Mali Bifrost fast
+    constant storage, Adreno constant RAM) rather than doubling the GPR file. Adds ~512 flip-flops
+    on ASIC (+11%) vs. ~1,536 for 64 GPRs (+21%), preserves RISC-V 5-bit register encoding, and maps
+    naturally to Vulkan UBOs/push constants. See
+    [A5_register_architecture.md](A5_register_architecture.md) for the full design rationale, GPU
+    architecture survey, and area analysis.
+    - **10.6.4.1: Hardware Uniform Buffer** ✅ (2026-04-04): Add 32-entry register-based uniform
+      buffer (~512 FFs). Decode `funct3[1:0]` to select which operand reads from the uniform buffer
+      (`00`=all GPR, `01`=rs1, `10`=rs2, `11`=rs3). Integrate the read mux into the
+      operand-resolution stage alongside the existing `coordLut` injection. Add MMIO write path
+      (4-byte addressed, 32 entries). To fit in the 9-bit address space, shrink IMEM from 64→56
+      slots (shaders total ~50 instructions, no functional impact). MMIO loading is scaffolding —
+      Step 21 (DMA) replaces it.
+    - **10.6.4.2: Compiler Uniform Support** ✅ (2026-04-05): Update `borg_backend.py` to distinguish
+      uniform vs. GPR virtual registers and emit the appropriate `funct3` bits. Update
+      `Instructions.scala` encoding functions to accept the uniform operand flag. The register
+      allocator assigns uniforms to the uniform buffer and temporaries/I/O to GPRs separately.
+    - **10.6.4.3: Shader Reallocation** ✅ (2026-04-05): Rebuild `rasterize.s` (12 uniforms → buffer,
+      ~8 GPRs) and `shader.frag` (19 uniforms → buffer, ~13 GPRs). Combined: 31 of 32 uniform slots
+      used, ~16 of 30 GPRs used. Verify pixel-perfect against `golden.ppm`.
+  - **10.6.5: Firmware Auto-Chain Integration** ✅ (2026-04-05): Rewrote `shade_tiles()` to load all
+    31 uniforms once per triangle (rast u0–u11 + frag u12–u30) and rely on the hardware FSM for
+    autonomous RAST→FRAG chaining via `BORG_FRAG_PC`. Eliminated the per-pixel `borg_run_fragment()`
+    call and per-pixel uniform reloading (~34 MMIO round-trips per inside pixel → ~8). Key changes:
+    - **Compiler**: Added `--uniform-base N` flag to `borg_backend.py` for non-overlapping uniform
+      allocation across shader stages. Fragment shader compiled with `--uniform-base 12`.
 
-    - **Register-level ABI**: `spirv_compiler.py` emits `@borg bind` for fragment Input variables (e0→r0, e1→r1, e2→r2), matching rasterizer output slots. User writes GLSL; the system compiler enforces the convention — analogous to GPU varying linkage.
+    - **Register-level ABI**: `spirv_compiler.py` emits `@borg bind` for fragment Input variables
+      (e0→r0, e1→r1, e2→r2), matching rasterizer output slots. User writes GLSL; the system compiler
+      enforces the convention — analogous to GPU varying linkage.
 
-    - **Firmware**: Uniform setup moved from per-pixel to per-triangle. Inner loop reduced to iterator advance + result readback. `borg_run_fragment()` retained for debug/fallback only.
+    - **Firmware**: Uniform setup moved from per-pixel to per-triangle. Inner loop reduced to
+      iterator advance + result readback. `borg_run_fragment()` retained for debug/fallback only.
 
     - **Verified** pixel-perfect triangle rendering in Verilator (11.1M cycles).
 
   - **10.6.6: Debug Rendering Regression (Mostly Black with few pixels)**
-    - *10.6.6.1: Verify rasterizer edge calculations and vertex mapping differences between software and hardware.*
-    - *10.6.6.2: Ensure the fragment shader temporaries do not corrupt the edge signs monitored by `BorgRasterizer.scala` via `io.pipeWriteEn` snooping.*
-    - *10.6.6.3: Resolve rendering issues caused by negation mismatches (`BORG_FP16_NEG`) in software versus hardware shader `fadd.s` operations.*
+    - *10.6.6.1: Verify rasterizer edge calculations and vertex mapping differences between software
+      and hardware.*
+    - *10.6.6.2: Ensure the fragment shader temporaries do not corrupt the edge signs monitored by
+      `BorgRasterizer.scala` via `io.pipeWriteEn` snooping.*
+    - *10.6.6.3: Resolve rendering issues caused by negation mismatches (`BORG_FP16_NEG`) in
+      software versus hardware shader `fadd.s` operations.*
     - *10.6.6.4: Clean up unused logging code and legacy tile pixel writers.*
   - **10.6.7: Cross-Language Structural Reflection** ✅ (2026-04-06)
 
@@ -171,9 +213,14 @@ PowerVR, Adreno). Estimate: 1–2 weeks.
 - **Step 11.1: Standalone `BorgTileBuffer` Module** ✅ (2026-04-06)
 - **Step 11.2: MMIO Wiring** ✅ (2026-04-06)
 - **Step 11.2.5: Hardware Types & Decoupled Bus Reflection** ✅ (2026-04-06)
-  - **`ColorZ` Bundle**: Replaced 8 discrete RGBZ ports inside `BorgTileBuffer` with a cleanly casted 64-bit `.asUInt()` unified structure.
-  - **Instruction Bundling**: Stripped primitive tuple decodes inside `BorgCore` in favor of `FpuOpFlags` and `RegIndices` bundles cleanly routing down into the pipelined FSM execution blocks.
-  - **`BorgBusIO` Layer**: Substituted ad-hoc MMIO wires (`address`, `data_in`, `is_writing`, `is_reading`) with a unified internal `BorgBusIO`, cleanly bridging dependencies into cleanly typed abstractions over standard sub-modules.
+  - **`ColorZ` Bundle**: Replaced 8 discrete RGBZ ports inside `BorgTileBuffer` with a cleanly
+    casted 64-bit `.asUInt()` unified structure.
+  - **Instruction Bundling**: Stripped primitive tuple decodes inside `BorgCore` in favor of
+    `FpuOpFlags` and `RegIndices` bundles cleanly routing down into the pipelined FSM execution
+    blocks.
+  - **`BorgBusIO` Layer**: Substituted ad-hoc MMIO wires (`address`, `data_in`, `is_writing`,
+    `is_reading`) with a unified internal `BorgBusIO`, cleanly bridging dependencies into cleanly
+    typed abstractions over standard sub-modules.
 - **Step 11.3: Auto-Write from Fragment Shader** ✅ (2026-04-06)
 
 - **Step 11.4: Firmware Tile-Loop Restructuring** ✅ (2026-04-06)
@@ -213,16 +260,30 @@ offsets drift out of sync with firmware `#define`s.
 Estimate: 1 week.
 
 - **Step 14.1: RDL Specification** ✅ (2026-04-08): Wrote `hardware/rdl/borg.rdl`
-- **Step 14.2: PeakRDL-chisel Exporter** ✅ (2026-04-08): Developed the custom Scala/Chisel backend publisher plugin for `PeakRDL` (<https://github.com/gonsolo/PeakRDL-chisel>) to directly emit synthesizable Chisel `Module` register blocks from the `.rdl`.
-- **Step 14.3: RTL Integration** ✅ (2026-04-08): Wired the generated Chisel module block (`BorgGpuRegs`) into the `BorgBusIO` interface, replacing all manual address decoders and manual Flip-Flops in `Borg.scala` with PeakRDL's register nodes.
-- **Step 14.4: Firmware/Backend Integration** ✅ (2026-04-08): Integrated `PeakRDL-cheader` to emit `borg_regs.h` (C headers) and a custom Python emit for `borg_mmio.py`. Completely deleted `MmioMap.scala`. Validated SystemRDL outputs against FPGA LC constraints (5113 LCs) via tied-off read-ports and verified the complete cocotb/Verilator/Arcilator/FPGA software stack.
+- **Step 14.2: PeakRDL-chisel Exporter** ✅ (2026-04-08): Developed the custom Scala/Chisel backend
+  publisher plugin for `PeakRDL` (<https://github.com/gonsolo/PeakRDL-chisel>) to directly emit
+  synthesizable Chisel `Module` register blocks from the `.rdl`.
+- **Step 14.3: RTL Integration** ✅ (2026-04-08): Wired the generated Chisel module block
+  (`BorgGpuRegs`) into the `BorgBusIO` interface, replacing all manual address decoders and manual
+  Flip-Flops in `Borg.scala` with PeakRDL's register nodes.
+- **Step 14.4: Firmware/Backend Integration** ✅ (2026-04-08): Integrated `PeakRDL-cheader` to emit
+  `borg_regs.h` (C headers) and a custom Python emit for `borg_mmio.py`. Completely deleted
+  `MmioMap.scala`. Validated SystemRDL outputs against FPGA LC constraints (5113 LCs) via tied-off
+  read-ports and verified the complete cocotb/Verilator/Arcilator/FPGA software stack.
 
 ### Step 15: Interactive Viewer ✅ (2026-04-10)
 
-Implement a workstation-side UI runner that embeds the C++ Verilator simulation. Bridges the simulation's DRAM output securely to an SDL2/Pygame window, enabling instantaneous visualization and WASD/mouse manipulation of the hardware engine in real-time.
+Implement a workstation-side UI runner that embeds the C++ Verilator simulation. Bridges the
+simulation's DRAM output securely to an SDL2/Pygame window, enabling instantaneous visualization and
+WASD/mouse manipulation of the hardware engine in real-time.
 
-- **Step 15.1: Pygame Binding & UI Rotation** ✅ (2026-04-09): Setup zero-copy nanobind bridge, cleared SPI deadlocks, and successfully bound mouse movement to dynamic hardware rotation rendering.
-- **Step 15.2: Fast Memory Simulation** ✅ (2026-04-10): Bypass the QSPI serialization in the simulator by directly hooking the C++ memory models onto the TinyQV memory bus using a fast `TinyQVMemCtrlSim`, accelerating simulation cycles by ~11x (from >20M to 1.75M cycles per frame) for smoother interactive UI framerates.
+- **Step 15.1: Pygame Binding & UI Rotation** ✅ (2026-04-09): Setup zero-copy nanobind bridge,
+  cleared SPI deadlocks, and successfully bound mouse movement to dynamic hardware rotation
+  rendering.
+- **Step 15.2: Fast Memory Simulation** ✅ (2026-04-10): Bypass the QSPI serialization in the
+  simulator by directly hooking the C++ memory models onto the TinyQV memory bus using a fast
+  `TinyQVMemCtrlSim`, accelerating simulation cycles by ~11x (from >20M to 1.75M cycles per frame)
+  for smoother interactive UI framerates.
 
 ### Step 16: Texture Fetch Unit ✅ (2026-04-13)
 
@@ -349,10 +410,13 @@ This step closes that gap structurally. Estimate: 3–5 days.
 
 ### Step 24: Memory Controller Rearchitecture ✅ (2026-04-23)
 
-Unified the memory subsystem by removing the unreliable `MemoryControllerSim` and adopting a single, cycle-accurate `MemoryController` for both FPGA and simulation.
+Unified the memory subsystem by removing the unreliable `MemoryControllerSim` and adopting a single,
+cycle-accurate `MemoryController` for both FPGA and simulation.
 
-- **Step 24.1: Unified Logic ✅** — SoC uses one `MemoryController` with a clean byte-addressed interface (no base offsets).
-- **Step 24.2: QSPI Parity ✅** — Simulators (Verilator/Arcilator) now use high-fidelity QSPI pin simulation, ensuring 100% hardware parity for Flash and DRAM.
+- **Step 24.1: Unified Logic ✅** — SoC uses one `MemoryController` with a clean byte-addressed
+  interface (no base offsets).
+- **Step 24.2: QSPI Parity ✅** — Simulators (Verilator/Arcilator) now use high-fidelity QSPI pin
+  simulation, ensuring 100% hardware parity for Flash and DRAM.
 - **Step 24.3: Verification ✅** — Verified pixel-perfect rendering using the new unified path.
 
 ### Step 25: DRAM Write Path + Architecture Decoupling ✅ (2026-04-29)
@@ -360,8 +424,10 @@ Unified the memory subsystem by removing the unreliable `MemoryControllerSim` an
 - **Step 25.1: `GpuMemIO` write signals ✅** (rename done 2026-04-23)
 
 - **Step 25.2: GPU write path + smoke test — one red pixel at (0,0) ✅** (2026-04-23)
-  - **Hardware:** Add `wr`/`wdata` to `GpuMemIO`. Update `MemoryController` with QSPI write command (0x02) and priority arbitration (CPU > GPU Write > GPU Read).
-  - **Test:** Add one-shot `sGpuWriteTest` to `BorgRasterizer` to write 3 RGB words (1.0, 0.0, 0.0) at the framebuffer base on the first command.
+  - **Hardware:** Add `wr`/`wdata` to `GpuMemIO`. Update `MemoryController` with QSPI write command
+    (0x02) and priority arbitration (CPU > GPU Write > GPU Read).
+  - **Test:** Add one-shot `sGpuWriteTest` to `BorgRasterizer` to write 3 RGB words (1.0, 0.0, 0.0)
+    at the framebuffer base on the first command.
   - **Gate:** `make triangle` shows a red pixel at (0,0) with normal rendering otherwise.
 
 - **Step 25.3: Architecture Decoupling (Rasterizer & Tile Buffer)**
@@ -399,12 +465,18 @@ Unified the memory subsystem by removing the unreliable `MemoryControllerSim` an
     - Gated by `cfg.hasFlusher` to save FPGA LCs.
 
   - **Step 25.3.8: Software/Hardware Flush Toggle ✅** (2026-04-28)
-    - `BorgIterator` emits `tileComplete` pulse when the last pixel's advance steps `iter_reg.y ≥ tile_max_reg.y`.
+    - `BorgIterator` emits `tileComplete` pulse when the last pixel's advance steps
+      `iter_reg.y ≥ tile_max_reg.y`.
     - `BorgRasterizer` exposes `tileComplete` at its IO boundary.
-    - `Borg.scala` `wireFlusher()`: wires `f.io.start := rast.io.tileComplete`; decodes three nogen shadow registers (`FLUSH_FB_BASE`, `FLUSH_ZB_BASE`, `FLUSH_WIDTH`) from the raw bus; connects `f.io.busy → STATUS.flush_busy` (bit 4).
-    - `borg.rdl`: added `flush_busy` field to `status_reg_t` and three `nogen` registers (`flush_fb_base`, `flush_zb_base`, `flush_width`) at 0x218–0x220.
-    - Firmware: polls `BORG_GPU->status & STATUS_REG_T__FLUSH_BUSY_bm` before the CPU tile-write loop; CPU tile-write path retained as fallback until Step 27.
-    - Verified: 195/195 Chisel tests pass; Verilator triangle pixel-perfect against golden (11M cycles).
+    - `Borg.scala` `wireFlusher()`: wires `f.io.start := rast.io.tileComplete`; decodes three nogen
+      shadow registers (`FLUSH_FB_BASE`, `FLUSH_ZB_BASE`, `FLUSH_WIDTH`) from the raw bus; connects
+      `f.io.busy → STATUS.flush_busy` (bit 4).
+    - `borg.rdl`: added `flush_busy` field to `status_reg_t` and three `nogen` registers
+      (`flush_fb_base`, `flush_zb_base`, `flush_width`) at 0x218–0x220.
+    - Firmware: polls `BORG_GPU->status & STATUS_REG_T__FLUSH_BUSY_bm` before the CPU tile-write
+      loop; CPU tile-write path retained as fallback until Step 27.
+    - Verified: 195/195 Chisel tests pass; Verilator triangle pixel-perfect against golden (11M
+      cycles).
 
 - **Step 25.4: Autonomous Tile Flushing (Sim/Verilator/Arcilator) ✅** (2026-04-29)
 
@@ -415,10 +487,14 @@ Unified the memory subsystem by removing the unreliable `MemoryControllerSim` an
     - Validated rendering parity across Verilator and FPGA targets.
 
   - **Step 25.4.2: Full 16-Pixel Tile Flush ✅** (2026-04-29)
-    - `BorgTileFlusher` flushes all 16 tile pixels to DRAM per tile-complete signal (Sim/Verilator/Arcilator).
-    - FPGA CPU-fallback path: firmware reads all 16 pixels via `TILE_CTRL`/`TILE_BZ`/`TILE_RG` MMIO and writes to DRAM when `FLUSH_BUSY=0` (HW flusher absent).
-    - Fixed `generate.py` to parse `borg_layout.h` for `DRAM_OUT_OFFSET` and `TEX_DRAM_BYTE_OFFSET` instead of hardcoded stale values (was `0x80100`/`0x80`, now `0x84000`/`0x4000`).
-    - Updated `fpga/common/host/render.py` and `scripts/postprocess.py` to decode TBR tiled layout (2 words/pixel, 4×4 tile addressing, `lo={B,Z}` / `hi={R,G}`).
+    - `BorgTileFlusher` flushes all 16 tile pixels to DRAM per tile-complete signal
+      (Sim/Verilator/Arcilator).
+    - FPGA CPU-fallback path: firmware reads all 16 pixels via `TILE_CTRL`/`TILE_BZ`/`TILE_RG` MMIO
+      and writes to DRAM when `FLUSH_BUSY=0` (HW flusher absent).
+    - Fixed `generate.py` to parse `borg_layout.h` for `DRAM_OUT_OFFSET` and `TEX_DRAM_BYTE_OFFSET`
+      instead of hardcoded stale values (was `0x80100`/`0x80`, now `0x84000`/`0x4000`).
+    - Updated `fpga/common/host/render.py` and `scripts/postprocess.py` to decode TBR tiled layout
+      (2 words/pixel, 4×4 tile addressing, `lo={B,Z}` / `hi={R,G}`).
     - Fixed arcilator `marker_offset_word` to use tiled layout (2 words/pixel vs old 4).
     - All 12/12 test suites pass including `render › fpga (hw)`. ✓
 
@@ -432,7 +508,8 @@ hardware tile flusher. The DMA hardware (`BorgDMA.scala`) is already built
   `BorgTileFlusher`: `BorgTileBuffer.readDataHeld` already holds SRAM output stable; removed
   7→6-state FSM and 64 FFs. All 195/195 tests pass.
 
-- **Step 26.2: Replace `tileBase_reg + (word_idx << 2)` adder with running `addrReg`** ✅ (~18 LCs saved, 2026-04-29)\
+- **Step 26.2: Replace `tileBase_reg + (word_idx << 2)` adder with running `addrReg`** ✅ (~18 LCs
+  saved, 2026-04-29)\
   `BorgTileFlusher`: removed `tileBase_reg` (20 FFs) and combinational adder; `addrReg`
   initializes to `io.tileBase` and increments +4 per write. All 195/195 tests pass.
 
@@ -563,16 +640,16 @@ Evolution path: Option B (VBO + stride) in Step 31; Option C (index buffer) in P
   breaking ping-pong.
   Gate: `BorgSequencerTests.sequencer_full_triangle` — 199/199 tests pass. ✓
 
-- **Step 29.5: Firmware auto-detection + golden image** ✅ (2026-05-01) — `borgCmdDraw()` auto-detects
-  sequencer via `STATUS.seq_busy` (trigger dummy run during `borgCreateGraphicsPipeline()`).
-  When detected, `borgBinRender()` replaces `setup_tile_uniforms()` with sequencer trigger:
-  writes vertex descriptor to DRAM per draw call, triggers `SEQ_TRIGGER`, polls `seq_busy`,
-  reloads rast+frag shaders to IMEM (sequencer overwrites with setup shader).
-  New DRAM layout: `SEQ_VERT_SHADER_ADDR` (0x4800), `SEQ_SETUP_SHADER_ADDR` (0x4880),
-  `SEQ_DESC_BASE_ADDR` (0x4900, 96-byte stride per draw call).
-  Added `DRAM_OUT_RAW(spi_addr)` macro for raw SPI byte address access.
-  PicoIce path unchanged (`has_sequencer=0` → CPU `setup_tile_uniforms()` fallback).
-  Gate: `make triangle` + `make vkcube` golden images match baseline; 199/199 Chisel tests pass. ✓
+- **Step 29.5: Firmware auto-detection + golden image** ✅ (2026-05-01) — `borgCmdDraw()`
+  auto-detects sequencer via `STATUS.seq_busy` (trigger dummy run during
+  `borgCreateGraphicsPipeline()`). When detected, `borgBinRender()` replaces `setup_tile_uniforms()`
+  with sequencer trigger: writes vertex descriptor to DRAM per draw call, triggers `SEQ_TRIGGER`,
+  polls `seq_busy`, reloads rast+frag shaders to IMEM (sequencer overwrites with setup shader). New
+  DRAM layout: `SEQ_VERT_SHADER_ADDR` (0x4800), `SEQ_SETUP_SHADER_ADDR` (0x4880),
+  `SEQ_DESC_BASE_ADDR` (0x4900, 96-byte stride per draw call). Added `DRAM_OUT_RAW(spi_addr)` macro
+  for raw SPI byte address access. PicoIce path unchanged (`has_sequencer=0` → CPU
+  `setup_tile_uniforms()` fallback). Gate: `make triangle` + `make vkcube` golden images match
+  baseline; 199/199 Chisel tests pass. ✓
 
 ### Step 30: Full Autonomous Triangle Pipeline ✅ (2026-05-02)
 
@@ -675,17 +752,23 @@ Gate: `m test-all` 12/12 green; both triangles pixel-perfect (max_diff=0). ✅
 Define the two new regions that live after the existing framebuffer:
 
 | Region | Entry size | Total (runtime) | Notes |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | Per-tile bin lists | **2 B** (`uint16_t` index) | `numTiles × SEQ_MAX_TRI × 2` | triangle indices; fixed-size rows |
 | Per-triangle setup store | 64 B | `SEQ_MAX_TRI × 64` | precomputed edge equations (u0–u11, 24 B) + 40 B reserved for future fields |
 
 > **Scalability notes (applied before hardware):**
 >
 > - Triangle indices are `uint16_t` (not `uint8_t`) — cap is 65 535, not 255.
-> - `SEQ_MAX_TRI = 1024` in `borg_layout.h` is the **DRAM layout constant** (bin list + setup store sizing). It does **not** allocate RAM.
-> - `BORG_MAX_DRAWS = 12` in `borg_driver.c` is the **in-RAM draw-call buffer**; it stays at 12 (constrained by the 0x600-byte DRAM descriptor window). These two constants are intentionally decoupled.
-> - Base addresses (`tbr_bin_base`, `tbr_setup_base`) are computed at runtime in `borgCreateDevice()` after the framebuffer size is known, so they automatically adjust to any resolution.
-> - Setup store stride is 64 B (power of 2) → address = `tbr_setup_base + (tri << 6)`, no multiplier needed in hardware.
+> - `SEQ_MAX_TRI = 1024` in `borg_layout.h` is the **DRAM layout constant** (bin list + setup store
+>   sizing). It does **not** allocate RAM.
+> - `BORG_MAX_DRAWS = 12` in `borg_driver.c` is the **in-RAM draw-call buffer**; it stays at 12
+>   (constrained by the 0x600-byte DRAM descriptor window). These two constants are intentionally
+>   decoupled.
+> - Base addresses (`tbr_bin_base`, `tbr_setup_base`) are computed at runtime in
+>   `borgCreateDevice()` after the framebuffer size is known, so they automatically adjust to any
+>   resolution.
+> - Setup store stride is 64 B (power of 2) → address = `tbr_setup_base + (tri << 6)`, no multiplier
+>   needed in hardware.
 
 For vk_cube (12 tri, 10×8 tiles): 80 × 12 × 2 = 1.9 KB bin lists + 768 B setup store.\
 For 1 000 tri, 80 tiles: 160 KB bin lists + 64 KB setup store — well within 8 MB DRAM.
@@ -710,7 +793,8 @@ New Chisel module `BorgBinner` (`BorgBinner.scala`):
 
 Extended `BorgSequencer` FSM with per-triangle geometry pass:
 
-- New states `sBinTri` / `sWaitBinner` inserted after bbox DMA (`sLoadBBox → sWaitDMA → sBinTri → sWaitBinner → sStageUniforms`).
+- New states `sBinTri` / `sWaitBinner` inserted after bbox DMA
+  (`sLoadBBox → sWaitDMA → sBinTri → sWaitBinner → sStageUniforms`).
 - `clearCounts` pulse fired on `triIdx==0` (frame start) in `sIdle` — runs in parallel
   with the first vertex-shader DMA, adding zero latency.
 - New `BorgSequencerIO` ports: `binnerStart`, `binnerTriIndex`, `binnerBbox`,
@@ -723,18 +807,25 @@ Extended `BorgSequencer` FSM with per-triangle geometry pass:
 
 Restructured the sequencer into a true two-pass TBR (26 → 33 FSM states):
 
-**Pass 1 (geometry)**: for each triangle: vert+setup+bin → `sStageUniforms` → **`sStoreSetup`** (writes all 31 uniforms to DRAM at `setupBase + triIdx*128`) → `sNextTriangle`.
+**Pass 1 (geometry)**: for each triangle: vert+setup+bin → `sStageUniforms` → **`sStoreSetup`**
+(writes all 31 uniforms to DRAM at `setupBase + triIdx*128`) → `sNextTriangle`.
 
-**Pass 2 (tile render)**: once after all triangles binned — rast+frag shaders loaded once → `sStartPass2` iterates ALL framebuffer tiles:
+**Pass 2 (tile render)**: once after all triangles binned — rast+frag shaders loaded once →
+`sStartPass2` iterates ALL framebuffer tiles:
 
-- `sReadBinCount` / `sWaitBinCount`: query per-tile triangle count from binner's on-chip SRAM via new `countRead` port.
+- `sReadBinCount` / `sWaitBinCount`: query per-tile triangle count from binner's on-chip SRAM via
+  new `countRead` port.
 - `sClearTile` → if count=0: `sWaitFlush` directly (empty tile, only clear color flushed).
-- Otherwise: `sReadBinEntry` (DMA 1 word, snoop) → `sWaitBinEntry` → `sLoadTriSetup` (DMA 31 uniforms from setupBase+tri*128) → `sEnqueueTile` → `sIteratePixels` → `sWaitRast` → `sNextBinTri` loop.
+- Otherwise: `sReadBinEntry` (DMA 1 word, snoop) → `sWaitBinEntry` → `sLoadTriSetup` (DMA 31
+  uniforms from setupBase+tri*128) → `sEnqueueTile` → `sIteratePixels` → `sWaitRast` → `sNextBinTri`
+  loop.
 - `sWaitFlush` / `sWaitFlushSync` → `sNextRenderTile` → `sDone`.
 
-**New IO**: `setupBase`, `storeActive/Req/Addr/Wdata/Ready`, `countReadAddr/En/Data`, `fbWidthTiles`, `fbHeightTiles`.  
+**New IO**: `setupBase`, `storeActive/Req/Addr/Wdata/Ready`, `countReadAddr/En/Data`,
+`fbWidthTiles`, `fbHeightTiles`.  
 **New MMIO**: `SEQ_SETUP_BASE` (0x268).  
-**BorgBinner**: added external `countRead` port (SyncReadMem shared between internal binning and sequencer queries).  
+**BorgBinner**: added external `countRead` port (SyncReadMem shared between internal binning and
+sequencer queries).  
 **Arb mux**: binner + seq store unified as "geo engine" (DMA > Flusher > Geo > Rast).  
 `make test-all` green (23/23 Chisel tests).
 
@@ -742,22 +833,34 @@ Restructured the sequencer into a true two-pass TBR (26 → 33 FSM states):
 
 - **`borgBinRenderAutonomous()`** updated:
   - Removed CPU full-framebuffer clear-fill loop (~16K DRAM writes eliminated).
-  - Added three new MMIO writes before `seq_trigger`: `seq_bin_base`, `seq_bin_row_bytes`, `seq_setup_base`.
+  - Added three new MMIO writes before `seq_trigger`: `seq_bin_base`, `seq_bin_row_bytes`,
+    `seq_setup_base`.
   - Function now writes 7 MMIO regs + 1 trigger; both passes run fully autonomously.
-- **`TBR_SETUP_ENTRY_BYTES`**: `64` → `128` (31 uniforms × 4B = 124B, padded to 128B power-of-2; stride = `tri << 7`).
-- **Documentation**: Added `docs/07_tbr.md` — full TBR architecture chapter covering two-pass design, BorgBinner, FSM state table, DRAM layout, hardware component diagram, driver API, and performance characteristics.
+- **`TBR_SETUP_ENTRY_BYTES`**: `64` → `128` (31 uniforms × 4B = 124B, padded to 128B power-of-2;
+  stride = `tri << 7`).
+- **Documentation**: Added `docs/07_tbr.md` — full TBR architecture chapter covering two-pass
+  design, BorgBinner, FSM state table, DRAM layout, hardware component diagram, driver API, and
+  performance characteristics.
 - `make test-all` green (Verilator triangle + vkcube pixel-perfect); vk_cube renders correctly.
 
 #### ✅ 32.5 vkcube Lighting Fix & PicoIce Updates — 2026-05-06
 
-- **`vkcube` Lighting Fix**: Negated the light direction constants in `borg_vkcube.c` so the light correctly illuminates camera-facing faces instead of back-facing ones.
-- **PicoIce Excluded from CI**: Temporarily disabled PicoIce tests in `make test-all` and removed its `HAND_CHISEL` inclusion since `BorgTextureUnit` overflows the iCE40 5280 LCs limit. The primary target is now `BorgConfig.Large` (Sim/ULX3S).
+- **`vkcube` Lighting Fix**: Negated the light direction constants in `borg_vkcube.c` so the light
+  correctly illuminates camera-facing faces instead of back-facing ones.
+- **PicoIce Excluded from CI**: Temporarily disabled PicoIce tests in `make test-all` and removed
+  its `HAND_CHISEL` inclusion since `BorgTextureUnit` overflows the iCE40 5280 LCs limit. The
+  primary target is now `BorgConfig.Large` (Sim/ULX3S).
 
 #### ✅ 32.6 Rendering Pipeline Synchronization & Simulator Parity — 2026-05-06
 
-- **Pipeline Drain Gating**: Wired `BorgRasterizer.io.dispatcherPhase` (idle state) back to `BorgSequencer` to fix race conditions. The flusher and DMA uniform loader now wait for `dispatcherIdle` to ensure in-flight shader writes finish before context switching.
-- **Lint Cleanups**: Fixed a Verilator `UNUSEDSIGNAL` in `BorgDMA.sv` (forced explicit 6-bit slice) and a Chisel `W004` index width mismatch in `BorgSequencer.scala`.
-- **Simulator Parity**: Extracted shared app settings into `simulation/common/sim_app_config.h`. Both Verilator and Arcilator now use identical camera rotation angles for `vkcube`, resulting in a 100% pixel-perfect output match between the two simulators and the golden reference.
+- **Pipeline Drain Gating**: Wired `BorgRasterizer.io.dispatcherPhase` (idle state) back to
+  `BorgSequencer` to fix race conditions. The flusher and DMA uniform loader now wait for
+  `dispatcherIdle` to ensure in-flight shader writes finish before context switching.
+- **Lint Cleanups**: Fixed a Verilator `UNUSEDSIGNAL` in `BorgDMA.sv` (forced explicit 6-bit slice)
+  and a Chisel `W004` index width mismatch in `BorgSequencer.scala`.
+- **Simulator Parity**: Extracted shared app settings into `simulation/common/sim_app_config.h`.
+  Both Verilator and Arcilator now use identical camera rotation angles for `vkcube`, resulting in a
+  100% pixel-perfect output match between the two simulators and the golden reference.
 
 ---
 
@@ -804,7 +907,8 @@ Current utilisation: **161%** — fails at global placement.
 
 ---
 
-- **OPT-1: Replace `coordLutX`/`coordLutY` with combinational arithmetic** ✅ (2026-06-01, `0e1519b`) *(`pixelToFP16Half` in `BorgCore.scala`; −31.5% area)*
+- **OPT-1: Replace `coordLutX`/`coordLutY` with combinational arithmetic** ✅ (2026-06-01, `0e1519b`)
+  *(`pixelToFP16Half` in `BorgCore.scala`; −31.5% area)*
 
   Both 512×16 `SyncReadMem` tables map pixel index `x` → FP16 pixel centre `x + 0.5`.
   They were added to save ~100 FPGA LUTs but cost 348,152 µm² as DFFs on ASIC.
@@ -867,7 +971,9 @@ Current utilisation: **161%** — fails at global placement.
 
 #### Utilisation After Each Step
 
-> Both PDKs (IHP and Sky130) have identical 8×4 die dimensions on TT. Because OPT-2 now moves `countMem` to DRAM completely, the area footprints and savings are identical for both PDKs. ✓ = routable (≤80%), ✓✓ = safe (≤65%), ✗ = fails placement.
+> Both PDKs (IHP and Sky130) have identical 8×4 die dimensions on TT. Because OPT-2 now moves
+> `countMem` to DRAM completely, the area footprints and savings are identical for both PDKs. ✓ =
+> routable (≤80%), ✓✓ = safe (≤65%), ✗ = fails placement.
 
 | Step | Est. Area | 8×4 Util (Sky/IHP) |
 | --- | --- | --- |
@@ -1079,7 +1185,7 @@ No host PC required after flashing the bitstream.
 ### Development Platform Strategy
 
 | Phase | Platform | Reason |
-| --- | --- | --- |
+|---|---|---|
 | Phase 2 (Steps 21–27) | **ULX3S** (ECP5-85K) | pico-ice removed 2026-06-16; ULX3S is sole active FPGA target |
 | Phase 3 (Steps 28–31) | **ULX3S** (ECP5-85K) | Full design with GPU enabled |
 | Phase 4–5 (Steps 32–41) | **ULX3S** or **Nitefury II** (Artix-7) | FP32 GPU, Vulkan conformance, DDR3/PCIe |
@@ -1142,7 +1248,8 @@ controller, PCIe bridge) while the Borg SoC runs inside unchanged.
 
 ### Step 33: Fragment Interpolation (Hardware-Assisted)
 
-Optimize shader interpolation path to utilize the hardware edge-equation signals for perspective-correct barycentric weights.
+Optimize shader interpolation path to utilize the hardware edge-equation signals for
+perspective-correct barycentric weights.
 
 ### Step 33.5: 2×2 Quad Execution (dFdx / dFdy support)
 
@@ -2080,12 +2187,11 @@ The plane is tile-local, which *is* the full correctness scope for Borg's
 render model (clear a tile, blend every triangle binned to it, flush).
 What remains for item 9 is only the DRAM half: exposing an alpha-carrying
 attachment format an application can read back needs the flusher to carry
-alpha, the same shape as the item-14 depth burst. Blending was initially `samples==1` only, the same `TileWriteIO`
-limitation as item 11's `depthWriteEnable` -- one shared `data`
-broadcast to all covered samples, so a per-sample destination could not be
-blended correctly through it. **RESOLVED the same day** (commit
-`94b59eb0`), and worth recording how, because the obvious fix was the
-wrong one.
+alpha, the same shape as the item-14 depth burst. Blending was initially `samples==1` only, the same
+`TileWriteIO` limitation as item 11's `depthWriteEnable` -- one shared `data` broadcast to all
+covered samples, so a per-sample destination could not be blended correctly through it. **RESOLVED
+the same day** (commit `94b59eb0`), and worth recording how, because the obvious fix was the wrong
+one.
 
 Widening `data` to a per-sample Vec would need `samples` copies of the
 blend equation (eight 8x8 multipliers each) and would edit every one of

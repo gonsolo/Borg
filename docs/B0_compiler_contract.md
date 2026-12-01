@@ -2,12 +2,12 @@
 
 The hardware changes on branch `feat/vulkan-conformance-gaps` (September
 2026) changed or extended what the shader compiler (`borgc`, in the Mesa fork
-at `mesa/src/borg/compiler/`) and the driver (`borgvk`) must do. The RTL side is done and tested; this page
-collects everything the software side still has to pick up, so that work
-can happen after tapeout without re-deriving it from the RTL.
+at `mesa/src/borg/compiler/`) and the driver (`borgvk`) must do. The RTL side is done and tested;
+      this page collects everything the software side still has to pick up, so that work can happen
+      after tapeout without re-deriving it from the RTL.
 
-The texture items are done: `FTEX` is gone, and borgc and borgvk use `TEX` and the descriptor tables (see
-[Texture sampling](#texture-sampling)).
+The texture items are done: `FTEX` is gone, and borgc and borgvk use `TEX` and the descriptor tables
+(see [Texture sampling](#texture-sampling)).
 
 The source of truth for every encoding below is `hardware/borg/isa/`: `rv_i`,
 `rv_zicsr` and `opcodes` (riscv-opcodes format, fields in `fields.csv`, CSRs in
@@ -321,18 +321,18 @@ descriptor layouts and an example.
 
 ## Where each contract is tested
 
-| Contract                         | Test                                                              |
-|----------------------------------|-------------------------------------------------------------------|
-| TEX descriptors, formats, LOD    | `BorgSamplerTests`, `BorgDrawQuadTests.render_to_texture_and_sample_it` |
-| borgc TEXD encoding              | `encode.rs` test `texd_is_custom_1_r4_with_the_descriptor_address_in_rs3` |
-| ZTEST stall, no register write   | `BorgCoreTestsC.ztest_stalls_until_done_and_writes_no_register`   |
-| Helper-lane store suppression    | `BorgCoreTestsC.helper_lane_stores_are_suppressed_loads_are_not`  |
-| ZTEST pass/fail/discard/stencil  | `BorgShaderDispatcherZTestTests` (7 tests, incl. 4× per-sample)   |
-| ZTEST end to end                 | `BorgSequencerTests` scenario `ztest_suppresses_stores_of_hidden_fragments` |
-| RGBA8/BGRA8 flush, depth per tile| `BorgTileFlusherTests`, scenario `sequencer_rgba8_and_depth_advance_per_tile` |
-| Compute ABI, BARRIER, atomics    | `BorgComputeTests`                                                 |
+| Contract | Test |
+|---|---|
+| TEX descriptors, formats, LOD | `BorgSamplerTests`, `BorgDrawQuadTests.render_to_texture_and_sample_it` |
+| borgc TEXD encoding | `encode.rs` test `texd_is_custom_1_r4_with_the_descriptor_address_in_rs3` |
+| ZTEST stall, no register write | `BorgCoreTestsC.ztest_stalls_until_done_and_writes_no_register` |
+| Helper-lane store suppression | `BorgCoreTestsC.helper_lane_stores_are_suppressed_loads_are_not` |
+| ZTEST pass/fail/discard/stencil | `BorgShaderDispatcherZTestTests` (7 tests, incl. 4× per-sample) |
+| ZTEST end to end | `BorgSequencerTests` scenario `ztest_suppresses_stores_of_hidden_fragments` |
+| RGBA8/BGRA8 flush, depth per tile | `BorgTileFlusherTests`, scenario `sequencer_rgba8_and_depth_advance_per_tile` |
+| Compute ABI, BARRIER, atomics | `BorgComputeTests` |
 | Occlusion count, triangle window | `BorgShaderDispatcherZTestTests` (count per test site), scenario `occlusion_query_counts_the_samples_of_the_triangle_window` |
-| Attachment load, stencil store   | `BorgTileLoaderTests` (3), `BorgTileFlusherTests` stencil burst, scenario `attachments_store_and_load_across_renders` |
-| EXANY divergent loop             | `BorgCoreTestsD.exany_implements_a_genuinely_divergent_loop`      |
-| Programs longer than IMEM        | `BorgCoreTestsC.icache_*` (5 tests, 64-, 72- and 512-word IMEM)   |
-| Long shader through DMA preload  | `BorgSequencerTests` scenario `icache_runs_a_fragment_shader_longer_than_imem` |
+| Attachment load, stencil store | `BorgTileLoaderTests` (3), `BorgTileFlusherTests` stencil burst, scenario `attachments_store_and_load_across_renders` |
+| EXANY divergent loop | `BorgCoreTestsD.exany_implements_a_genuinely_divergent_loop` |
+| Programs longer than IMEM | `BorgCoreTestsC.icache_*` (5 tests, 64-, 72- and 512-word IMEM) |
+| Long shader through DMA preload | `BorgSequencerTests` scenario `icache_runs_a_fragment_shader_longer_than_imem` |

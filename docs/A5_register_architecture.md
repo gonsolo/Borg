@@ -22,7 +22,8 @@ Andreas Wendleder — April 2026
    - 4.5 Broadcom VideoCore IV
    - 4.6 Qualcomm Adreno
    - 4.7 Open Source & Academic GPUs
-5. [The Universal Pattern: Separate Uniform Storage](#5-the-universal-pattern-separate-uniform-storage)
+5. [The Universal Pattern: Separate Uniform
+   Storage](#5-the-universal-pattern-separate-uniform-storage)
 6. [Design Options for Borg](#6-design-options-for-borg)
    - 6.1 Option A: 64 GPR Expansion
    - 6.2 Option B: Separate Uniform Buffer
@@ -91,10 +92,10 @@ Each shader needs its own set of **uniform registers** — values that
 are loaded once per triangle and must persist across all pixel
 invocations:
 
-| Shader        | Uniforms                                      | I/O                                             | Temporaries | Total |
-|---------------|-----------------------------------------------|-------------------------------------------------|-------------|-------|
-| `rasterize.s` | 12 (edge constants, negated vertex positions) | 3 outputs (e0, e1, e2) + 2 hw inputs (r30, r31) | ~5          | 17    |
-| `shader.frag` | 19 (18 vertex colors + inv_area)              | 3 inputs (e0, e1, e2) + 6 outputs (R,G,B,Z,U,V) | ~3          | 29    |
+| Shader | Uniforms | I/O | Temporaries | Total |
+|---|---|---|---|---|
+| `rasterize.s` | 12 (edge constants, negated vertex positions) | 3 outputs (e0, e1, e2) + 2 hw inputs (r30, r31) | ~5 | 17 |
+| `shader.frag` | 19 (18 vertex colors + inv_area) | 3 inputs (e0, e1, e2) + 6 outputs (R,G,B,Z,U,V) | ~3 | 29 |
 
 The fragment shader alone consumes 29 of 30 usable registers (r0–r29,
 with r30/r31 reserved for the hardware coordinate LUT). When chained
@@ -741,7 +742,9 @@ The GPR file has ample room at 16 of 30 entries.
 **Uniform buffer**: A 32-entry × 16-bit memory. Implementation
 depends on target:
 
-- **ULX3S FPGA (Lattice ECP5-85K)**: One `SyncReadMem(32, UInt(16.W))` = one BRAM. Single read port, single write port. Since we need only one read per cycle (one uniform operand per instruction), one BRAM suffices.
+- **ULX3S FPGA (Lattice ECP5-85K)**: One `SyncReadMem(32, UInt(16.W))` = one BRAM. Single read port,
+  single write port. Since we need only one read per cycle (one uniform operand per instruction),
+  one BRAM suffices.
 
 - **IHP SG13G2 ASIC**: For minimum area, implement as a register-based
   memory (`Vec(32, Reg(UInt(16.W)))`) = 512 flip-flops. This gives
@@ -754,7 +757,9 @@ data to the correct operand slot (rs1, rs2, or rs3) based on the
 funct3 decode.
 
 **MMIO interface**: A new address range (`BORG_UNIFORM_OFFSET`) for
-the CPU to write uniform values. This fits easily in the 10-bit (1024-byte) address space (the uniform buffer occupies 32 × 4 = 128 bytes if word-addressed, or 32 × 2 = 64 bytes if half-word addressed).
+the CPU to write uniform values. This fits easily in the 10-bit (1024-byte) address space (the
+uniform buffer occupies 32 × 4 = 128 bytes if word-addressed, or 32 × 2 = 64 bytes if half-word
+addressed).
 
 ### 8.2 Pipeline Integration
 
@@ -797,7 +802,8 @@ reshuffling:
 | Frag PC | 396 | 4 bytes | Fragment shader start PC |
 | **Uniform buffer** | **400** | **128 bytes** | **32 × 4 uniform slots** |
 
-The address space is 10-bit (1024 bytes), so all registers fit without overflow. Uniform values are FP16 (16 bits) but are written as 32-bit words with the upper bits ignored, matching the 32-bit bus.
+The address space is 10-bit (1024 bytes), so all registers fit without overflow. Uniform values are
+FP16 (16 bits) but are written as 32-bit words with the upper bits ignored, matching the 32-bit bus.
 
 ---
 

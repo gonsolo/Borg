@@ -55,8 +55,10 @@ results are non-reproducible, architectural experiments require
 expensive EDA licenses, and teaching stops at the API boundary.
 
 \textsc{Borg} is a fully open alternative.
-The complete software and hardware stack is highly concise, totaling under 6{,}000 lines of code across HDL, firmware, and compiler (including a custom SPIR-V to SPIR-B backend).
-Borg has contributed \textbf{68 patches upstream} to the open EDA ecosystem, including the first fully reproducible ASIC flow in \texttt{nixpkgs}.
+The complete software and hardware stack is highly concise, totaling under 6{,}000 lines of code
+across HDL, firmware, and compiler (including a custom SPIR-V to SPIR-B backend).
+Borg has contributed \textbf{68 patches upstream} to the open EDA ecosystem, including the first
+fully reproducible ASIC flow in \texttt{nixpkgs}.
 Every component — Chisel HDL source, synthesis scripts, place-and-route
 configuration, and tapeout submission packages — is publicly available
 at \url{https://github.com/gonsolo/Borg} under a permissive licence.
@@ -66,7 +68,8 @@ at \url{https://github.com/gonsolo/Borg} under a permissive licence.
 \textsc{Borg} implements the \emph{Tile-Based Deferred Rendering} (TBDR)
 paradigm, processing geometry tile-by-tile so that shading is applied
 only to visible fragments.
-Integrating the \textbf{TinyQV} RISC-V core~\cite{Bell2024TinyQV}, Borg provides a complete system-level open-source hardware reference.
+Integrating the \textbf{TinyQV} RISC-V core~\cite{Bell2024TinyQV}, Borg provides a complete
+system-level open-source hardware reference.
 The approach reduces external memory bandwidth — important
 for FPGA designs with limited PSRAM throughput.
 
@@ -128,7 +131,8 @@ all floating-point computation is implemented in soft logic.
 The GF180 tapeout was funded by the Google Open-Source Silicon Programme;
 TTIHP26a and TTSKY26a via the Tiny Tapeout programme.
 Chips for TTIHP26a are expected in July 2026.
-On the SKY130 process (TTSKY26a), the design occupies $1.4 \times 1.4$\,mm (16 tiles) with an estimated gate count of $\sim$180k and a clock target of 50\,MHz.
+On the SKY130 process (TTSKY26a), the design occupies $1.4 \times 1.4$\,mm (16 tiles) with an
+estimated gate count of $\sim$180k and a clock target of 50\,MHz.
 
 \section{Comparison with Related Open GPU Projects}
 

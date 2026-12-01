@@ -1,6 +1,7 @@
 # Project Poster
 
-This appendix contains the academic poster summarizing the Borg GPU architecture, implementation, and features.
+This appendix contains the academic poster summarizing the Borg GPU architecture, implementation,
+and features.
 
 The poster is available in PDF format:
 * [Borg GPU Poster (Compressed)](hpg2026/poster_compressed.pdf)

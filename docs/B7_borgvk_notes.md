@@ -1,6 +1,9 @@
 # borgvk design notes
 
-Explanations that used to sit as comments in the C driver in `mesa/src/borg/vulkan/`, moved here verbatim. Each note names the function it was in and the code line it stood above; line numbers refer to mesa commit `e1872f516f7`. Some notes describe an earlier state of the driver and are out of date.
+Explanations that used to sit as comments in the C driver in `mesa/src/borg/vulkan/`, moved here
+verbatim. Each note names the function it was in and the code line it stood above; line numbers
+refer to mesa commit `e1872f516f7`. Some notes describe an earlier state of the driver and are out
+of date.
 
 The driver is Rust now (see the software driver chapter). Where each C file went:
 
@@ -108,7 +111,8 @@ sampler is bound at each binding so the submit path can locate the cube's
 uniform buffer (binding 0, the per-frame MVP) and its texture and sampler
 (binding 1).
 
-**line 72, in `borgvk_GetDescriptorSetLayoutSupport`, above `pSupport->supported = pCreateInfo->bindingCount <= BORGVK_MAX_BINDINGS;`**
+**line 72, in `borgvk_GetDescriptorSetLayoutSupport`, above
+`pSupport->supported = pCreateInfo->bindingCount <= BORGVK_MAX_BINDINGS;`**
 
 Mandatory core Vulkan 1.1 entry point, entirely missing -- same failure
 mode as the other gaps this pass has been finding: a null
@@ -153,7 +157,8 @@ Multi-planar and 4:2:x packed formats require samplerYcbcrConversion
 (VK_KHR_sampler_ycbcr_conversion) which borgvk does not advertise.
 Report zero features for all of them.
 
-**line 206, in `is_compressed_format`, above `return (format >= VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK &&`**
+**line 206, in `is_compressed_format`, above `return (format >= VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK
+&&`**
 
 BC and ASTC — zero features (not advertised in device features).
 The 3D ASTC formats (VK_EXT_texture_compression_astc_3d,
@@ -184,7 +189,8 @@ BC1-BC7: the one compression family Vulkan 1.0 asks for.  The texels stay compre
 in image memory; the driver decodes them (Mesa's util/format decoders) when it blits
 from them or hands them to the texture unit.
 
-**line 246, in `is_bc_format`, above `#define BORGVK_SC_MSAA      (VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_4_BIT)`**
+**line 246, in `is_bc_format`, above `#define BORGVK_SC_MSAA      (VK_SAMPLE_COUNT_1_BIT |
+VK_SAMPLE_COUNT_4_BIT)`**
 
 Sample counts the device supports per use; VkPhysicalDeviceLimits and the per-format
 sampleCounts both derive from these, so the two cannot disagree.
@@ -195,12 +201,14 @@ Scaled-integer formats (*_USCALED, *_SSCALED) are vertex-buffer formats in Vulka
 the spec requires no image feature for them.  The texture unit cannot sample them and
 the blit/attachment paths do not convert to them, so advertise none.
 
-**line 266, in `borgvk_optimal_features`, above `if (format == VK_FORMAT_A2R10G10B10_SNORM_PACK32 || format == VK_FORMAT_A2B10G10R10_SNORM_`**
+**line 266, in `borgvk_optimal_features`, above `if (format == VK_FORMAT_A2R10G10B10_SNORM_PACK32 ||
+format == VK_FORMAT_A2B10G10R10_SNORM_`**
 
 10-bit signed packed formats: the texture unit has none (only UNORM and UINT), and
 Vulkan 1.0 does not require them.
 
-**line 272, in `borgvk_optimal_features`, above `if (format >= VK_FORMAT_R64_UINT && format <= VK_FORMAT_R64G64B64A64_SFLOAT)`**
+**line 272, in `borgvk_optimal_features`, above `if (format >= VK_FORMAT_R64_UINT && format <=
+VK_FORMAT_R64G64B64A64_SFLOAT)`**
 
 64-bit-per-channel formats (R64*): the texture unit and the tile buffer top out at
 32 bits per channel, and Vulkan 1.0 does not require them.
@@ -211,7 +219,8 @@ BC1-7: sampled, blit source, transfer (the Vulkan 1.0 requirement for a
 compression family, vkGetPhysicalDeviceFormatProperties tables).  No blit
 destination, colour attachment or storage: the block formats cannot be rendered to.
 
-**line 296, in `borgvk_optimal_features`, above `return common | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;`**
+**line 296, in `borgvk_optimal_features`, above `return common |
+VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;`**
 
 Depth/stencil formats: sampled + depth/stencil attachment only.
 No color attachment (CTS unsupported_image_usage.optimal checks this).
@@ -226,13 +235,13 @@ Storage image atomics mandated by spec for R32_UINT and R32_SINT.
 Blending: the formats Vulkan 1.0 requires it for, no others (the fixed-function blend does
 the UNORM8 ones; docs/B3_colour_formats.md has the plan for the rest).
 
-**line 329, in `borgvk_optimal_features`, above `if (!vk_format_is_int(format) && !vk_format_is_scaled(format))`**
+**line 329, in `borgvk_optimal_features`, above `if (!vk_format_is_int(format) &&
+!vk_format_is_scaled(format))`**
 
-Integer and scaled formats (the sampler has no scaled-integer formats) can't be linearly filtered -- interpolating between
-integer texel values is meaningless, and no real hardware advertises
-this bit for them. Without this exclusion CTS legitimately runs
-VK_FILTER_LINEAR blits/samples against e.g. R32_UINT (since we claimed
-to support it) and gets "incorrect" results compared to its NEAREST-only
+Integer and scaled formats (the sampler has no scaled-integer formats) can't be linearly filtered --
+interpolating between integer texel values is meaningless, and no real hardware advertises this bit
+for them. Without this exclusion CTS legitimately runs VK_FILTER_LINEAR blits/samples against e.g.
+R32_UINT (since we claimed to support it) and gets "incorrect" results compared to its NEAREST-only
 reference for integer formats.
 
 **line 342, in `borgvk_optimal_features`, above `static VkFormatFeatureFlags`**
@@ -246,12 +255,14 @@ implements these.  Every format listed for storage is also listed for uniform.
 Buffer features: for non-compressed non-depth color formats only.
 BC formats are sampled-only (no buffer/vertex support).
 
-**line 437, in `borgvk_GetPhysicalDeviceFormatProperties2`, above `VkFormatProperties3 *fp3 = (VkFormatProperties3 *)ext;`**
+**line 437, in `borgvk_GetPhysicalDeviceFormatProperties2`, above
+`VkFormatProperties3 *fp3 = (VkFormatProperties3 *)ext;`**
 
 VkFormatProperties3 mirrors VkFormatProperties with 64-bit flags.
 CTS checks these are consistent with the core struct.
 
-**line 444, in `borgvk_GetPhysicalDeviceFormatProperties2`, above `if (vk_format_has_depth(format) &&`**
+**line 444, in `borgvk_GetPhysicalDeviceFormatProperties2`, above
+`if (vk_format_has_depth(format) &&`**
 
 VkFormatFeatureFlagBits2 has bits with NO 32-bit counterpart, so a
 straight copy of the core flags under-reports them.
@@ -264,14 +275,16 @@ formats).  Only optimal tiling: borgvk deliberately withholds
 SAMPLED_IMAGE from depth formats in the linear path above, so there
 is nothing to qualify there.
 
-**line 500, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above `pImageFormatProperties->imageFormatProperties =`**
+**line 500, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above
+`pImageFormatProperties->imageFormatProperties =`**
 
 Always zero the output so callers see clean data even on NOT_SUPPORTED.
 The v1 bridge (vk_common_GetPhysicalDeviceImageFormatProperties) zero-inits
 its VkImageFormatProperties2 on the stack; v1 and v2 must agree exactly,
 including on error paths.
 
-**line 510, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above `if (pImageFormatInfo->type == VK_IMAGE_TYPE_3D &&`**
+**line 510, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above
+`if (pImageFormatInfo->type == VK_IMAGE_TYPE_3D &&`**
 
 3D images using a 3D-block-compressed format (any ASTC_*x*x*_BLOCK_EXT,
 e.g. ASTC_3x3x3) require real block-depth-aware addressing throughout
@@ -286,12 +299,14 @@ essentially never uses (3D block compression has minimal real-world
 adoption), decline it honestly here so CTS reports NotSupported instead
 of crashing or corrupting memory.
 
-**line 526, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above `if ((usage & VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT) &&`**
+**line 526, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above
+`if ((usage & VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT) &&`**
 
 INPUT_ATTACHMENT requires color or depth-stencil attachment capability.
 Compressed formats (ETC2/EAC) are sampled-only — reject them here.
 
-**line 533, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above `const bool cube_compatible =`**
+**line 533, in `borgvk_GetPhysicalDeviceImageFormatProperties2`, above
+`const bool cube_compatible =`**
 
 Sample counts follow the device limits for the way the image will be used (the
 CTS requires exactly that intersection): storage, sampled (depth / stencil / integer
@@ -305,7 +320,8 @@ Report zero properties.  Without this entrypoint the Mesa runtime's common
 v1 shim (vk_common_GetPhysicalDeviceSparseImageFormatProperties) calls a
 NULL dispatch slot and segfaults.
 
-**line 603, in `borgvk_GetPhysicalDeviceExternalBufferProperties`, above `pExternalBufferProperties->externalMemoryProperties = (VkExternalMemoryProperties){`**
+**line 603, in `borgvk_GetPhysicalDeviceExternalBufferProperties`, above
+`pExternalBufferProperties->externalMemoryProperties = (VkExternalMemoryProperties){`**
 
 Unlike External{Fence,Semaphore}Properties, Mesa's vk runtime has no
 vk_common_ fallback for this one -- every driver must implement it
@@ -337,7 +353,8 @@ semaphore/fence properties, which walk that list.
 Try to open a /dev/dri/renderD* node whose DRM driver name is "borg".
 Returns an open fd, or -1 if no such device is found.
 
-**line 952, in `borgvk_CreateDevice`, above `vk_foreach_struct_const(f_stype, f, pCreateInfo->pNext) {`**
+**line 952, in `borgvk_CreateDevice`, above `vk_foreach_struct_const(f_stype, f, pCreateInfo->pNext)
+{`**
 
 The runtime's feature check ignores Vulkan 1.1 feature structs on a device that reports
 1.0, so enabling a 1.1 feature we do not have would succeed. Refuse them here.
@@ -347,7 +364,8 @@ The runtime's feature check ignores Vulkan 1.1 feature structs on a device that 
 Main device dispatch: our entrypoints, then fill every vkCmd* we don't
 implement with the runtime's record-into-queue emulation.
 
-**line 992, in `borgvk_CreateDevice`, above `#define BORGVK_RECORD_CMD(name) dispatch_table.name = vk_cmd_enqueue_##name`**
+**line 992, in `borgvk_CreateDevice`, above `#define BORGVK_RECORD_CMD(name) dispatch_table.name =
+vk_cmd_enqueue_##name`**
 
 Every vkCmd* the application calls only RECORDS (the runtime's vk_cmd_enqueue_*). The real
 borgvk_Cmd* implementations are in cmd_dispatch below and run when the command buffer is
@@ -356,13 +374,15 @@ waits for its semaphores and a command buffer can be submitted again. The comman
 implements itself are listed here: borgvk_device_entrypoints put them in this table first
 and the line above only fills what was empty.
 
-**line 1000, in `borgvk_CreateDevice`, above `BORGVK_RECORD_CMD(CmdBeginRendering);   BORGVK_RECORD_CMD(CmdEndRendering);`**
+**line 1000, in `borgvk_CreateDevice`, above
+`BORGVK_RECORD_CMD(CmdBeginRendering);   BORGVK_RECORD_CMD(CmdEndRendering);`**
 
 The legacy vkCmd{Begin,Next,End}RenderPass* stay borgvk's translators (they call
 vk_common_*, which turns them into vkCmdBeginRendering / vkCmdEndRendering through this
 table); the dynamic-rendering commands they produce are what gets recorded and replayed.
 
-**line 1021, in `borgvk_CreateDevice`, above `vk_device_dispatch_table_from_entrypoints(&dispatch_table,`**
+**line 1021, in `borgvk_CreateDevice`, above
+`vk_device_dispatch_table_from_entrypoints(&dispatch_table,`**
 
 Finally, fill anything STILL null from the runtime's generic
 implementations.  vk_cmd_enqueue_device_entrypoints above only covers
@@ -400,7 +420,8 @@ them, so one function serves every signature.
 Queue work runs on a thread when it has to (a submit waiting on work that has not been
 submitted yet), as in lavapipe and v3dv; the sync type has real state and a move().
 
-**line 1116, in `borgvk_GetInstanceProcAddr`, above `PUBLIC VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL`**
+**line 1116, in `borgvk_GetInstanceProcAddr`, above `PUBLIC VKAPI_ATTR PFN_vkVoidFunction
+VKAPI_CALL`**
 
 With version 1+ of the loader interface the ICD should expose
 vk_icdGetInstanceProcAddr to work around certain LD_PRELOAD issues.
@@ -445,12 +466,14 @@ fetching, and each point is a quad of two triangles
 
 fetching, and each line is a quad: borgvk_lower_lines
 
-**line 74, in `borgvk_CreateGraphicsPipelines`, above `for (int st = 0; st < BORGVK_SHADER_STAGE_COUNT; st++)`**
+**line 74, in `borgvk_CreateGraphicsPipelines`, above
+`for (int st = 0; st < BORGVK_SHADER_STAGE_COUNT; st++)`**
 
 Compile each shader stage's SPIR-V → NIR → Borg ISA (borgc). The blobs land in the
 device (the cube's path uploads those) and are kept in the pipeline for generic draws.
 
-**line 79, in `borgvk_CreateGraphicsPipelines`, above `uint32_t color_count = ri ? ri->colorAttachmentCount : 0, mrt_opt = 0;`**
+**line 79, in `borgvk_CreateGraphicsPipelines`, above `uint32_t color_count = ri ?
+ri->colorAttachmentCount : 0, mrt_opt = 0;`**
 
 Several colour attachments: every one an R8 format, whose class the fragment stage packs
 (1 UNORM, 2 SNORM, 3 UINT or SINT).
@@ -459,11 +482,13 @@ Several colour attachments: every one an R8 format, whose class the fragment sta
 
 A RAW attachment has no fixed-function blend or write mask: the shader does both.
 
-**line 137, in `borgvk_CreateGraphicsPipelines`, above `const VkPipelineShaderStageCreateInfo *vs = NULL, *fs = NULL;`**
+**line 137, in `borgvk_CreateGraphicsPipelines`, above
+`const VkPipelineShaderStageCreateInfo *vs = NULL, *fs = NULL;`**
 
 gl_PointCoord: the fragment stage reads two varyings placed after the vertex stage's own.
 
-**line 194, in `borgvk_CreateGraphicsPipelines`, above `VkGraphicsPipelineCreateInfo ci = pCreateInfos[i];`**
+**line 194, in `borgvk_CreateGraphicsPipelines`, above `VkGraphicsPipelineCreateInfo ci =
+pCreateInfos[i];`**
 
 With rasterizer discard the spec ignores the viewport, multisample, depth/stencil
 and colour-blend pointers (they may be invalid), so never read them.
@@ -520,15 +545,18 @@ Colour flush format of an attachment (software/borg FlushFormat as borg_core tak
 
 **line 202, in `borgvk_sim_half2`, above `static bool`**
 
-Plain 8-, 16- or 32-bit channel formats of 1 to 4 channels that the fragment stage packs into RAW words
-(compiler option bits, see borgc "Packed colour" and the half-float block); false for any other format.
+Plain 8-, 16- or 32-bit channel formats of 1 to 4 channels that the fragment stage packs into RAW
+words (compiler option bits, see borgc "Packed colour" and the half-float block); false for any
+other format.
 
 **line 277, in `borgvk_sim_flush_format`, above `bool`**
 
 Whether the persistent simulator can render to this colour attachment: the direct
-simulator, and a power-of-two-wide target of up to 1024 x 1024 pixels with depth, 4096 x 4096 without.
+simulator, and a power-of-two-wide target of up to 1024 x 1024 pixels with depth, 4096 x 4096
+without.
 
-**line 286, in `borgvk_sim_serves`, above `const uint32_t max_dim = has_depth_stencil ? 1024 : 4096;`**
+**line 286, in `borgvk_sim_serves`, above `const uint32_t max_dim = has_depth_stencil ? 1024 :
+4096;`**
 
 The depth plane (BORG_ZB_SPI) holds 1024 x 1024 D32 pixels; colour alone goes up to 4096 x 4096.
 
@@ -626,7 +654,8 @@ crashed with a SEGV at instruction address 0 -- confirmed via
 coredumpctl/gdb backtrace through vk::createBufferView() ->
 BufferViewTestInstance -- rather than any real driver logic being wrong.
 
-**line 217, in `borgvk_GetDeviceBufferMemoryRequirements`, above `uint64_t size = pInfo->pCreateInfo->size;`**
+**line 217, in `borgvk_GetDeviceBufferMemoryRequirements`, above
+`uint64_t size = pInfo->pCreateInfo->size;`**
 
 align64(size, 256) overflows (wraps toward 0) for a size within 255 of
 UINT64_MAX. borgvk_CreateBuffer never rejects an oversized VkBuffer (it
@@ -776,7 +805,8 @@ as float, no normalization), which is what CTS's own reference does too
 .int32/.uint32 while the shader-facing numeric value is still the plain
 integer, just typed as float in the pipeline -- SCALED's whole point).
 
-**line 563, in `borgvk_pack_clear_color`, above `int first_ch = util_format_get_first_non_void_channel(pfmt);`**
+**line 563, in `borgvk_pack_clear_color`, above `int first_ch =
+util_format_get_first_non_void_channel(pfmt);`**
 
 R64_UINT/R64_SINT/R64G64_UINT/R64G64_SINT (64-bit-per-channel integer
 formats): util_format_pack_rgba's generic dispatch always casts src to
@@ -830,7 +860,8 @@ Confirmed by dEQP-VK.api.copy_and_blit.*.buffer_to_depthstencil.
 buffer_offset_d24_unorm_s8_uint_{SD,S_D} reporting "Stencil comparison
 failed" while depth compared clean.
 
-**line 664, in `borgvk_image_size`, above `uint64_t size = layer_size * MAX2(info->arrayLayers, 1) * MAX2(info->samples, 1);`**
+**line 664, in `borgvk_image_size`, above `uint64_t size = layer_size * MAX2(info->arrayLayers, 1) *
+MAX2(info->samples, 1);`**
 
 Multisampled images pack `samples` consecutive sample planes per array
 layer (matches borgvk_image_layer_size's convention) -- Vulkan requires
@@ -886,7 +917,8 @@ getting this addressing fully right cost more debugging than this format
 class's near-zero real-world usage justifies. No-op rather than risk
 writing outside the allocation.
 
-**line 885, in `borgvk_CmdClearColorImage`, above `uint64_t plane_size = borgvk_image_sample_plane_size(image, bs, bw, bh, bd);`**
+**line 885, in `borgvk_CmdClearColorImage`, above `uint64_t plane_size =
+borgvk_image_sample_plane_size(image, bs, bw, bh, bd);`**
 
 Multisampled images clear identically to every sample plane --
 a clear has no per-sample coverage, it's a uniform fill. See
@@ -911,7 +943,8 @@ built on, so this matches what CTS expects by construction).
 See the matching comment in CmdClearColorImage: 3D-block-compressed
 formats remain a defended gap, not a supported combination.
 
-**line 951, in `borgvk_CmdClearDepthStencilImage`, above `uint64_t plane_size = borgvk_image_sample_plane_size(image, bs, bw, bh, bd);`**
+**line 951, in `borgvk_CmdClearDepthStencilImage`, above `uint64_t plane_size =
+borgvk_image_sample_plane_size(image, bs, bw, bh, bd);`**
 
 See the matching comment in CmdClearColorImage: a clear fills
 every sample plane identically. No-op loop for samples==1.
@@ -932,12 +965,14 @@ See the matching comment in CmdClearColorImage: 3D-block-compressed
 formats remain a defended gap, not a supported combination -- and
 attachments are never 3D images with real depth slices in practice.
 
-**line 1024, in `borgvk_clear_attachment_rect`, above `uint64_t plane_size = borgvk_image_sample_plane_size(image, bs, bw, bh, bd);`**
+**line 1024, in `borgvk_clear_attachment_rect`, above `uint64_t plane_size =
+borgvk_image_sample_plane_size(image, bs, bw, bh, bd);`**
 
 See the matching comment in CmdClearColorImage: a clear fills every
 sample plane identically. No-op loop for samples==1.
 
-**line 1057, in `borgvk_clear_attachment_rect`, above `static void borgvk_resolve_region(struct borgvk_image *src, struct borgvk_image *dst,`**
+**line 1057, in `borgvk_clear_attachment_rect`, above `static void borgvk_resolve_region(struct
+borgvk_image *src, struct borgvk_image *dst,`**
 
 Defined below (near CmdResolveImage); forward-declared here so
 CmdEndRendering2EXT can call it for implicit render-pass resolve.
@@ -1024,7 +1059,8 @@ Image copy for readback: both images are linear host-RAM; just memcpy the
 region, addressed via the shared borgvk_image_level_offset layout so every
 mip level/array layer a region names is handled, not just level 0/layer 0.
 
-**line 1326, in `borgvk_CmdCopyImage`, above `enum pipe_format src_pfmt = vk_format_to_pipe_format(src->vk.format);`**
+**line 1326, in `borgvk_CmdCopyImage`, above `enum pipe_format src_pfmt =
+vk_format_to_pipe_format(src->vk.format);`**
 
 Strides and extents must be counted in compressed blocks, not texels:
 vk_format_get_blocksize() returns bytes per BLOCK (e.g. 16 B covering a
@@ -1050,7 +1086,8 @@ Addressing within each image still uses its own combined format
 (that's the real backing layout); src_elem_bs/dst_elem_bs is only
 how many bytes of each texel are actually copied.
 
-**line 1370, in `borgvk_CmdCopyImage`, above `bool src_3d = src->vk.image_type == VK_IMAGE_TYPE_3D;`**
+**line 1370, in `borgvk_CmdCopyImage`, above `bool src_3d = src->vk.image_type ==
+VK_IMAGE_TYPE_3D;`**
 
 A copy between a 2D (array) image and a 3D image is a spec-defined
 special case (VUID-vkCmdCopyImage-srcImage-07743 and friends): the
@@ -1065,7 +1102,8 @@ corruption surfacing later as a SEGV inside CTS's own posix_memalign
 while logging the (unrelated, already-corrupted) test result, found
 running dEQP-VK.api.copy_and_blit.core.image_to_image.3d_images.*.
 
-**line 1384, in `borgvk_CmdCopyImage`, above `uint32_t slice_bd = src_3d ? src_bd : (dst_3d ? dst_bd : 1);`**
+**line 1384, in `borgvk_CmdCopyImage`, above `uint32_t slice_bd = src_3d ? src_bd : (dst_3d ? dst_bd
+: 1);`**
 
 For a 3D image whose format is 3D-block-compressed (e.g. any
 ASTC_*x*x*_BLOCK_EXT), Z must be walked in blocks, not texels --
@@ -1080,7 +1118,8 @@ image can never use a 3D-block-compressed format, so bd is always 1
 whenever only one side is 3D -- this reduces to the prior
 texel-granular stepping for every other case.
 
-**line 1431, in `borgvk_CmdCopyImage`, above `uint64_t src_plane = borgvk_image_sample_plane_size(src, src_bs, src_bw, src_bh, src_bd);`**
+**line 1431, in `borgvk_CmdCopyImage`, above `uint64_t src_plane =
+borgvk_image_sample_plane_size(src, src_bs, src_bw, src_bh, src_bd);`**
 
 Common case (whole-texel copy, e.g. plain colour formats):
 one memcpy per row. Row advance MUST use the destination
@@ -1096,12 +1135,14 @@ pixel-level diff against CTS's reference image, running
 dEQP-VK.api.copy_and_blit.core.image_to_image.all_formats.
 color.2d_to_2d (100% of that group was failing this way).
 
-**line 1444, in `borgvk_CmdCopyImage`, above `uint64_t src_plane = borgvk_image_sample_plane_size(src, src_bs, src_bw, src_bh, src_bd);`**
+**line 1444, in `borgvk_CmdCopyImage`, above `uint64_t src_plane =
+borgvk_image_sample_plane_size(src, src_bs, src_bw, src_bh, src_bd);`**
 
 A multisampled image packs one plane per sample; both sides have the
 same sample count (VUID-vkCmdCopyImage-srcImage-00136).
 
-**line 1455, in `borgvk_CmdCopyImage`, above `VkImageAspectFlags aspect = reg->srcSubresource.aspectMask;`**
+**line 1455, in `borgvk_CmdCopyImage`, above `VkImageAspectFlags aspect =
+reg->srcSubresource.aspectMask;`**
 
 Aspect-selective copy on a combined format (e.g. STENCIL_BIT
 only, image-to-image, between two combined depth-stencil
@@ -1160,7 +1201,8 @@ Per spec, blit source/dest formats must be from the same numeric-format
 class (both pure-uint, both pure-sint, or neither), so one class check
 per region -- taken from src -- applies to both sides.
 
-**line 1619, in `borgvk_CmdBlitImage`, above `bool is_depth_aspect = (reg->srcSubresource.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;`**
+**line 1619, in `borgvk_CmdBlitImage`, above `bool is_depth_aspect = (reg->srcSubresource.aspectMask
+& VK_IMAGE_ASPECT_DEPTH_BIT) != 0;`**
 
 A depth or stencil aspect has no "RGBA" concept at all -- Mesa's
 format table doesn't populate pack_rgba/unpack_rgba for pure
@@ -1173,13 +1215,15 @@ valid VK_FILTER_LINEAR target per spec (integer data, no filtering
 feature ever granted for it), so it always samples nearest
 regardless of `filter`.
 
-**line 1639, in `borgvk_CmdBlitImage`, above `float dst_ex = (float)(reg->dstOffsets[1].x - reg->dstOffsets[0].x);`**
+**line 1639, in `borgvk_CmdBlitImage`, above `float dst_ex = (float)(reg->dstOffsets[1].x -
+reg->dstOffsets[0].x);`**
 
 Signed extents of each box, corner 0 to corner 1 -- negative when the
 region is flipped on that axis. The parametric formulas below give
 the correct (possibly mirrored) source position regardless of sign.
 
-**line 1688, in `borgvk_CmdBlitImage`, above `int32_t six = CLAMP((int32_t)floorf(sx), 0, (int32_t)src_level_w - 1);`**
+**line 1688, in `borgvk_CmdBlitImage`, above `int32_t six = CLAMP((int32_t)floorf(sx), 0,
+(int32_t)src_level_w - 1);`**
 
 A combined DEPTH+STENCIL region has both aspect bits set
 at once (CTS's defaultDSSourceLayer does exactly this),
@@ -1194,20 +1238,23 @@ path). Stencil is never filtered (no LINEAR feature ever
 granted for it), so it always samples nearest regardless
 of `filter`.
 
-**line 1707, in `borgvk_CmdBlitImage`, above `uint8_t s = borgvk_is_z16_s8(src_pfmt) ? stexel[2] : 0;`**
+**line 1707, in `borgvk_CmdBlitImage`, above `uint8_t s = borgvk_is_z16_s8(src_pfmt) ? stexel[2] :
+0;`**
 
 PIPE_FORMAT_Z16_UNORM_S8_UINT has no
 pack_s_8uint/unpack_s_8uint either -- see
 borgvk_is_z16_s8's comment. Byte 2 of its 3-byte
 texel is the stencil value directly.
 
-**line 1732, in `borgvk_CmdBlitImage`, above `float fx = sx - 0.5f, fy = sy - 0.5f, fz = sz - 0.5f;`**
+**line 1732, in `borgvk_CmdBlitImage`, above `float fx = sx - 0.5f, fy = sy - 0.5f, fz = sz -
+0.5f;`**
 
 Bilinear (2D) / trilinear (3D), texel-center
 sampling with edge clamping -- degenerates to a
 single sample per axis with only one texel.
 
-**line 1791, in `borgvk_CmdBlitImage`, above `float fx = sx - 0.5f, fy = sy - 0.5f, fz = sz - 0.5f;`**
+**line 1791, in `borgvk_CmdBlitImage`, above `float fx = sx - 0.5f, fy = sy - 0.5f, fz = sz -
+0.5f;`**
 
 Bilinear (2D) / trilinear (3D), texel-center
 sampling with edge clamping -- degenerates to a
@@ -1242,7 +1289,8 @@ borgvk_aspect_block_size. Using the combined size for the buffer
 side overflowed it by up to 8x, a real heap-overflow "double free
 or corruption" abort confirmed via coredumpctl/gdb.
 
-**line 1893, in `borgvk_CmdCopyImageToBuffer`, above `bool img_3d = src->vk.image_type == VK_IMAGE_TYPE_3D;`**
+**line 1893, in `borgvk_CmdCopyImageToBuffer`, above `bool img_3d = src->vk.image_type ==
+VK_IMAGE_TYPE_3D;`**
 
 A 3D image has exactly one array layer (imageSubresource.layerCount
 is always 1); its depth slices are what iterate here instead, via
@@ -1253,7 +1301,8 @@ that buffer's fresh host allocation already contained. Found via
 dEQP-VK.api.image_clearing...clear_depth_stencil_image.3d.*
 reading back Depth:0 for every slice past the first.
 
-**line 1931, in `borgvk_CmdCopyImageToBuffer`, above `enum pipe_format img_pfmt = vk_format_to_pipe_format(src->vk.format);`**
+**line 1931, in `borgvk_CmdCopyImageToBuffer`, above `enum pipe_format img_pfmt =
+vk_format_to_pipe_format(src->vk.format);`**
 
 A raw byte-copy of the first `bs` bytes of each combined texel
 would be wrong here -- stencil isn't necessarily stored in the
@@ -1263,7 +1312,8 @@ stencil pack/unpack so this matches CTS's own reference
 layout regardless of the combined format's actual bit
 packing.
 
-**line 1953, in `borgvk_CmdCopyImageToBuffer`, above `enum pipe_format img_pfmt = vk_format_to_pipe_format(src->vk.format);`**
+**line 1953, in `borgvk_CmdCopyImageToBuffer`, above `enum pipe_format img_pfmt =
+vk_format_to_pipe_format(src->vk.format);`**
 
 Depth-only extraction where the aspect-only format isn't the
 same size as the combined format (e.g. D32_SFLOAT_S8_UINT's
@@ -1297,13 +1347,15 @@ See the matching comment in CmdCopyImageToBuffer: the buffer side is
 packed with the selected aspect's element size, not the image's
 combined element size.
 
-**line 2036, in `borgvk_CmdCopyBufferToImage`, above `bool img_3d = dst->vk.image_type == VK_IMAGE_TYPE_3D;`**
+**line 2036, in `borgvk_CmdCopyBufferToImage`, above `bool img_3d = dst->vk.image_type ==
+VK_IMAGE_TYPE_3D;`**
 
 See the matching comment in CmdCopyImageToBuffer: a 3D image's depth
 slices iterate via imageExtent.depth, not imageSubresource.layerCount
 (always 1 for a 3D image).
 
-**line 2069, in `borgvk_CmdCopyBufferToImage`, above `enum pipe_format img_pfmt = vk_format_to_pipe_format(dst->vk.format);`**
+**line 2069, in `borgvk_CmdCopyBufferToImage`, above `enum pipe_format img_pfmt =
+vk_format_to_pipe_format(dst->vk.format);`**
 
 See the matching comment in CmdCopyImageToBuffer: a raw byte
 write into the first `bs` bytes of the combined texel would
@@ -1311,7 +1363,8 @@ land in the wrong bit position (and clobber depth bits) --
 use gallium's stencil pack, which writes only the stencil
 bits and preserves the rest.
 
-**line 2088, in `borgvk_CmdCopyBufferToImage`, above `enum pipe_format img_pfmt = vk_format_to_pipe_format(dst->vk.format);`**
+**line 2088, in `borgvk_CmdCopyBufferToImage`, above `enum pipe_format img_pfmt =
+vk_format_to_pipe_format(dst->vk.format);`**
 
 Depth-only upload where the aspect-only format isn't the same
 size as the combined format -- see the matching comment in
@@ -1349,7 +1402,8 @@ CmdBlitImage's 1D/3D/block-compressed handling. Shared by CmdResolveImage
 (explicit resolve) and CmdEndRendering2EXT's implicit render-pass-resolve
 handling below -- see that function's comment for why both are needed.
 
-**line 2249, in `borgvk_resolve_region`, above `if (util_format_is_pure_integer(src_pfmt) && src_bs == dst_bs) {`**
+**line 2249, in `borgvk_resolve_region`, above `if (util_format_is_pure_integer(src_pfmt) &&
+src_bs == dst_bs) {`**
 
 Integer formats do not average: the resolve takes sample 0 bit-exact
 (the float path would round 32-bit values).
@@ -1382,7 +1436,8 @@ remembers the colour view it last rendered to instead.
 Dedup the 36 expanded positions to unique corners; build the indexed triangle
 list + per-tri-vertex UVs, then ship the mesh.
 
-**line 131, in `send_geometry`, above `static const uint32_t default_sampler[4] = { (2u << 3) | (2u << 6) | (2u << 9), 0, 0, 0 };`**
+**line 131, in `send_geometry`, above `static const uint32_t default_sampler[4] = { (2u << 3) | (2u
+<< 6) | (2u << 9), 0, 0, 0 };`**
 
 Box-downsample the linear RGBA8 texture to one BORGVK_TEX_DIM-wide RGBA8
 row and ship it with the sampler's packed descriptor. With no sampler
@@ -1422,7 +1477,8 @@ The firmware renders at its fixed native size (128² fallback for the cube),
 which need not match the swapchain extent.  Render the sim at that size and
 nearest-upscale into the attachment.  Override with BORGVK_SIM_DIM.
 
-**line 366, in `sim_run_stream`, above `const bool raw32 = borgvk_sim_raw32(color_img->vk.format) && width == height;`**
+**line 366, in `sim_run_stream`, above `const bool raw32 = borgvk_sim_raw32(color_img->vk.format) &&
+width == height;`**
 
 A RAW32 attachment (R32_UINT) comes back as its raw words and is never resampled.
 
@@ -1445,7 +1501,8 @@ Convert a sampled image to texels the texture unit reads (linear for one level,
 tiled for several) and ship it as 0xB5 chunks. Returns false for formats not handled
 yet, in which case nothing is sent.
 
-**line 665, in `send_generic_texture`, above `uint32_t bpp, fmt_code, cs = 0, sch = 0, alpha = 0, pack16 = 0, zstride = 0, sten_off = 0;`**
+**line 665, in `send_generic_texture`, above `uint32_t bpp, fmt_code, cs = 0, sch = 0, alpha = 0,
+pack16 = 0, zstride = 0, sten_off = 0;`**
 
 source texel layout -> a TexFormat code (borg_tex_format.h) and its texels:
 copied (RAWFMT), widened from three channels or R/B swapped (CHFMT, cs bytes
@@ -1456,13 +1513,15 @@ per channel), or 16-bit repacked (pack16).
 the source image keeps a layer's levels one after the other, rows packed, a 3D level
 slice after slice; layers follow each other
 
-**line 759, in `send_generic_texture`, above `const bool tiled = levels > 1 || layers > 1 || depth > 1 || type == 3;`**
+**line 759, in `send_generic_texture`, above `const bool tiled = levels > 1 || layers > 1 || depth >
+1 || type == 3;`**
 
 One level of one layer is linear. Anything more is tiled (4x4 texels, a 16-byte texel in
 two halves): a layer's levels one after the other, the layers after each other, the level
 offsets within a layer sent ahead in a 0xC0 packet.
 
-**line 810, in `send_generic_texture`, above `uint32_t sw[4] = { view->swizzle.r, view->swizzle.g, view->swizzle.b, view->swizzle.a };`**
+**line 810, in `send_generic_texture`, above `uint32_t sw[4] = { view->swizzle.r, view->swizzle.g,
+view->swizzle.b, view->swizzle.a };`**
 
 descriptor words 1..3: layout, levels, depth or layers, view swizzle (the
 VkComponentSwizzle values are the hardware's own encoding).
@@ -1487,7 +1546,8 @@ The simulator's heap (software/borg/borg_layout.h BORG_HEAP_*): a bump allocator
 
 the point corner attribute's vertex slot (BORG_MAX_VATTRS - 1)
 
-**line 948, in `generic_reject`, above `static VkResult sim_run_stream(uint8_t *bytes, size_t nbytes, struct borgvk_image *color_i`**
+**line 948, in `generic_reject`, above `static VkResult sim_run_stream(uint8_t *bytes, size_t
+nbytes, struct borgvk_image *color_i`**
 
 Run the accumulated draws of the open render pass (one simulator process for all of them) and
 read the render target back. A no-op when nothing is pending.
@@ -1505,11 +1565,13 @@ driver uploads the bound vertex (and index) buffers into the GPU heap, describes
 attribute with a texture descriptor, and sends the draw parameters. No vertex data is read
 on the host except to find the index range. Returns true when it handled the draw.
 
-**line 1086, in `borgvk_sim_generic_draw`, above `const bool points = pipeline->topology == VK_PRIMITIVE_TOPOLOGY_POINT_LIST;`**
+**line 1086, in `borgvk_sim_generic_draw`, above `const bool points = pipeline->topology ==
+VK_PRIMITIVE_TOPOLOGY_POINT_LIST;`**
 
 A point is a quad of two triangles: six vertices, whose clip offsets come from slot 15.
 
-**line 1104, in `borgvk_sim_generic_draw`, above `struct borgvk_image *extra[3] = { NULL, NULL, NULL };`**
+**line 1104, in `borgvk_sim_generic_draw`, above `struct borgvk_image *extra[3] = { NULL, NULL, NULL
+};`**
 
 Colour attachments 1-3, when the pipeline's render pass has several (all R8, one pass each).
 
@@ -1522,11 +1584,13 @@ The heap this draw needs: flush the pass so far when it would not fit next to it
 Persistent simulator: the attachments hold what the application's images hold, so every
 draw loads them (colour, depth, stencil) and keeps the tiles it does not reach.
 
-**line 1270, in `borgvk_sim_generic_draw`, above `uint8_t fmt = color_img->vk.format == VK_FORMAT_R8G8B8A8_UNORM ? 1 :`**
+**line 1270, in `borgvk_sim_generic_draw`, above `uint8_t fmt = color_img->vk.format ==
+VK_FORMAT_R8G8B8A8_UNORM ? 1 :`**
 
 Render target: the attachment's format and the clear colour its render pass asked for.
 
-**line 1295, in `borgvk_sim_generic_draw`, above `const uint32_t asz = vk_format_get_blocksize(at->format);`**
+**line 1295, in `borgvk_sim_generic_draw`, above `const uint32_t asz =
+vk_format_get_blocksize(at->format);`**
 
 Row 6 * line + corner: the corner's own endpoint, and in a second slot the other one.
 
@@ -1541,11 +1605,13 @@ two's-complement heap offset). The unit reads it as a 4096-wide linear image.
 The first bound uniform buffer is the shader's LOAD window (ls_base). Buffers of all bound
 sets are numbered flat (set_base + slot), as the compiler numbers them.
 
-**line 1467, in `borgvk_sim_generic_draw`, above `const uint32_t umask = pipeline->ubo_mask & ~1u;`**
+**line 1467, in `borgvk_sim_generic_draw`, above `const uint32_t umask = pipeline->ubo_mask &
+~1u;`**
 
 uniform buffers past binding 0 live in the region too
 
-**line 1469, in `borgvk_sim_generic_draw`, above `const uint32_t slots = 1 + util_last_bit(smask | umask);`**
+**line 1469, in `borgvk_sim_generic_draw`, above `const uint32_t slots = 1 + util_last_bit(smask |
+umask);`**
 
 With storage buffers the window is a region: the uniform buffer in slot 0, buffer number
 f in slot 1 + f. A draw with the same set as the one before shares its region, so it
@@ -1571,17 +1637,20 @@ addresses are baked into the program by borgc's compute backend, see compute.rs)
 goes to `direct_sim --compute`. Runs when the recorded commands replay at submit, so it
 lands in command order.
 
-**line 1629, in `borgvk_CmdDispatch`, above `struct { uint8_t *host; uint8_t *decoded; bool wb; uint32_t skip, size, addr;`**
+**line 1629, in `borgvk_CmdDispatch`, above `struct { uint8_t *host; uint8_t *decoded; bool wb;
+uint32_t skip, size, addr;`**
 
 wb: copy the window back to the app's buffer afterwards.  A texel buffer is decoded into a
 private array (the canonical 4-word texel the compiler reads, see borg_nir_passes.c); the
 texels a shader changed are encoded back.
 
-**line 1670, in `borgvk_CmdDispatch`, above `enum pipe_format pf = vk_format_to_pipe_format(simg->vk.format);`**
+**line 1670, in `borgvk_CmdDispatch`, above `enum pipe_format pf =
+vk_format_to_pipe_format(simg->vk.format);`**
 
 A sampled image: word 0 = width, then level 0 / layer 0 decoded to 16-byte texels.
 
-**line 1696, in `borgvk_CmdDispatch`, above `uint32_t w = simg->vk.extent.width, h = simg->vk.extent.height;`**
+**line 1696, in `borgvk_CmdDispatch`, above `uint32_t w = simg->vk.extent.width, h =
+simg->vk.extent.height;`**
 
 A storage image: word 0 = width, then level 0 / layer 0 texel by texel (4-byte
 formats; the compiler addresses it as y * width + x + 1).
@@ -1591,7 +1660,8 @@ formats; the compiler addresses it as y * width + x + 1).
 Job header: nprog gx gy gz lx ly lz nregs nbufs bx by bz (b* = the grid origin, which the
 compiled program adds to the workgroup id).
 
-**line 1768, in `borgvk_CmdDispatch`, above `uint32_t axis = gy > 1 && gy >= gx ? 1 : gx > 1 ? 0 : 2;`**
+**line 1768, in `borgvk_CmdDispatch`, above `uint32_t axis = gy > 1 && gy >= gx ? 1 : gx > 1 ? 0 :
+2;`**
 
 A big grid is cut along one axis into slices that run as separate simulator processes
 (the simulator is cycle-accurate: a 512x512 grid of one-invocation workgroups takes
@@ -1633,7 +1703,8 @@ direct-serial path exactly as before.
 serial. Modeled on the v3dv (Broadcom) driver. See
 ~/.claude/plans/atomic-questing-stream.md for the overall design.
 
-**line 32, in `(file level)`, above `#define BORGVK_USE_WSI_PLATFORM   /* Mesa's headless WSI backend needs no platform */`**
+**line 32, in `(file level)`, above `#define BORGVK_USE_WSI_PLATFORM   /* Mesa's headless WSI
+backend needs no platform */`**
 
 WSI (window-system integration) is available when at least one surface
 platform is compiled in. borgvk uses the software (CPU) WSI path: the host
@@ -1709,9 +1780,11 @@ back to real images.
 
 **line 153, in `(file level)`, above `#define BORGVK_SSBO_SLOT_BYTES 65536u`**
 
-A draw's buffer region: the uniform buffer, then storage buffer b at slot 1 + b (lib.rs SSBO_SLOT_WORDS).
+A draw's buffer region: the uniform buffer, then storage buffer b at slot 1 + b (lib.rs
+SSBO_SLOT_WORDS).
 
-**line 166, in `(file level)`, above `struct vk_image_view *color_resolve_views[BORGVK_MAX_COLOR_ATTACHMENTS];`**
+**line 166, in `(file level)`, above `struct vk_image_view
+*color_resolve_views[BORGVK_MAX_COLOR_ATTACHMENTS];`**
 
 Multisample resolve targets captured from VkRenderingAttachmentInfo::
 resolveImageView, NULL when that attachment isn't multisampled or
@@ -1732,7 +1805,8 @@ Shader and blend packets last sent in this batch; a draw repeats them only when 
 
 The batch runs on the persistent simulator, with these depth and stencil attachments.
 
-**line 197, in `(file level)`, above `struct borgvk_writeback { uint32_t off, size; uint8_t *host; } wb[BORGVK_MAX_WRITEBACKS];`**
+**line 197, in `(file level)`, above `struct borgvk_writeback { uint32_t off, size; uint8_t *host; }
+wb[BORGVK_MAX_WRITEBACKS];`**
 
 Storage buffers of the pass's draws: heap bytes to copy back into the application's buffer.
 
@@ -1744,7 +1818,8 @@ the pass's sRGB decode table (vertex slot 41) is uploaded
 
 the pipeline whose constant pool the pass's slot holds
 
-**line 252, in `(file level)`, above `void borgvk_blend_pack(const VkPipelineColorBlendStateCreateInfo *cb,`**
+**line 252, in `(file level)`, above `void borgvk_blend_pack(const
+VkPipelineColorBlendStateCreateInfo *cb,`**
 
 Pack a pipeline's colour-blend state into the BLEND_CFG / BLEND_CONST layout
 (hardware/rdl/borg.rdl); the Vulkan enum values pass through unchanged.
@@ -1820,7 +1895,8 @@ position and texture coordinates in the bound vertex buffers.
 
 several attachments, all R8, which the fragment stage packs
 
-**line 477, in `VK_DEFINE_NONDISP_HANDLE_CASTS`, above `uint32_t                  ubo_mask;      /* the uniform buffer bindings the draw loads fro`**
+**line 477, in `VK_DEFINE_NONDISP_HANDLE_CASTS`, above
+`uint32_t                  ubo_mask;      /* the uniform buffer bindings the draw loads fro`**
 
 borgc option word for this pipeline's vertex shader (see borgc_compile_nir): vertex inputs
 are typed fetches whenever the pipeline declares any attribute.
@@ -1829,7 +1905,8 @@ are typed fetches whenever the pipeline declares any attribute.
 
 flat number of each set's first slot, from the layout
 
-**line 483, in `VK_DEFINE_NONDISP_HANDLE_CASTS`, above `struct borgvk_shader_blob blob[BORGVK_SHADER_STAGE_COUNT];`**
+**line 483, in `VK_DEFINE_NONDISP_HANDLE_CASTS`, above `struct borgvk_shader_blob
+blob[BORGVK_SHADER_STAGE_COUNT];`**
 
 The pipeline's own shader blobs and fixed-function state, as compiled/packed at creation.
 
@@ -1842,7 +1919,9 @@ value pairs) and LocalSize. cs_ok is false when borgc refused the shader.
 
 bit 0: the shader uses atomics (its grid cannot be split)
 
-**line 515, in `VK_DEFINE_NONDISP_HANDLE_CASTS`, above `void borgvk_event_set_status(VkEvent event, bool set);`**
+**line 515, in `VK_DEFINE_NONDISP_HANDLE_CASTS`, above
+`void borgvk_event_set_status(VkEvent event, bool set);`**
 
-borgvk_sync.c: set or reset a VkEvent from the host (queue replay of vkCmdSetEvent / vkCmdResetEvent).
+borgvk_sync.c: set or reset a VkEvent from the host (queue replay of vkCmdSetEvent /
+vkCmdResetEvent).
 

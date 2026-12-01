@@ -63,7 +63,7 @@ UNORM attachment's accumulator survives the clear between MSAA passes.
 The compiler therefore does per format:
 
 | Vulkan format(s) | Code | Pack | Blend |
-|------------------|------|------|-------|
+|---|---|---|---|
 | R8_UNORM/UINT/SINT | RAW8 | round(v*255) or the integer, masked | UNORM: shader blend on the unpacked value |
 | R8G8_*, R16_UINT/SINT/SFLOAT, A1R5G5B5 | RAW16 | shifts and ORs; F16 by bit arithmetic | UNORM and R16_SFLOAT: shader blend |
 | R8G8B8A8/A8B8G8R8 UINT/SINT | RAW32 | bytes | none (integer) |
@@ -110,7 +110,7 @@ linear layout is unchanged.
 ## Tests
 
 | What | Test |
-|------|------|
+|---|---|
 | RAW32/16/8/64/128: store, clear per word and slice, load, `TLD`, rewrite; single-sample; resident and Wafer multi-pass | `BorgDrawQuadTests.raw_colour_formats_and_tld` |
 | R32_SFLOAT additive blending in FP32; R32G32_SFLOAT blending that needs both words of the pixel | same |
 | 4x RAW64 stored per sample, each sample's own coverage | same |

@@ -14,16 +14,17 @@
   [Borg](https://github.com/gonsolo/Borg/tree/vk-conformance-2026-11-27),
   [mesa](https://github.com/gonsolo/mesa/tree/vk-conformance-2026-11-27) and
   [VK-GL-CTS](https://github.com/gonsolo/VK-GL-CTS/tree/vk-conformance-2026-11-27).
-- **FOSDEM 2027** (Brussels, 30–31 January) — a stand with vkQuake running live on Borg on the Nexys Video.
+- **FOSDEM 2027** (Brussels, 30–31 January) — a stand with vkQuake running live on Borg on the Nexys
+  Video.
 - **Vulkanised 2027** (Kortrijk, 8–10 February) — a poster and a Video Vault talk.
 
 ## Foundational workflow for an open-source GPU
 
-The Borg (**B**ring yer **O**wn **GR**aphics) project—supported by [NLnet](https://nlnet.nl/project/Borg)—is
-establishing a fully transparent, end-to-end silicon implementation flow for open-source GPU hardware using
-a 100% libre EDA toolchain.
-Recognizing that full GPU development is highly complex, the initiative capitalizes on recent
-advances in low-cost chip manufacturing to make individual tape-outs feasible for small teams.
+The Borg (**B**ring yer **O**wn **GR**aphics) project—supported by
+[NLnet](https://nlnet.nl/project/Borg)—is establishing a fully transparent, end-to-end silicon
+implementation flow for open-source GPU hardware using a 100% libre EDA toolchain. Recognizing that
+full GPU development is highly complex, the initiative capitalizes on recent advances in low-cost
+chip manufacturing to make individual tape-outs feasible for small teams.
 
 📖 Read the [Borg GPU Book](https://gonsolo.github.io/Borg/) for detailed documentation.
 
@@ -33,26 +34,33 @@ advances in low-cost chip manufacturing to make individual tape-outs feasible fo
 
 ![ASIC Global Placement Animation](docs/images/placement_animation.gif)
 
-*100-frame placement animation from the OpenROAD EDA toolchain. Colors indicate functional Chisel modules.*
+*100-frame placement animation from the OpenROAD EDA toolchain. Colors indicate functional Chisel
+modules.*
 <!-- markdownlint-restore MD033 -->
 
 ## Architecture
 
-The design is a **Hutt RISC-V SoC** with the **Borg shader processor** (FP32 by default, FP16 selectable) as a memory-mapped peripheral,
-targeting ECP5 FPGAs (ULX3S) and an ASIC (GF180MCU via wafer.space, Borg only behind a chip-to-chip link).
+The design is a **Hutt RISC-V SoC** with the **Borg shader processor** (FP32 by default, FP16
+selectable) as a memory-mapped peripheral, targeting ECP5 FPGAs (ULX3S) and an ASIC (GF180MCU via
+wafer.space, Borg only behind a chip-to-chip link).
 
 ### Borg Shader Processor
 
 A small programmable shading unit with:
 
-- **A RISC-V-based instruction set** (ISA v2) — a subset of RV32I with Zfinx, Zmmul, parts of Zbb and Zicond in standard encodings, plus GPU instructions (texture sampling, derivatives, varyings)
+- **A RISC-V-based instruction set** (ISA v2) — a subset of RV32I with Zfinx, Zmmul, parts of Zbb
+  and Zicond in standard encodings, plus GPU instructions (texture sampling, derivatives, varyings)
 - **Fused Multiply-Add (FMA)** — in-tree IEEE-754 unit, FP32 by default, FP16 selectable
-- **2×2 quad SIMT** — 4 lanes in lockstep (derivatives across the quad), 32 registers per lane, and 4 quad slots in flight to hide latency
+- **2×2 quad SIMT** — 4 lanes in lockstep (derivatives across the quad), 32 registers per lane, and
+  4 quad slots in flight to hide latency
 - **An in-order pipeline** with scoreboard interlocks
-- **Programs in memory** — fetched through a direct-mapped instruction cache, so a shader is limited by memory, not by an instruction RAM
-- **Hardware reciprocal, reciprocal square root and sRGB encode** — LUT + linear interpolation (FRCP, FRSQ, FSRGB)
+- **Programs in memory** — fetched through a direct-mapped instruction cache, so a shader is limited
+  by memory, not by an instruction RAM
+- **Hardware reciprocal, reciprocal square root and sRGB encode** — LUT + linear interpolation
+  (FRCP, FRSQ, FSRGB)
 - **Hardware Tile Buffer** — 4×4-pixel tiles with depth, stencil and 4× MSAA
-- **Descriptor-based texture unit** — 51 formats, sizes up to 4096, mipmaps, all address modes and border colours, trilinear filtering, depth compare, gather and texel fetch
+- **Descriptor-based texture unit** — 51 formats, sizes up to 4096, mipmaps, all address modes and
+  border colours, trilinear filtering, depth compare, gather and texel fetch
 - **Compute shaders** — workgroups, shared memory, barriers and atomics
 
 ### Rendering Pipeline
@@ -61,34 +69,55 @@ Draws run in hardware, started from render lists in memory that the Vulkan drive
 recording a command buffer:
 
 1. **Primitive assembly** — lists, strips, fans, indexed draws, primitive restart and instancing
-2. **Vertex shader** — one run per triangle, its three corners on three SIMT lanes; it fetches its attributes from the application's vertex buffers itself
+2. **Vertex shader** — one run per triangle, its three corners on three SIMT lanes; it fetches its
+   attributes from the application's vertex buffers itself
 3. **Setup** — 2D homogeneous triangle setup in a ROM program, so no clipping is needed
-4. **Tile binning and rasterization** — triangles sorted into 4×4-pixel tiles, perspective-correct barycentrics
-5. **Fragment shader** — on 2×2 quads, with depth and stencil tests, blending, occlusion queries and 4× MSAA
-6. **Tile flush** — finished tiles written to the attachments in device memory, in every Vulkan colour format
+4. **Tile binning and rasterization** — triangles sorted into 4×4-pixel tiles, perspective-correct
+   barycentrics
+5. **Fragment shader** — on 2×2 quads, with depth and stencil tests, blending, occlusion queries and
+   4× MSAA
+6. **Tile flush** — finished tiles written to the attachments in device memory, in every Vulkan
+   colour format
 
 ### SPIR-B Shader Format
 
-**borgc**, Borg's shader compiler, turns Vulkan SPIR-V through Mesa's NIR into Borg machine code in a compact
-binary format (SPIR-B); the driver compiles every pipeline at creation.
+**borgc**, Borg's shader compiler, turns Vulkan SPIR-V through Mesa's NIR into Borg machine code in
+a compact binary format (SPIR-B); the driver compiles every pipeline at creation.
 
 ### SystemRDL & Hardware Command FIFO
 
-The MMIO architecture is generated automatically via the Accellera **SystemRDL** standard using `PeakRDL-chisel`, emitting both the Chisel `BorgGpuRegs` layout and the C-headers directly.
+The MMIO architecture is generated automatically via the Accellera **SystemRDL** standard using
+`PeakRDL-chisel`, emitting both the Chisel `BorgGpuRegs` layout and the C-headers directly.
 
-It features an asynchronous 2-entry **Command FIFO** so the CPU can queue commands while the GPU works in the background.
+It features an asynchronous 2-entry **Command FIFO** so the CPU can queue commands while the GPU
+works in the background.
 
 ### Software
 
-- **borgvk** — a native Vulkan driver in Mesa, written in Rust (modeled on v3dv), targeting Vulkan 1.0. Device memory is used in place, and render passes become render lists while the command buffer is recorded. It runs the unmodified Khronos `vkcube`.
-- **The direct simulator** — Borg alone, cycle-accurate, compiled from the same Chisel by Arcilator (or Verilator); the Vulkan CTS runs on it.
-- **A Linux DRM driver** — a render-only DRM driver in Rust exposes Borg as a render node, through which borgvk drives the GPU.
+- **borgvk** — a native Vulkan driver in Mesa, written in Rust (modeled on v3dv), targeting Vulkan
+  1.0. Device memory is used in place, and render passes become render lists while the command
+  buffer is recorded. It runs the unmodified Khronos `vkcube`.
+- **The direct simulator** — Borg alone, cycle-accurate, compiled from the same Chisel by Arcilator
+  (or Verilator); the Vulkan CTS runs on it.
+- **A Linux DRM driver** — a render-only DRM driver in Rust exposes Borg as a render node, through
+  which borgvk drives the GPU.
 
 ### Hutt CPU
 
-A clean multi-cycle **RV32I/RV64I** RISC-V core written in Chisel with fully **Decoupled** instruction and data buses, parameterized by XLEN. The QSPI SoC used for the cocotb SoC tests and the ULX3S target with Borg use RV32I; RV64IMAC with M-mode/S-mode privilege levels and an Sv39 MMU runs on the MinimalSoC harness, which boots Linux. Hutt integrates seamlessly with the `MemoryController` (arbitrating QSPI flash and SDRAM) and routes MMIO via `SoCDecode` to inline SoC registers, the user peripheral router, and the Borg peripheral bus. Verified on ULX3S hardware.
+A clean multi-cycle **RV32I/RV64I** RISC-V core written in Chisel with fully **Decoupled**
+instruction and data buses, parameterized by XLEN. The QSPI SoC used for the cocotb SoC tests and
+the ULX3S target with Borg use RV32I; RV64IMAC with M-mode/S-mode privilege levels and an Sv39 MMU
+runs on the MinimalSoC harness, which boots Linux. Hutt integrates seamlessly with the
+`MemoryController` (arbitrating QSPI flash and SDRAM) and routes MMIO via `SoCDecode` to inline SoC
+registers, the user peripheral router, and the Borg peripheral bus. Verified on ULX3S hardware.
 
-**Linux boots on Hutt.** OpenSBI + a mainline Linux kernel (device-tree only, no config patches) boot to an interactive shell on real ULX3S hardware and in the cycle-accurate Verilator simulator, cross-validated at matching cycle counts. On 2026-10-06 the unmodified `cube.c` ran on Linux on Hutt through Mesa and the Rust DRM driver, self-hosted on the board; with the FP32 Borg, RV64 no longer fits on the ECP5 next to it, so that mode returns on a larger FPGA (see [The Hutt CPU](docs/A3_hutt_cpu.md), [The FPGA](docs/04_fpga.md) and [Test and demo modes](docs/B14_test_modes.md)).
+**Linux boots on Hutt.** OpenSBI + a mainline Linux kernel (device-tree only, no config patches)
+boot to an interactive shell on real ULX3S hardware and in the cycle-accurate Verilator simulator,
+cross-validated at matching cycle counts. On 2026-10-06 the unmodified `cube.c` ran on Linux on Hutt
+through Mesa and the Rust DRM driver, self-hosted on the board; with the FP32 Borg, RV64 no longer
+fits on the ECP5 next to it, so that mode returns on a larger FPGA (see [The Hutt
+CPU](docs/A3_hutt_cpu.md), [The FPGA](docs/04_fpga.md) and [Test and demo
+modes](docs/B14_test_modes.md)).
 
 ## Prerequisites
 
@@ -157,12 +186,11 @@ See [Generating the ASIC](docs/05_asic.md).
 
 Parts of Borg are developed with an AI coding assistant (Claude Code; model and
 version are recorded per commit), mainly for the Vulkan driver and shader compiler,
-hardware debugging, test scaffolding and documentation. Every change on `main` is reviewed and tested by
-a human, declares its AI use in commit trailers (`AI-Assisted`, `AI-Prompts`,
-`Reviewed-by`), and generated code is checked for copied material. Experiments
-stay on local branches. Generated Verilog, register blocks and compiler output
-are deterministic tool output, not GenAI. Details and enforcement:
-[docs/ai_policy.md](docs/ai_policy.md).
+hardware debugging, test scaffolding and documentation. Every change on `main` is reviewed and
+tested by a human, declares its AI use in commit trailers (`AI-Assisted`, `AI-Prompts`,
+`Reviewed-by`), and generated code is checked for copied material. Experiments stay on local
+branches. Generated Verilog, register blocks and compiler output are deterministic tool output, not
+GenAI. Details and enforcement: [docs/ai_policy.md](docs/ai_policy.md).
 
 ## Milestones
 
@@ -193,7 +221,7 @@ are deterministic tool output, not GenAI. Details and enforcement:
 ## Software Bill of Materials
 
 | Component | Description | License |
-| --- | --- | --- |
+|---|---|---|
 | [Chisel](https://github.com/chipsalliance/chisel) | Hardware construction language (Scala → Verilog) | Apache-2.0 |
 | Hutt | RV32I/RV64I RISC-V CPU core (multi-cycle, Chisel, Decoupled buses) | CERN-OHL-S-2.0 |
 | [LibreLane](https://github.com/efabless/librelane) | RTL-to-GDS ASIC flow orchestrator | Apache-2.0 |

@@ -25,15 +25,19 @@
 }
 \definetitlestyle{Gear}{width=\paperwidth, roundedcorners=0, linewidth=0pt, innersep=4cm,
   titletotopverticalspace=0mm, titletoblockverticalspace=15mm}{
-  \fill[fosdem] (\titleposleft, \titleposbottom) rectangle (\titleposright, \titleposbottom + 1.2cm);
-  \IfFileExists{build/art/fosdem.pdf}{\node[anchor=west, inner sep=0] at (\titleposleft + 4cm, 0.5*\titlepostop + 0.5*\titleposbottom + 0.6cm)
+  \fill[fosdem] (\titleposleft, \titleposbottom)
+    rectangle (\titleposright, \titleposbottom + 1.2cm);
+  \IfFileExists{build/art/fosdem.pdf}{\node[anchor=west, inner sep=0]
+    at (\titleposleft + 4cm, 0.5*\titlepostop + 0.5*\titleposbottom + 0.6cm)
     {\includegraphics[height=12cm]{build/art/fosdem.pdf}};}{}}
 \usetheme{Simple}
 \useblockstyle{Default}
 \usetitlestyle{Gear}
 \makeatletter
 \renewcommand{\TP@maketitle}{\hspace*{15cm}\begin{minipage}{54cm}\raggedright\color{titlefgcolor}
-  {\bfseries\Huge\@title\par}\vspace*{0.5em}{\huge with a Mesa Vulkan driver and a Rust DRM driver\par}\vspace*{1em}{\huge\@author\par}\vspace*{0.4em}{\LARGE\color{fosdem}\@institute}\end{minipage}}
+  {\bfseries\Huge\@title\par}\vspace*{0.5em}
+  {\huge with a Mesa Vulkan driver and a Rust DRM driver\par}\vspace*{1em}{\huge\@author\par}
+  \vspace*{0.4em}{\LARGE\color{fosdem}\@institute}\end{minipage}}
 \makeatother
 \tikzposterlatexaffectionproofoff
 \usecolorstyle{Fosdem}
@@ -65,7 +69,8 @@
 \pblock{The whole stack}{
   \centering
   \begin{tikzpicture}[box/.style={draw, rounded corners=4pt, align=center, minimum height=30mm,
-      minimum width=22cm, inner sep=8pt, fill=white, font=\large}, arr/.style={-{Latex[length=6mm]}, line width=1.5pt},
+      minimum width=22cm, inner sep=8pt, fill=white, font=\large},
+      arr/.style={-{Latex[length=6mm]}, line width=1.5pt},
       hw/.style={box, fill=fosdem!12}]
     \node[box] (app) {\texttt{vkcube}, unmodified};
     \node[box, below=12mm of app] (mesa) {Mesa: Vulkan runtime and WSI};
@@ -109,12 +114,14 @@
 \pblock{How Borg draws a frame}{
   \centering
   \begin{tikzpicture}[st/.style={draw, rounded corners=4pt, align=center, minimum height=22mm,
-      text width=21cm, inner sep=6pt, fill=white, font=\large}, arr/.style={-{Latex[length=6mm]}, line width=1.5pt},
+      text width=21cm, inner sep=6pt, fill=white, font=\large},
+      arr/.style={-{Latex[length=6mm]}, line width=1.5pt},
       tile/.style={st, fill=fosdem!12}]
     \node[st] (a) {draw front end: primitives, one vertex shader run per triangle};
     \node[st, below=10mm of a] (b) {setup in homogeneous coordinates, no clipper};
     \node[st, below=10mm of b] (c) {binning: triangles sorted into screen tiles};
-    \node[tile, below=10mm of c] (d) {per tile: 2x2 quads on the FP32 shader core,\\texture unit, depth, stencil, blend};
+    \node[tile, below=10mm of c] (d)
+      {per tile: 2x2 quads on the FP32 shader core,\\texture unit, depth, stencil, blend};
     \node[st, below=10mm of d] (e) {tile written to DDR3, scanned out to HDMI};
     \foreach \x/\y in {a/b, b/c, c/d, d/e} \draw[arr] (\x) -- (\y);
   \end{tikzpicture}

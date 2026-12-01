@@ -1,9 +1,10 @@
 # Pipeline
 
-Status: step 1 built and on main (2026-10-27), on every target; step 2 (GCN-style, 2026-10-29) is the plan. It builds on
-ISA v2 (B8, on main since 2026-10-25). A pipeline that writes several instructions' results in
-flight cannot also watch register numbers: B8 removed every such role except the dispatcher's
-snoop of the raster ROM's registers, which went first (Order, step 0, 2026-10-25).
+Status: step 1 built and on main (2026-10-27), on every target; step 2 (GCN-style, 2026-10-29) is
+the plan. It builds on ISA v2 (B8, on main since 2026-10-25). A pipeline that writes several
+instructions' results in flight cannot also watch register numbers: B8 removed every such role
+except the dispatcher's snoop of the raster ROM's registers, which went first (Order, step 0,
+2026-10-25).
 
 ## Before the pipeline
 
@@ -118,8 +119,8 @@ Measured (direct_sim, 128 × 128, cycles per frame):
 | Step 1: issue every cycle, three read ports, stage valid bits | 1,957,408 | 4,111,116 |
 | Write-through bypass | 1,804,370 | 3,798,098 |
 | borgc schedules for the pipeline's latency | 1,655,427 | 3,494,516 |
-| Sampler: skip LOD for one level, ack on latch, skip zero multiplies, fold the axis state | 1,499,725 | |
-| borgc refines 1/x, inversesqrt and division in every stage (precision) | 1,580,095 | |
+| Sampler: skip LOD for one level, ack on latch, skip zero multiplies, fold the axis state | 1,499,725 |  |
+| borgc refines 1/x, inversesqrt and division in every stage (precision) | 1,580,095 |  |
 
 vkcube's fragment shader after the bypass: 1.53 M cycles, of them 0.29 M issuing (5.3 cycles per
 instruction), 0.60 M waiting on a register, 0.62 M draining. Of the drain, 88% is a unit holding

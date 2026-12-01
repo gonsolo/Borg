@@ -8,7 +8,7 @@ the same thing, the **bold** term is preferred in technical writing.
 ## Hardware components
 
 | Term | Meaning |
-|------|---------|
+|---|---|
 | **Borg** | The project; the whole GPU system (hardware, compiler and driver). |
 | **Borg GPU** | The GPU hardware implemented in Chisel — the FPGA/ASIC portion. Use when distinguishing it from the host-side software stack. |
 | **BorgCore** | The shader execution unit: an FP32 FMA pipeline (FP16 selectable) running a 2x2 quad on four lanes, 32 registers per lane, and an instruction cache over DRAM. The Scala class name; use in technical/RTL contexts. *Synonym (prose only):* "shader processor". |
@@ -24,7 +24,7 @@ the same thing, the **bold** term is preferred in technical writing.
 ## Shader formats
 
 | Term | Meaning |
-|------|---------|
+|---|---|
 | **SPIR-B** | Borg's binary shader format (analogous to SPIR-V). Produced by borgc (the Mesa NIR→Borg compiler). Loaded at runtime by `borg_spirb.c`. *Not* "SPIR-V" — Borg uses its own encoding. |
 | **opcode file** | `hardware/borg/isa/opcodes` with `fields.csv`: the ISA in riscv-opcodes format. `scripts/isa_gen.py` generates the Scala decoder constants, `borg_isa.h` and borgc's `opcodes.rs` from it at build time. `tex_formats.txt` next to it is the texel format table. |
 | **borgc** | The Rust NIR→Borg compiler in-tree under `mesa/src/borg/compiler/`. Compiles Vulkan SPIR-V shaders to SPIR-B for the Mesa driver. |
@@ -33,7 +33,7 @@ the same thing, the **bold** term is preferred in technical writing.
 ## Rendering concepts
 
 | Term | Meaning |
-|------|---------|
+|---|---|
 | **TBR** | Tile-Based Rendering: split the frame into tiles, bin triangles per tile (Pass 1), then render tile-by-tile in on-chip SRAM (Pass 2), flushing to DRAM/SDRAM between tiles. |
 | **tile** | A 4×4 pixel region. The tile buffer holds one tile worth of RGBZ. |
 | **DRAM** | Borg's external memory: SDRAM on the ULX3S, a memory model in the simulators, the far side of the chip-to-chip link on the ASIC. |
@@ -43,7 +43,7 @@ the same thing, the **bold** term is preferred in technical writing.
 ## Build / toolchain
 
 | Term | Meaning |
-|------|---------|
+|---|---|
 | **Chisel** | The hardware construction language (Scala DSL) used for all RTL in `hardware/`. |
 | **firtool** | LLVM/CIRCT tool that converts Chisel's FIRRTL output to Verilog (or MLIR for Arcilator). |
 | **Arcilator** | CIRCT-based fast simulator: compiles MLIR to LLVM IR, then to a native binary. Faster than Verilator for this design. |

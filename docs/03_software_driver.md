@@ -18,7 +18,11 @@ a shared heap ([Device Memory](B13_device_memory.md)). The unmodified Khronos
 
 The Borg shader processor is accessed through memory-mapped I/O registers.
 The register block is generated from SystemRDL (`hardware/rdl/`) into Chisel and
-into `out/hardware/borg/rdl/borg_regs.h`. The Borg peripheral is accessed at `0x08000C00` (BORG_BASE). It exposes 32 general-purpose float registers (r0–r31, FP32), 72 instruction memory words, a control/status register, and a full RDL-generated register block covering tile buffer, texture, sequencer, DMA, and flush control. DRAM provides shared memory between the Hutt CPU and the GPU.
+into `out/hardware/borg/rdl/borg_regs.h`. The Borg peripheral is accessed at `0x08000C00`
+(BORG_BASE). It exposes 32 general-purpose float registers (r0–r31, FP32), 72 instruction memory
+words, a control/status register, and a full RDL-generated register block covering tile buffer,
+texture, sequencer, DMA, and flush control. DRAM provides shared memory between the Hutt CPU and the
+GPU.
 
 ## How a Draw Runs
 
@@ -112,11 +116,10 @@ simulation of the RTL, not a conformance submission.
 
 In the early serial-only days, when borgvk could render only the cube and just
 the query and setup cases could pass, pointing the CTS at the driver
-immediately surfaced a genuine bug: `vkGetPhysicalDeviceSparseImageFormatProperties2` was an unimplemented
-(`NULL`) dispatch entry, so *any* call segfaulted inside the Mesa runtime's common
-shim. Implementing it (Borg has no sparse residency, so it reports zero
-properties) turned the `api.info.sparse_image_format_properties2.*` group from a
-crash into ~1,500 passing cases.
+immediately surfaced a genuine bug: `vkGetPhysicalDeviceSparseImageFormatProperties2` was an
+unimplemented (`NULL`) dispatch entry, so *any* call segfaulted inside the Mesa runtime's common
+shim. Implementing it (Borg has no sparse residency, so it reports zero properties) turned the
+`api.info.sparse_image_format_properties2.*` group from a crash into ~1,500 passing cases.
 
 A second pass fixed `VkFormatProperties3` pNext propagation (~1,849 cases),
 YCbCr format feature restrictions, `VK_FORMAT_UNDEFINED` handling, 3D image

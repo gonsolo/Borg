@@ -10,17 +10,17 @@ RGBA16F textures of at most 256x256, one mip level, through four
 base-address registers that shared one size and one sampler. The comparison
 that motivated the new unit:
 
-| Limit                        | Legacy `FTEX`              | `TEXD`                                     | Vulkan 1.0 |
-|------------------------------|----------------------------|--------------------------------------------|------------|
-| Size                         | square, power of two, 256  | any width/height/depth up to 4096          | 4096 (3D 256) |
-| Mipmaps                      | none                       | 13 levels, nearest/linear, LOD from the quad, bias, clamps | full chains |
-| Types                        | 2D                         | 1D, 2D, 3D, cube (face as layer), arrays   | all        |
-| Formats                      | RGBA16F                    | 51 (every mandatory sampled format)        | table      |
-| Bindings                     | 4, one size and sampler    | 256 textures and 256 samplers per table    | 16 each    |
-| Filtering                    | bilinear via UNORM8        | nearest, bilinear, trilinear in FP32       | same       |
-| Address modes                | per axis, border only on neighbours | per axis, all five, six border colours | same   |
-| Compare, gather, texelFetch, offsets | none               | all                                        | core       |
-| Sub-texel / mipmap precision | 3 bits above 128 texels    | 8 bits / 8 bits                            | 4 / 4      |
+| Limit | Legacy `FTEX` | `TEXD` | Vulkan 1.0 |
+|---|---|---|---|
+| Size | square, power of two, 256 | any width/height/depth up to 4096 | 4096 (3D 256) |
+| Mipmaps | none | 13 levels, nearest/linear, LOD from the quad, bias, clamps | full chains |
+| Types | 2D | 1D, 2D, 3D, cube (face as layer), arrays | all |
+| Formats | RGBA16F | 51 (every mandatory sampled format) | table |
+| Bindings | 4, one size and sampler | 256 textures and 256 samplers per table | 16 each |
+| Filtering | bilinear via UNORM8 | nearest, bilinear, trilinear in FP32 | same |
+| Address modes | per axis, border only on neighbours | per axis, all five, six border colours | same |
+| Compare, gather, texelFetch, offsets | none | all | core |
+| Sub-texel / mipmap precision | 3 bits above 128 texels | 8 bits / 8 bits | 4 / 4 |
 
 ## Instructions
 
@@ -45,16 +45,16 @@ and cubes w), `rs2` = LOD (explicit) or bias, `rs3` = depth reference. For
 Control word (borgc's; bits 15:0 are its texture and sampler indices, which
 it turns into descriptor addresses, and `TEXS` takes the rest):
 
-| Bits  | Field                                                              |
-|-------|--------------------------------------------------------------------|
-| 7:0   | texture index into the texture table                                |
-| 15:8  | sampler index into the sampler table                                |
+| Bits | Field |
+|---|---|
+| 7:0 | texture index into the texture table |
+| 15:8 | sampler index into the sampler table |
 | 17:16 | operation: 0 sample, 1 fetch (`texelFetch`: integer u, v, TEXAD layer and level), 2 gather, 3 size (`textureSize`) |
-| 19:18 | gather component                                                    |
-| 20    | depth compare against TEXAD's reference                            |
+| 19:18 | gather component |
+| 20 | depth compare against TEXAD's reference |
 | 22:21 | LOD: 0 implicit (quad derivatives), 1 implicit + TEXAD bias, 2 TEXAD LOD, 3 query (`textureQueryLod`, with operation 0) |
-| 26:23 | texel offset u (signed, -8..7)                                      |
-| 30:27 | texel offset v                                                      |
+| 26:23 | texel offset u (signed, -8..7) |
+| 30:27 | texel offset v |
 | 31, 20:18 | 3D images only: texel offset w (sign in 31), in the gather and compare bits a 3D image cannot use |
 
 ## Descriptors
@@ -66,20 +66,20 @@ forget the one texture and one sampler descriptor it caches.
 
 Texture descriptor, 16 words at `texture table + 64*index`:
 
-| Word | Contents                                                             |
-|------|----------------------------------------------------------------------|
-| 0    | base byte address                                                    |
-| 1    | width-1 [15:0] (to 65536: texel buffers), height-1 [27:16], type [29:28] (0 1D, 1 2D, 2 3D, 3 cube), layout [30] (0 tiled 4x4, 1 linear) |
-| 2    | depth or layers-1 [9:0], levels-1 [13:10], format [19:14] (`TexFormat` code), component swizzle R [22:20], G [25:23], B [28:26], A [31:29] (`VkComponentSwizzle`: 0 identity, 1 zero, 2 one, 3-6 R-A) |
-| 3    | tiled: bytes per array layer (all its levels); linear: bytes per row |
-| 4-15 | byte offset of level 1 .. 12 from the base                          |
+| Word | Contents |
+|---|---|
+| 0 | base byte address |
+| 1 | width-1 [15:0] (to 65536: texel buffers), height-1 [27:16], type [29:28] (0 1D, 1 2D, 2 3D, 3 cube), layout [30] (0 tiled 4x4, 1 linear) |
+| 2 | depth or layers-1 [9:0], levels-1 [13:10], format [19:14] (`TexFormat` code), component swizzle R [22:20], G [25:23], B [28:26], A [31:29] (`VkComponentSwizzle`: 0 identity, 1 zero, 2 one, 3-6 R-A) |
+| 3 | tiled: bytes per array layer (all its levels); linear: bytes per row |
+| 4-15 | byte offset of level 1 .. 12 from the base |
 
 Sampler descriptor, 4 words at `sampler table + 16*index`:
 
 | Word | Contents |
-|------|----------|
-| 0    | [0] mag linear, [1] min linear, [2] mip linear, [5:3] [8:6] [11:9] address mode U V W (`VkSamplerAddressMode` 0-4), [14:12] border colour (`VkBorderColor` 0-5), [15] compare, [18:16] compare op (`VkCompareOp`), [19] unnormalized coordinates |
-| 1-3  | mip LOD bias, min LOD, max LOD (FP32) |
+|---|---|
+| 0 | [0] mag linear, [1] min linear, [2] mip linear, [5:3] [8:6] [11:9] address mode U V W (`VkSamplerAddressMode` 0-4), [14:12] border colour (`VkBorderColor` 0-5), [15] compare, [18:16] compare op (`VkCompareOp`), [19] unnormalized coordinates |
+| 1-3 | mip LOD bias, min LOD, max LOD (FP32) |
 
 The image view's **component swizzle** applies to the result (and, for
 gather, to the component gathered). A **depth compare** against a UNORM
@@ -215,12 +215,12 @@ and checks that the second image equals the first pixel for pixel.
 
 ## Tests
 
-| What                                                        | Test |
-|-------------------------------------------------------------|------|
+| What | Test |
+|---|---|
 | All 51 formats; 20 address mode/filter/border combinations on 5x3; explicit and implicit LOD, bias, clamp, trilinear on a 16x8 chain; 3D, 1D/2D arrays, linear layout, float filtering; compare (PCF), gather, texelFetch, offsets -- against a reference of Vulkan's rules | `BorgSamplerTests` |
 | Component swizzles (sample, integer, gather), border colours on 1- and 2-channel and depth formats, Dref clamp for D16 (not D32), 3D w offset, bias clamp, 1D-array LOD | `BorgSamplerTests.swizzle_borders_dref_3d_offsets_bias_clamp_1d_lod` |
 | Seamless cube: every edge and corner of all six faces, filtered and gathered (UNORM and UINT), against a reference that folds taps over the edge in 3D | `BorgSamplerTests.seamless_cube_edges_and_corners` |
-| Render to texture and sample it, through the whole Borg     | `BorgDrawQuadTests.render_to_texture_and_sample_it` |
+| Render to texture and sample it, through the whole Borg | `BorgDrawQuadTests.render_to_texture_and_sample_it` |
 
 ## Not covered yet
 

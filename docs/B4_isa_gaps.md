@@ -22,7 +22,8 @@ error, and the shader renders wrong. That is how the cube lost its texture on 20
 | Control | `BRZ`, `BRNZ`, `JMP`, `EXPUSH`/`EXELSE`/`EXPOP` (predication), `EXANY`, `BARRIER` |
 | Fixed function | `SOUT`, `FATTR`, `ZTEST`, `SMASK`, `ATTIDX` |
 
-`FSTEP(x)` is 1.0 when x > 0 and 0.0 when x is negative or zero (`computeFstep` in `BorgLane.scala`).
+`FSTEP(x)` is 1.0 when x > 0 and 0.0 when x is negative or zero (`computeFstep` in
+`BorgLane.scala`).
 
 ## Gaps, most used first
 
@@ -75,7 +76,8 @@ makes the check accept a window word; the idiom is still fragile.
 
 1. Make `borgc` fail with an error on any NIR ALU op it cannot compile, instead of skipping it.
 2. Lower `pow`, `log2`, `exp2` in `borgc` from existing instructions (exponent bits through
-   `ISHR`/`IADD`/`I2F`, mantissa polynomial in `FMADD`, `F2I` and `ISHL` for 2^k). No hardware change.
+   `ISHR`/`IADD`/`I2F`, mantissa polynomial in `FMADD`, `F2I` and `ISHL` for 2^k). No hardware
+   change.
 3. Lower `floor`, `fract`, `ceil`, `abs`, `sign`, `sqrt`, `min`, `max`, `clamp` the same way.
 4. Measure fragment cycles on the cube with `FSRGB` replaced by the software form. If the cost
    is acceptable, remove `FSRGB` from the hardware (decode, flag, ROM, mux, tests, ISA header);

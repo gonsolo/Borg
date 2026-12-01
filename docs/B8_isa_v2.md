@@ -1,12 +1,13 @@
 # ISA v2
 
 Status: specification agreed 2026-10-22; on `feat/isa-v2-step1` steps 1-12 and 15 are done,
-13 and 14 deferred, 16 open. The v1 forms are gone: opcodes 0x00 and 0x04 hold only HALT, the all-zero
-word, which RISC-V reserves as illegal. The setup and raster ROMs read the triangle's words as
-the CSRs `uniform0..31` (0x840), which go through the window's read port. An 8-bit tile's multi-pass resolve averages an sRGB attachment's stored codes. The private window below is not built: borgc keeps local
-arrays in registers and does not spill shaders that need helper lanes, so nothing uses it yet. The ISA today is v2 only
-(`hardware/borg/isa/rv_i`); its GPU operations lost the `.v2` suffix on 2026-11-30. The facts
-about v1 below come from the RTL as of `dbc19e0d`. The
+13 and 14 deferred, 16 open. The v1 forms are gone: opcodes 0x00 and 0x04 hold only HALT, the
+all-zero word, which RISC-V reserves as illegal. The setup and raster ROMs read the triangle's words
+as the CSRs `uniform0..31` (0x840), which go through the window's read port. An 8-bit tile's
+multi-pass resolve averages an sRGB attachment's stored codes. The private window below is not
+built: borgc keeps local arrays in registers and does not spill shaders that need helper lanes, so
+nothing uses it yet. The ISA today is v2 only (`hardware/borg/isa/rv_i`); its GPU operations lost
+the `.v2` suffix on 2026-11-30. The facts about v1 below come from the RTL as of `dbc19e0d`. The
 pipeline that follows it is B9.
 
 ## Goals
@@ -144,8 +145,8 @@ a polynomial on `FMA`. A hardware `SIN`/`COS` is added only if measurements ask 
 ## Registers
 
 32 registers of 32 bits per lane; `x0` reads as zero. **No register has a role.** The hardware
-reads and writes registers only where an instruction names them. One v1 habit remains: `BorgCore` still
-loads r30/r31 with the invocation IDs or the pixel centre, and borgc's spill code reads them;
+reads and writes registers only where an instruction names them. One v1 habit remains: `BorgCore`
+still loads r30/r31 with the invocation IDs or the pixel centre, and borgc's spill code reads them;
 everything else uses the CSRs.
 
 | v1 fixed role | v2 |
@@ -311,14 +312,14 @@ measurement when its step lands; a step over budget gets its RTL redesigned.
 | Uniform window and operand substitution | −600 to −1,000 | per lane and in the core |
 | r30/r31 pseudo-registers, output snooping | −300 to −600 | replaced by a CSR mux (+300) |
 | Zbb subset, 4 lanes | +1,500 to +2,000 | mostly `CLZ`, `CTZ`, `CPOP` |
-| Zicond, 4 lanes | +100 | |
-| Zfinx compares, min/max, sign injection, class, 4 lanes | +800 to +1,200 | |
+| Zicond, 4 lanes | +100 |  |
+| Zfinx compares, min/max, sign injection, class, 4 lanes | +800 to +1,200 |  |
 | Zmmul high half, 4 lanes | +200 | and 4 more DSPs (75 of 156 used) |
 | `FEXP2`, `FLOG2` tables and interpolation | +600 to +1,200 | shared unit; `FSRGB` removed (−) |
 | sRGB decode and encode in the tile path | +300 to +600 | the slot-41 table goes |
-| Byte and halfword loads, address adder | +300 | |
-| Atomic unit | +500 to +800 | |
-| Base and limit | +150 | |
+| Byte and halfword loads, address adder | +300 |  |
+| Atomic unit | +500 to +800 |  |
+| Base and limit | +150 |  |
 | Address-tagged descriptor cache | +400 to +800 | replaces the index-tagged one |
 | `QBALLOT`, `QSHUF` | +400 | generalizes the DDX/DDY mux |
 | **Total** | **+4,500 to +8,000** | before the pipeline (B9) |

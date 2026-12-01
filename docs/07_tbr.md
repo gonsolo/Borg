@@ -34,11 +34,13 @@ many triangles overlap that tile. Depth testing is free (on-chip).
 
 ## Architecture and Data Flow
 
-The fully autonomous TBR architecture heavily leverages external DRAM, while keeping depth-testing and pixel blending strictly on-chip.
+The fully autonomous TBR architecture heavily leverages external DRAM, while keeping depth-testing
+and pixel blending strictly on-chip.
 
 ### 1. Timing & Data Flow (Sequence)
 
-This shows the step-by-step order of operations over time. Notice how heavily the GPU relies on DRAM during Phases 1 and 2.
+This shows the step-by-step order of operations over time. Notice how heavily the GPU relies on DRAM
+during Phases 1 and 2.
 
 ```mermaid
 sequenceDiagram
@@ -143,13 +145,20 @@ graph TD
 ```
 
 **Legend of Components:**
-- **CPU (Phase 0 Only)**: The host processor that sets up 3D data and triggers the GPU. Once triggered, the CPU goes to sleep.
-- **SEQ (BorgSequencer, Phases 1-3)**: The master GPU hardware FSM that fetches memory and orchestrates the autonomous rendering passes.
-- **VSH (Vertex Shader)**: Executes `BorgCore` (the Borg FP16 FMA shader processor) to transform 3D vertices into 2D screen coordinates.
-- **BINNER (BorgBinner)**: Determines which 4x4 tiles a triangle overlaps and updates DRAM bin lists.
-- **RAST (Rasterizer)**: Evaluates edge equations for 16 pixels concurrently to determine triangle inclusion.
-- **TEXU (BorgSampler)**: Samples a texture through its descriptor for a shader's `TEX` instruction: fetches, decodes and filters texels from DRAM ([Texture Unit](B2_texture_unit.md)).
-- **TBUF (BorgTileBuffer)**: On-chip SRAM holding the current 4x4 tile's Color and Z values for fast blending.
+- **CPU (Phase 0 Only)**: The host processor that sets up 3D data and triggers the GPU. Once
+  triggered, the CPU goes to sleep.
+- **SEQ (BorgSequencer, Phases 1-3)**: The master GPU hardware FSM that fetches memory and
+  orchestrates the autonomous rendering passes.
+- **VSH (Vertex Shader)**: Executes `BorgCore` (the Borg FP16 FMA shader processor) to transform 3D
+  vertices into 2D screen coordinates.
+- **BINNER (BorgBinner)**: Determines which 4x4 tiles a triangle overlaps and updates DRAM bin
+  lists.
+- **RAST (Rasterizer)**: Evaluates edge equations for 16 pixels concurrently to determine triangle
+  inclusion.
+- **TEXU (BorgSampler)**: Samples a texture through its descriptor for a shader's `TEX` instruction:
+  fetches, decodes and filters texels from DRAM ([Texture Unit](B2_texture_unit.md)).
+- **TBUF (BorgTileBuffer)**: On-chip SRAM holding the current 4x4 tile's Color and Z values for fast
+  blending.
 - **FLUSH (BorgTileFlusher)**: Bursts the finished 16 pixels from TBUF to the DRAM framebuffer.
 
 ## Memory Layout
@@ -185,7 +194,7 @@ sLoadShader → sLoadMVP → sLoadVert → sRunVert (×3 vertices)
 ```
 
 | State | What happens |
-| --- | --- |
+|---|---|
 | `sRunVert` | Vertex shader: NDC → screen-space position (×3 vertices) |
 | `sRunSetup` | Setup shader: edge vectors, signed area, inv_area |
 | `sLoadBBox` | DMA-read the per-triangle `has_uvs` flag from descriptor+168; bounding box is computed from GPU clipRegs in `sWaitVert` |
@@ -229,7 +238,8 @@ sStartPass2 → sReadBinCount → sClearTile
   └─ sReadBinEntry → sWaitBinEntry → sLoadTriSetup → sEnqueueTile
        → sIteratePixels → sWaitRast → sNextBinTri → (loop or sWaitFlush)
 ```
-(sWaitBinCount is kept in the state enum to avoid renumbering but is a dead state; data is captured in sReadBinCount.)
+(sWaitBinCount is kept in the state enum to avoid renumbering but is a dead state; data is captured
+in sReadBinCount.)
 
 **Empty tiles** (binTriCount == 0) skip the inner triangle loop entirely and flush
 the clear-filled tile buffer directly. No stale data from a previous frame is ever
@@ -242,7 +252,7 @@ reload cost from Step 31.
 ## Sequencer FSM State Count
 
 | Step | States added | Total |
-| --- | --- | --- |
+|---|---|---|
 | 29: Vertex sequencer | sIdle … sWaitSetup (10) + sLoadMVP (11) | 11 |
 | 29.3: Uniform staging | sStageUniforms | 12 |
 | 31.2: Shader reload | sLoadRastShader, sLoadFragShader | 14 |
@@ -256,7 +266,7 @@ reload cost from Step 31.
 ![BorgSequencer FSM](seq_diagram.svg)
 
 | State | Pass | Description |
-| --- | --- | --- |
+|---|---|---|
 | `sIdle` | Pass 1 | Wait for MMIO trigger to begin rendering. |
 | `sLoadShader` | Pass 1 | Load vertex shader binary from DRAM into IMEM via DMA |
 | `sWaitDMA` | Pass 1 | Wait for DMA transfer to complete |

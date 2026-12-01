@@ -1,6 +1,11 @@
 # borgc design notes
 
-Explanations that used to sit as comments in `mesa/src/borg/compiler/`, moved here verbatim. They predate the end of ISA v1 in borgc (November 2026): where they speak of window words, the pool, `FSTEP`, `ISEQ`, `IADD`-style names or role registers, borgc no longer has them. Each note names the function it was in and the code line it stood above; line numbers refer to mesa commit `5228f48941f`. The files have been split and reorganised since; [The Shader Compiler](02_compiler.md) has the current layout.
+Explanations that used to sit as comments in `mesa/src/borg/compiler/`, moved here verbatim. They
+predate the end of ISA v1 in borgc (November 2026): where they speak of window words, the pool,
+`FSTEP`, `ISEQ`, `IADD`-style names or role registers, borgc no longer has them. Each note names the
+function it was in and the code line it stood above; line numbers refer to mesa commit
+`5228f48941f`. The files have been split and reorganised since; [The Shader
+Compiler](02_compiler.md) has the current layout.
 
 
 ## lib.rs
@@ -21,7 +26,8 @@ is lowering the UBO/I-O intrinsics to the firmware's uniform model and real
 register allocation + .borg emission.
 
 
-**line 40, in `(file level)`, above `fn packed_layout(flags: Flags) -> (u32, Vec<(usize, u32, u32)>) {`**
+**line 40, in `(file level)`, above `fn packed_layout(flags: Flags) -> (u32, Vec<(usize, u32, u32)>)
+{`**
 
 One selected Borg instruction in virtual-register form (pre-register-alloc).
 `dst`/`srcs` are NIR SSA indices used directly as virtual registers; `swz` is
@@ -176,7 +182,8 @@ Returns the instruction count (0 on null/empty shader).
 `out_buf` must point to at least `buf_cap` writable bytes (or be null).
 
 
-**line 308, in `borgc_compile_nir`, above `let key = if !nir.is_null() && env::var("BORGC_CORPUS_DIR").is_ok() {`**
+**line 308, in `borgc_compile_nir`, above `let key = if !nir.is_null() &&
+env::var("BORGC_CORPUS_DIR").is_ok() {`**
 
 A shader borgc cannot handle trips an assert; unwinding out of an extern "C"
 function aborts the whole process, so turn it into "no blob" (the same outcome
@@ -295,7 +302,8 @@ via MMIO" -- a different delivery channel from "word in memory."
 gl_varying_slot: VAR0=texcoord, VAR1=frag_pos (Mesa enum: VAR0 = 32).
 
 
-**line 477, in `compile_nir_inner`, above `let frag_alpha = env::var("BORGC_FRAG_ALPHA").is_ok() || (is_fragment && flags.alpha_outpu`**
+**line 477, in `compile_nir_inner`, above `let frag_alpha = env::var("BORGC_FRAG_ALPHA").is_ok() ||
+(is_fragment && flags.alpha_outpu`**
 
 --- Draw front end (docs/B1_geometry_front_end.md), gated behind an env
 var so the legacy path -- and every shader compiled against it, incl.
@@ -344,7 +352,8 @@ constant-register budget -- pinning each of the 16 word indices on its
 own does not fit (see git history).
 
 
-**line 521, in `compile_nir_inner`, above `let mut cf_marks: std::collections::HashMap<usize, Vec<CfMark>> =`**
+**line 521, in `compile_nir_inner`, above `let mut cf_marks: std::collections::HashMap<usize,
+Vec<CfMark>> =`**
 
 Control-flow markers, collected from the CF tree so this flat block
 walk can splice them in at the right seams. Must be here rather than
@@ -352,7 +361,8 @@ in the I/O pass below: the marks are instructions and have to
 interleave with selection's output, not land after all of it.
 
 
-**line 537, in `compile_nir_inner`, above `let mut reg_vregs: HashMap<u32, Vec<u32>> = HashMap::new();`**
+**line 537, in `compile_nir_inner`, above `let mut reg_vregs: HashMap<u32, Vec<u32>> =
+HashMap::new();`**
 
 Phis arrive as registers: borg_nir_passes.c runs nir_convert_from_ssa, so an `if`'s
 merge is a decl_reg, a store_reg at the end of each arm and a load_reg after. Under an
@@ -360,7 +370,8 @@ execution mask both arms run and the mask decides whose write lands, so every
 store_reg is a masked copy (FMOV) into the register's virtual registers.
 
 
-**line 543, in `compile_nir_inner`, above `if let Some(ms) = cf_marks.get(&(block as *const nir_block as usize)) {`**
+**line 543, in `compile_nir_inner`, above `if let Some(ms) = cf_marks.get(&(block as *const
+nir_block as usize)) {`**
 
 Emitted before the block's own instructions, which is what makes
 EXPUSH gate the `then` body and EXPOP land after the `if` rather
@@ -435,7 +446,8 @@ Fragment colour uFragColor (vec4) → r26/27/28 rgb,
 plus r24 alpha when the blend path is in use.
 
 
-**line 703, in `compile_nir_inner`, above `let srgb = cx.sel.prog.iter().any(|i| i.mnem == "FSRGB");`**
+**line 703, in `compile_nir_inner`, above `let srgb = cx.sel.prog.iter().any(|i| i.mnem ==
+"FSRGB");`**
 
 fpow/fge only vanish into the sRGB idiom (FSRGB); any other cx.skipped op is a missing lowering.
 
@@ -443,7 +455,8 @@ fpow/fge only vanish into the sRGB idiom (FSRGB); any other cx.skipped op is a m
 **line 711, in `compile_nir_inner`, above `let ctl_bits = (1u32 << 16) | (128 + 16);`**
 
 Point expansion: this vertex is a corner of the point's quad; the corner's clip-space
-offset (slot 16: x y, then the point coordinate u v), times gl_PointSize, times w, moves it from the point's centre.
+offset (slot 16: x y, then the point coordinate u v), times gl_PointSize, times w, moves it from the
+point's centre.
 
 
 **line 786, in `compile_nir_inner`, above `let n = flags.target_count();`**
@@ -466,12 +479,13 @@ word w of the texel is r26 (w = 0), r27 (w = 1); a RAW128 texel renders in two s
 
 **line 945, in `compile_nir_inner`, above `macro_rules! i {`**
 
-R16G16_SFLOAT (RAW32; with bit 0x20 R16_SFLOAT, RAW16): r26 = F2H(r) | F2H(g) << 16. F2H rounds to nearest even,
-overflows to Inf and flushes results below 2^-14 to zero; H2F widens the low 16 bits exactly (a half denormal reads
-as zero). Both are the `Fp16Fp32` functions of the RTL. A blend reads the destination once per shader (TLD, then H2F
-per channel) and the whole pack is one F2H per channel. Before F2H/H2F (2026-10-14) the conversions were about 30
-integer instructions and 13 constants per channel, which overflowed the 11-word window and the registers of the
-RGBA16F blend shaders.
+R16G16_SFLOAT (RAW32; with bit 0x20 R16_SFLOAT, RAW16): r26 = F2H(r) | F2H(g) << 16. F2H rounds to
+nearest even, overflows to Inf and flushes results below 2^-14 to zero; H2F widens the low 16 bits
+exactly (a half denormal reads as zero). Both are the `Fp16Fp32` functions of the RTL. A blend reads
+the destination once per shader (TLD, then H2F per channel) and the whole pack is one F2H per
+channel. Before F2H/H2F (2026-10-14) the conversions were about 30 integer instructions and 13
+constants per channel, which overflowed the 11-word window and the registers of the RGBA16F blend
+shaders.
 
 
 **line 1015, in `compile_nir_inner`, above `let (mut p, mut pc) = cx.outs.frag[3].unwrap();`**
@@ -486,7 +500,8 @@ the uniform window -- has no register to hand to the output stage: copy it with 
 (rs1 may be a uniform).
 
 
-**line 1053, in `compile_nir_inner`, above `if cx.tex_dsts.contains(&v) || cx.fattr_dsts.contains(&v) {`**
+**line 1053, in `compile_nir_inner`, above `if cx.tex_dsts.contains(&v) ||
+cx.fattr_dsts.contains(&v) {`**
 
 A register is copied bit for bit (IOR): FMOV turns an integer that looks like a NaN into 0x7FC00000.
 
@@ -510,7 +525,8 @@ time from vertex-attribute slot FRAG_POOL_SLOT, which the driver points at the p
 and the 1 the index steps by.
 
 
-**line 1169, in `compile_nir_inner`, above `let is_pool = |v: &u32, ubo: &HashMap<u32, Ubo>| match ubo.get(v) {`**
+**line 1169, in `compile_nir_inner`, above `let is_pool = |v: &u32, ubo: &HashMap<u32, Ubo>| match
+ubo.get(v) {`**
 
 A group of four is fetched just before its first use, so a constant holds a register
 only while it is needed: the pool is ordered by first use.
@@ -553,7 +569,8 @@ its own homogeneous divide from, so reserving r4 there would only
 shrink its register pool for nothing.
 
 
-**line 1321, in `compile_nir_inner`, above `extra_reserved.extend_from_slice(&cx.cp.regs[..cx.cp.count]);`**
+**line 1321, in `compile_nir_inner`, above
+`extra_reserved.extend_from_slice(&cx.cp.regs[..cx.cp.count]);`**
 
 Only the cx.cp.regs prefix actually pinned (cx.cp.count) --
 reserving the whole 12-register pool regardless of use starved the
@@ -572,7 +589,8 @@ Fragment: colour → r26/27/28; edge-function attrs occupy r0/r1/r2; the
 TEX result occupies a fixed 4-reg block r20..r23.
 
 
-**line 1336, in `compile_nir_inner`, above `forced.insert(*def, if c == 3 { 24 } else { 26 + c as u8 });`**
+**line 1336, in `compile_nir_inner`, above `forced.insert(*def, if c == 3 { 24 } else { 26 + c as u8
+});`**
 
 Alpha is r24, not r29 -- r29 is the interpolated depth
 output, so the naive 26+c would collide with it.
@@ -587,7 +605,8 @@ same 3-register slot rather than leaving it to the general pool
 (which has no idea the hardware write spans 3 registers).
 
 
-**line 1355, in `compile_nir_inner`, above `extra_reserved.extend_from_slice(&[4, 21, 22, 23, 25, 26, 27, 28, 29]);   // r25 is the ki`**
+**line 1355, in `compile_nir_inner`, above `extra_reserved.extend_from_slice(&[4, 21, 22, 23, 25,
+26, 27, 28, 29]);   // r25 is the ki`**
 
 r4 (unused by a fragment shader, but reserved here too -- matching
 every existing fragment compile's register assignment exactly,
@@ -598,7 +617,8 @@ full RGBA result block, needed whenever there is a TEX call in
 either mode), r26-29 outputs.
 
 
-**line 1364, in `compile_nir_inner`, above `extra_reserved.extend_from_slice(&[5, 6, 7, 10, 11, 12]);`**
+**line 1364, in `compile_nir_inner`, above `extra_reserved.extend_from_slice(&[5, 6, 7, 10, 11,
+12]);`**
 
 r5-7: the draw front end's perspective-correct barycentrics,
 read directly out of fixed registers by every load_input call
@@ -618,7 +638,8 @@ touches them, using r5-7 directly instead, so reserving them
 there too would shrink its pool for no reason.
 
 
-**line 1383, in `compile_nir_inner`, above `extra_reserved.extend_from_slice(&cx.cp.regs[..cx.cp.count]);`**
+**line 1383, in `compile_nir_inner`, above
+`extra_reserved.extend_from_slice(&cx.cp.regs[..cx.cp.count]);`**
 
 cx.cp.regs[..cx.cp.count]: r17-19(+23), the actually-pinned
 prefix of this shader's constant registers (see cx.cp.regs
@@ -704,7 +725,8 @@ core keeps fetching past the program, which only appears to work in
 simulation because memory after the blob reads as zero (= HALT).
 
 
-**line 1694, in `compile_nir_inner`, above `let outputs: Vec<u8> = if is_vertex && gl_position.is_some() {`**
+**line 1694, in `compile_nir_inner`, above `let outputs: Vec<u8> = if is_vertex &&
+gl_position.is_some() {`**
 
 Serialize the .borg blob (software/borg/borg_spirb.c format). For the
 autonomous TBR sequencer only instrs[] matter — they're uploaded straight to
@@ -770,12 +792,14 @@ A fetch of a 1D texture or texel buffer takes the integer texel in u;
 v is unused, so u is passed twice.
 
 
-**line 95, in `tex`, above `let has_w = !is_fetch && tex.coord_components >= 3 && !is_cube && self.is_fragment && self`**
+**line 95, in `tex`, above `let has_w = !is_fetch && tex.coord_components >= 3 && !is_cube &&
+self.is_fragment && self`**
 
 A third coordinate (3D, 2D array) goes to TEXA as w; a cube's is the compiler's face math.
 
 
-**line 99, in `tex`, above `let ld = srcs.iter().find(|s| s.src_type == nir_tex_src_lod || s.src_type == nir_tex_src_b`**
+**line 99, in `tex`, above `let ld = srcs.iter().find(|s| s.src_type == nir_tex_src_lod ||
+s.src_type == nir_tex_src_b`**
 
 Explicit LOD: TEXA hands this lane's LOD to the TEX after it (w and the
 depth reference are unused for a 2D sample, so r30 stands in for both).
@@ -787,7 +811,8 @@ Control word: operation 1 (fetch) in bits 17:16, texture 0, sampler 0,
 read from the constant window (docs/B2_texture_unit.md).
 
 
-**line 185, in `alu`, above `if self.draw_mode && (matches!(alu.op, nir_op_fadd | nir_op_fmul | nir_op_ffma`**
+**line 185, in `alu`, above `if self.draw_mode && (matches!(alu.op, nir_op_fadd | nir_op_fmul |
+nir_op_ffma`**
 
 A scalar float constant read by float arithmetic has no register of
 its own (the ISA has no immediates): give it a word in the constant
@@ -831,7 +856,8 @@ one term is 1.0, so the sum is a clean 0/1
 and needs no clamp.
 
 
-**line 411, in `alu`, above `nir_op_ieq | nir_op_ine | nir_op_ilt | nir_op_ige | nir_op_ult | nir_op_uge if self.draw_m`**
+**line 411, in `alu`, above `nir_op_ieq | nir_op_ine | nir_op_ilt | nir_op_ige | nir_op_ult |
+nir_op_uge if self.draw_m`**
 
 linearToSrgb idiom → FSRGB: bcsel(fge(knee,x), x·12.92,
 1.055·pow(x,1/2.4)-0.055). Recognised by the linear branch
@@ -859,7 +885,8 @@ Vector-wide quad derivatives → per-component scalar DDX/DDY,
 registered in self.sel.vec_map so reads of the result resolve correctly.
 
 
-**line 606, in `intrinsic`, above `let comps: Vec<(u32, u8)> = raw.into_iter().map(|v| (v, 0u8)).collect();`**
+**line 606, in `intrinsic`, above `let comps: Vec<(u32, u8)> = raw.into_iter().map(|v| (v,
+0u8)).collect();`**
 
 (The FP16 datapath needed DDX scaled by 32 here, because
 |cross(ddx, ddy)|^2 underflowed below FP16's minimum
@@ -889,7 +916,8 @@ wildly too large because the barycentric sum silently used
 vertex 0's value for all three terms.
 
 
-**line 633, in `intrinsic`, above `let base_index = if loc == 25 { self.flags.pntc_base() } else { 4 * loc.wrapping_sub(VARYI`**
+**line 633, in `intrinsic`, above `let base_index = if loc == 25 { self.flags.pntc_base() } else {
+4 * loc.wrapping_sub(VARYI`**
 
 gl_PointCoord (VARYING_SLOT_PNTC): the vertex stage's extra varyings, whose first index
 the driver passes in the option word's top byte.
@@ -903,7 +931,8 @@ the shader computes it barycentrically. Emit the self.weights once
 per component: w0·v0 + w1·v1 + w2·v2 over the per-vertex uniforms.
 
 
-**line 690, in `intrinsic`, above `let var = loc.wrapping_sub(VARYING_SLOT_VAR0); // 0 = texcoord, 1 = frag_pos`**
+**line 690, in `intrinsic`, above `let var = loc.wrapping_sub(VARYING_SLOT_VAR0); // 0 = texcoord,
+1 = frag_pos`**
 
 Per-vertex uniform base per varying (sequencer convention,
 each group stored (v2,v1,v0)): VAR0 texcoord → u13.., VAR1
@@ -964,7 +993,8 @@ becomes rs1 for LOAD, a word INDEX,
 not a shader-visible float value.
 
 
-**line 807, in `intrinsic`, above `else if intr.intrinsic == nir_intrinsic_vulkan_resource_index {`**
+**line 807, in `intrinsic`, above `else if intr.intrinsic == nir_intrinsic_vulkan_resource_index
+{`**
 
 load_ubo/store_output handled in the I/O pass below
 (legacy) or inline here (draw mode).
@@ -1011,7 +1041,8 @@ A line's other endpoint (location + 24): the control word is built from
 the endpoint's own, so the pair costs one window word.
 
 
-**line 961, in `intrinsic`, above `let comp0 = intr.get_const_index(NIR_INTRINSIC_COMPONENT) as u8;`**
+**line 961, in `intrinsic`, above `let comp0 = intr.get_const_index(NIR_INTRINSIC_COMPONENT) as
+u8;`**
 
 The fetch fills a fixed four-register block (see the vertex `forced`
 below); every component a shader uses is copied out of it at once, so
@@ -1094,7 +1125,8 @@ Several colour attachments: FRAG_RESULT_DATA0.. , one value per attachment.
 A constant (a window word) is copied into a register where it is packed.
 
 
-**line 1192, in `intrinsic`, above `let desc = if self.flags.packed() && !self.flags.multi_target() {`**
+**line 1192, in `intrinsic`, above `let desc = if self.flags.packed() && !self.flags.multi_target()
+{`**
 
 The destination pixel as floats (nir_lower_blend's fb fetch): `TLD` returns the
 attachment's word, unpacked here by the same description the pack block uses.
@@ -1135,7 +1167,8 @@ Fragment transcendentals — now real Borg HW ops. (ddx/ddy are NIR
 intrinsics, handled in the intrinsic selection path, not here.)
 
 
-**line 56, in `borg_isel`, above `nir_op_i2i16 | nir_op_i2i32 | nir_op_u2u16 | nir_op_u2u32 => Some("mov"),`**
+**line 56, in `borg_isel`, above `nir_op_i2i16 | nir_op_i2i32 | nir_op_u2u16 | nir_op_u2u32 =>
+Some("mov"),`**
 
 Integer↔int bit-size conversions are register copies: a GPR holds
 the full datapath word either way.
@@ -1150,7 +1183,8 @@ IR-to-IR optimization passes over the selected Vec<BorgInstr> program, run
 after instruction selection and before register allocation.
 
 
-**line 10, in `(file level)`, above `pub(crate) fn dce(prog: &mut Vec<BorgInstr>, out_roots: &[u32]) {`**
+**line 10, in `(file level)`, above `pub(crate) fn dce(prog: &mut Vec<BorgInstr>, out_roots: &[u32])
+{`**
 
 Dead-code elimination. Because every load_ubo is pinned to a fixed uniform,
 the UBO byte-offset arithmetic (iadd/ishl from gl_VertexIndex, descriptor
@@ -1170,7 +1204,8 @@ Their sources are live too, or the condition feeding EXPUSH would be
 dropped in turn.
 
 
-**line 56, in `dce`, above `pub(crate) fn schedule_for_pressure(prog: &mut Vec<BorgInstr>, out_roots: &[u32]) {`**
+**line 56, in `dce`, above `pub(crate) fn schedule_for_pressure(prog: &mut Vec<BorgInstr>,
+out_roots: &[u32]) {`**
 
 List-schedule `prog` to reduce peak register pressure, without changing
 what it computes. Runs after DCE and FMADD fusion, right before
@@ -1198,13 +1233,15 @@ reserving even 3 more (for the paired fragment shader's own pinned
 constants, a separate bug) caused real spills.
 
 
-**line 83, in `schedule_for_pressure`, above `let mut runs: Vec<(Vec<BorgInstr>, Option<BorgInstr>)> = Vec::new();`**
+**line 83, in `schedule_for_pressure`, above `let mut runs: Vec<(Vec<BorgInstr>,
+Option<BorgInstr>)> = Vec::new();`**
 
 Split into maximal side-effect-free runs, each followed by the
 side-effecting instruction (if any) that ended it.
 
 
-**line 89, in `schedule_for_pressure`, above `if instr.dst == crate::NO_DST || instr.mnem == "TEX" || instr.mnem == "FATTR" {`**
+**line 89, in `schedule_for_pressure`, above `if instr.dst == crate::NO_DST || instr.mnem ==
+"TEX" || instr.mnem == "FATTR" {`**
 
 A TEX fills a fixed register block: nothing may move across it. Every FATTR fills
 the same three registers, so the same holds for it.
@@ -1250,7 +1287,8 @@ starting the next keeps its own scratch registers alive for less
 total time than interleaving all four at once would.
 
 
-**line 183, in `schedule_run`, above `let produces = i32::from(remaining_uses.get(&instr.dst).copied().unwrap_or(0) > 0);`**
+**line 183, in `schedule_run`, above `let produces =
+i32::from(remaining_uses.get(&instr.dst).copied().unwrap_or(0) > 0);`**
 
 1 if this instruction's own result survives past it, 0 if
 this was its last remaining use too (dead on arrival).
@@ -1264,14 +1302,16 @@ is used only here back into FMADD(d, a*b + c). Halves the matrix-multiply op
 count — both faster and necessary to fit SPIRB_MAX_INSTRS (72).
 
 
-**line 262, in `fuse_fmadd`, above `let n_uniform = [a, b, c].iter().filter(|&&s| uniform_like(s)).count();`**
+**line 262, in `fuse_fmadd`, above `let n_uniform = [a, b, c].iter().filter(|&&s|
+uniform_like(s)).count();`**
 
 An instruction reads at most one uniform operand (funct3
 selects the slot); a second one would be left as r0 in the
 encoding. x * u20 + u24 therefore stays a FMUL and a FADD.
 
 
-**line 293, in `fuse_fmadd`, above `pub(crate) fn classify_uniform(prog: &[BorgInstr], roots: &HashSet<u32>) -> HashSet<u32> {`**
+**line 293, in `fuse_fmadd`, above `pub(crate) fn classify_uniform(prog: &[BorgInstr], roots:
+&HashSet<u32>) -> HashSet<u32> {`**
 
 Which values are "primitive-uniform" — constant for the whole triangle,
 safe to compute once in the setup stage instead of once per fragment.
@@ -1356,7 +1396,8 @@ Instruction encoding and blob serialization: turns a fully register-allocated
 Vec<BorgInstr> word list into the .borg blob bytes the firmware loads.
 
 
-**line 7, in `(file level)`, above `pub(crate) fn emit_blob(words: &[u32], outputs: &[u8], consts: &[(u8, u32)],`**
+**line 7, in `(file level)`, above `pub(crate) fn emit_blob(words: &[u32], outputs: &[u8], consts:
+&[(u8, u32)],`**
 
 Serialize a Borg shader to the .borg blob format parsed by spirb_parse()
 (software/borg/borg_spirb.c, docs/spirb.md): a 6-byte header
@@ -1380,7 +1421,8 @@ records), num_window, the constant window's u-indices, then their LE
 u32 values. A legacy compile passes None and its bytes are unchanged.
 
 
-**line 59, in `emit_blob`, above `pub(crate) fn encode(mnem: &str, rd: u8, rs1: u8, rs2: u8, rs3: u8, funct3: u32) -> Option`**
+**line 59, in `emit_blob`, above `pub(crate) fn encode(mnem: &str, rd: u8, rs1: u8, rs2: u8, rs3:
+u8, funct3: u32) -> Option`**
 
 Encode one Borg instruction to its 32-bit word, through the Op table generated
 from hardware/borg/isa/opcodes (at build time, from mesa's copy). `funct3` selects a
@@ -1414,7 +1456,8 @@ Execution mask. None of these has a destination; EXPUSH reads its
 condition from rs1.
 
 
-**line 120, in `encode`, above `pub(crate) fn encode_sout(rs2: u8, index: u16, funct3: u32) -> Option<u32> {`**
+**line 120, in `encode`, above `pub(crate) fn encode_sout(rs2: u8, index: u16, funct3: u32) ->
+Option<u32> {`**
 
 Encode SOUT (docs/B1_geometry_front_end.md): store `rs2` as the current
 invocation's corner's output component `index`. Separate from [`encode`]
@@ -1423,14 +1466,16 @@ otherwise-unused rs1/rd fields as `(index >> 5)`/`(index & 31)`, not a
 register operand.
 
 
-**line 137, in `encode_sout`, above `pub(crate) fn encode_fattr(rd: u8, index: u16) -> Option<u32> {`**
+**line 137, in `encode_sout`, above `pub(crate) fn encode_fattr(rd: u8, index: u16) -> Option<u32>
+{`**
 
 Encode FATTR (docs/B1_geometry_front_end.md): load component `index`'s
 three per-vertex values into `rd..rd+2`. `index` is packed into rs2/rs1
 the same way [`encode_sout`]'s is.
 
 
-**line 148, in `encode_fattr`, above `pub(crate) fn encode_branch(mnem: &str, rs1: u8, target: u16) -> Option<u32> {`**
+**line 148, in `encode_fattr`, above `pub(crate) fn encode_branch(mnem: &str, rs1: u8, target: u16)
+-> Option<u32> {`**
 
 Encode a conditional branch. Separate from [`encode`] because the target is
 packed into the otherwise-unused rs2 and rd fields as `(target >> 5)` and
@@ -1445,19 +1490,22 @@ divergence here is silent: the shader would execute a different opcode
 rather than fail to load, so the funct7 bases are pinned explicitly.
 
 
-**line 174, in `blob_constants_are_raw_little_endian_words`, above `let b = emit_blob(&[0], &[], &[(17, 1.0f32.to_bits()), (23, 9)], None);`**
+**line 174, in `blob_constants_are_raw_little_endian_words`, above
+`let b = emit_blob(&[0], &[], &[(17, 1.0f32.to_bits()), (23, 9)], None);`**
 
 A constant reaches its GPR unchanged, so the blob must carry the
 FP32 bits themselves: 1.0f = 0x3F800000, not an FP16 0x3C00.
 
 
-**line 186, in `blob_carries_the_draw_extension`, above `let b = emit_blob(&[0], &[], &[], Some((7, &[(25, 4), (26, 160)])));`**
+**line 186, in `blob_carries_the_draw_extension`, above
+`let b = emit_blob(&[0], &[], &[], Some((7, &[(25, 4), (26, 160)])));`**
 
 A draw-mode vertex shader: 7 varying components and two window
 constants (u25 = 4, u26 = 160), after const_vals.
 
 
-**line 213, in `sout_and_fattr_split_the_index_over_two_5_bit_fields`, above `let s = encode_sout(9, 515, 2).unwrap();`**
+**line 213, in `sout_and_fattr_split_the_index_over_two_5_bit_fields`, above
+`let s = encode_sout(9, 515, 2).unwrap();`**
 
 index = 515 = 0b10000_00011: high 5 bits 0b10000 = 16 in
 rs1(SOUT)/rs2(FATTR), low 5 bits 0b00011 = 3 in rd(SOUT)/rs1(FATTR)
@@ -1465,13 +1513,15 @@ rs1(SOUT)/rs2(FATTR), low 5 bits 0b00011 = 3 in rd(SOUT)/rs1(FATTR)
 branch_offset_splits_across_rs2_and_rd).
 
 
-**line 234, in `tex_is_r4_type_funct2_2_with_the_control_word_in_rs3`, above `let w = encode("TEX", 20, 15, 7, 9, 0).unwrap();`**
+**line 234, in `tex_is_r4_type_funct2_2_with_the_control_word_in_rs3`, above
+`let w = encode("TEX", 20, 15, 7, 9, 0).unwrap();`**
 
 Instructions.encodeR4Type(rs3, FUNCT2_TEX = 2, rs2, rs1, rd): the
 opcode's FMA bit, funct2 at 26:25, rs3 at 31:27.
 
 
-**line 253, in `store_and_mask_ops_leave_no_destination`, above `assert_eq!((encode("STORE", 31, 5, 7, 0, 0).unwrap() >> 7) & 0x1F, 0);`**
+**line 253, in `store_and_mask_ops_leave_no_destination`, above
+`assert_eq!((encode("STORE", 31, 5, 7, 0, 0).unwrap() >> 7) & 0x1F, 0);`**
 
 rd carries no meaning for these; a stray value there would name a
 register the hardware does not write but a reader would believe.
@@ -1535,7 +1585,8 @@ the window past the buffer and copies back only the buffer's bytes, so an out-of
 load reads zero and an out-of-range store is discarded; neither reaches another buffer.
 
 
-**line 333, in `compile`, above `em.op("IADD", rd, PHYS + 29 + c as u32, PHYS + WG_BASE_REG + c as u32, 1);`**
+**line 333, in `compile`, above `em.op("IADD", rd, PHYS + 29 + c as u32, PHYS + WG_BASE_REG + c as
+u32, 1);`**
 
 IADD rd, u(29+c), r(12+c) with funct3 = 1: rs1 is the uniform operand;
 r12-r14 hold the grid origin (0 unless the driver split the dispatch).

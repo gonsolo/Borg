@@ -51,7 +51,7 @@ loads sunk to their uses.
 ## The modules
 
 | Step | Modules |
-|------|---------|
+|---|---|
 | Entry, IR | `lib.rs` (vertex and fragment entry), `ir.rs` (`BorgInstr`, `Mnem`, `Program`, the `Comp` alias for a value's component), `state.rs` (`ShaderState`, `Selection`, and `Selector`, selection's own state), `config.rs` (environment, the driver's option word) |
 | Survey | `survey.rs` |
 | Selection | `select.rs`, `isel.rs` (one-opcode ops), `phis.rs` (phi webs), `cf.rs` (control-flow markers) |
