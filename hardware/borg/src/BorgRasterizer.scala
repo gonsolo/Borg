@@ -9,6 +9,8 @@ import chisel3.util._
 /** Composes BorgIterator (walks a command's 4x4 tile) and BorgShaderDispatcher
   * (per-pixel shader runs), and tests the scissor per lane. */
 class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
+  val traceQuads = Output(UInt(4.W))
+  val traceEmpty = Output(UInt(4.W))
   val cmdPop      = Flipped(Decoupled(new BorgCommand(cfg.coordWidth)))
 
   // MMIO write to BORG_ITER.
@@ -98,6 +100,7 @@ class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   iterator.io.phaseIdle := dispatcher.io.idle || (cfg.quadSlots > 1).B
 
   dispatcher.io.pixelReady     := iterator.io.pixelReady
+  io.traceQuads := dispatcher.io.traceQuads; io.traceEmpty := dispatcher.io.traceEmpty
   dispatcher.io.shaderTileIndex := iterator.io.shaderTileIndex
   dispatcher.io.shaderIter     := iterator.io.shaderIter
   dispatcher.io.csrWrite       <> io.csrWrite

@@ -48,7 +48,10 @@ public:
   enum { T_BUSY, T_CORE, T_FLUSH, T_DMA, T_MEM, T_ISSUED, T_WREG, T_WBRANCH, T_WDRAIN, T_WEMPTY,
          T_WUNIT,
          T_ACT0, T_ISS0 = T_ACT0 + 4, T_TEXREQ = T_ISS0 + 4, T_TEX1, T_COUNTS = T_TEX1 + 8 };
-  struct TimelineRec { uint64_t cycle; uint16_t n[T_COUNTS]; uint32_t fsm, tile, draw; };
+  // quads, empty: in the struct's former padding, so older recordings read them as 0.
+  struct TimelineRec {
+    uint64_t cycle; uint16_t n[T_COUNTS]; uint32_t fsm, tile, draw; uint16_t quads, empty;
+  };
   FILE *tl = nullptr;
   uint32_t tl_window = 64, tl_left = 0;
   TimelineRec tl_rec{};
@@ -228,6 +231,8 @@ private:
     auto &n = tl_rec.n;
     const uint32_t is = v.trace_issue, fsm = v.trace_fsm;
     n[T_BUSY] += v.trace_busy;
+    tl_rec.quads += v.trace_quads;
+    tl_rec.empty += v.trace_empty;
     n[T_CORE] += fsm >> 22 & 1;
     n[T_FLUSH] += fsm >> 21 & 1;
     n[T_DMA] += fsm >> 20 & 1;

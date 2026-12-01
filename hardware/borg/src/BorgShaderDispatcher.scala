@@ -7,6 +7,9 @@ import chisel3._
 import chisel3.util._
 
 class BorgShaderDispatcherIO(val cfg: BorgConfig) extends Bundle {
+  // For the direct simulator's timeline: quads entering the edge test, and those leaving it empty.
+  val traceQuads = Output(UInt(4.W))
+  val traceEmpty = Output(UInt(4.W))
   val pixelReady      = Input(Bool())                                   // a new quad, one cycle
   // The iterator's quad from the cycle after pixelReady: each lane's tile slot and position.
   val shaderTileIndex = Input(Vec(cfg.fragLanes, UInt(4.W)))
@@ -193,6 +196,9 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   val fragReq = WireDefault(VecInit(Seq.fill(S)(false.B)))
   val dstReq  = WireDefault(VecInit(Seq.fill(S)(false.B)))
   val lateReq = WireDefault(VecInit(Seq.fill(S)(false.B)))
+  private val leftEmpty = WireDefault(VecInit(Seq.fill(S)(false.B)))
+  io.traceQuads := io.pixelReady
+  io.traceEmpty := PopCount(leftEmpty)
 
   when(io.pixelReady) {
     cov.clear(newSlot)
@@ -215,6 +221,7 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
       }.otherwise {
         phase(q) := sIdle
       }
+      leftEmpty(q) := !cov.at(q.U).anyInside
     }
     when(phase(q) === sFrag && finished) { lateReq(q) := true.B }
     when(phase(q) === sDstQ)   { dstReq(q) := true.B }

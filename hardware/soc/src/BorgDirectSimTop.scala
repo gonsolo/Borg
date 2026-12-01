@@ -41,6 +41,8 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   val trace_busy  = IO(Output(Bool()))
   val trace_tile  = IO(Output(UInt(32.W)))
   val trace_draw  = IO(Output(UInt(32.W)))
+  val trace_quads = IO(Output(UInt(4.W)))
+  val trace_empty = IO(Output(UInt(4.W)))
 
   val b = withClockAndReset(clk, !rst_n) { Module(new Borg(cfg)) }
 
@@ -49,6 +51,8 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   trace_busy  := b.trace.busy
   trace_tile  := b.trace.tile
   trace_draw  := b.trace.draw
+  trace_quads := b.trace.quads
+  trace_empty := b.trace.empty
 
   b.io.mmio.req.valid       := mmio_req_valid
   mmio_req_ready            := b.io.mmio.req.ready

@@ -18,6 +18,8 @@ class BorgTraceIO extends Bundle {
   val busy  = Bool()       // the sequencer runs a list or draw
   val tile  = UInt(32.W)
   val draw  = UInt(32.W)
+  val quads = UInt(4.W)    // quads entering the edge test
+  val empty = UInt(4.W)    // quads leaving it with no lane inside
 }
 
 class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
@@ -224,6 +226,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     trace.busy  := running
     trace.tile  := sequencer.io.traceTile
     trace.draw  := sequencer.io.traceDraw
+    trace.quads := rast.io.traceQuads
+    trace.empty := rast.io.traceEmpty
   }
 
   private def wireBus(): Unit = {
