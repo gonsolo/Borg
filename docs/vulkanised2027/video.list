@@ -26,7 +26,7 @@ anim      build/anim/videos/part2/1080p30/Requirements.mp4  29.600000
 anim      build/anim/videos/part2/1080p30/Compute.mp4  33.033333
 anim      build/anim/videos/part2/1080p30/Quads.mp4  27.000000
 shot      build/vim/07_quads.mp4  8
-anim      build/anim/videos/part2/1080p30/Descriptors.mp4  28.391536
+anim      build/anim/videos/part2/1080p30/Descriptors.mp4  28.392188
 anim      build/anim/videos/part2/1080p30/DrawFrontEnd.mp4  44.498698
 # 3. A driver and compiler for 32 registers
 12        -  5
@@ -40,8 +40,8 @@ anim      build/anim/videos/part3/1080p30/OneHeap.mp4  37.333333
 anim      build/anim/videos/part4/1080p30/Simulator.mp4  28.033333
 anim      build/anim/videos/part4/1080p30/Board.mp4  49.300000
 shot      build/vim/15_cts.mp4  8
-anim      build/anim/videos/part4/1080p30/Throughput.mp4  39.665365
-anim      build/anim/videos/part4/1080p30/Bugs.mp4  71.066667
+anim      build/anim/videos/part4/1080p30/Throughput.mp4  41.265365
+anim      build/anim/videos/part4/1080p30/Bugs.mp4  69.400000
 # 5. Lessons and what is next
 24        -  4
 anim      build/anim/videos/part5/1080p30/Lessons.mp4  63.464063
