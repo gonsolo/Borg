@@ -48,7 +48,8 @@ object BorgExpLogTests extends TestSuite {
         utest.assert(ok)
         if (!(x >= 0.5f && x <= 2f)) worst = worst max err / ulp(ref)
       }
-      println(f"  flog2: ${xs.size} inputs, worst ${worst}%.2f ULP outside [0.5, 2]; log2(1) = ${got(0)}, log2(1024) = ${got(4)}")
+      println(f"  flog2: ${xs.size} inputs, worst ${worst}%.2f ULP outside [0.5, 2]; " +
+              f"log2(1) = ${got(0)}, log2(1024) = ${got(4)}")
       utest.assert(got(0) == 0f && got(1) == 1f && got(2) == -1f && got(4) == 10f)
     }
 

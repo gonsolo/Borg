@@ -280,7 +280,8 @@ object BorgBlendTests extends TestSuite {
         // enable gate leaked.
         val got = doBlend(d, enable = false,
           SRC_ALPHA, ONE_MINUS_SRC_ALPHA, OP_ADD, ONE, ZERO, OP_ADD, src, dst)
-        println(f"  out=(${got.r},${got.g},${got.b},${got.a}) src=(${src.r},${src.g},${src.b},${src.a})")
+        println(f"  out=(${got.r},${got.g},${got.b},${got.a}) " +
+                f"src=(${src.r},${src.g},${src.b},${src.a})")
         utest.assert(got == src)
         println("  PASSED")
       }

@@ -144,7 +144,8 @@ object BorgSetupRomTests extends TestSuite {
                             f"tri $n pixel ($x,$y) value $i: $g%.6g vs $ex%.6g")
             }
             if (x == 128 && y == 128)
-              println(f"  tri $n at (128,128): lambda = (${got(5)}%.4f, ${got(6)}%.4f, ${got(7)}%.4f), 1/w = ${got(8)}%.4f, z = ${got(9)}%.4f")
+              println(f"  tri $n at (128,128): lambda = (${got(5)}%.4f, ${got(6)}%.4f, " +
+                      f"${got(7)}%.4f), 1/w = ${got(8)}%.4f, z = ${got(9)}%.4f")
           }
         }
         println("  PASSED")
@@ -181,7 +182,8 @@ object BorgSetupRomTests extends TestSuite {
           val expect = 0.25 + m * slope + r * const
           val got = bitsToFloat(mem.getOrElse(BigInt(recordBase + 4 * Record.DepthOffset),
                                               BigInt(0x7fc00000))).toDouble
-          println(f"  tri $n: m $m%.4g r $r%.3g slope $slope const $const -> $got%.9g (expect $expect%.9g)")
+          println(f"  tri $n: m $m%.4g r $r%.3g slope $slope const $const -> " +
+                  f"$got%.9g (expect $expect%.9g)")
           // The slope term to FP32 rounding of m; the constant term exactly
           // (r is a power of two), to half an ulp of the result.
           Predef.assert(math.abs(got - expect) <= 1e-5 * math.abs(m * slope) + ulp(got.toFloat) / 2,
@@ -295,7 +297,8 @@ object BorgSetupRomTests extends TestSuite {
                           s"tri $n box $box, expected $want")
           Predef.assert(out(Csr.SetupClipped) == 1, s"tri $n setup_clipped")
         }
-        println(f"  ${tris.size} triangles (12 with corners behind the eye): worst plane error $worst%.2e")
+        println(f"  ${tris.size} triangles (12 with corners behind the eye): " +
+                f"worst plane error $worst%.2e")
         println("  PASSED")
       }
     }
@@ -341,7 +344,8 @@ object BorgSetupRomTests extends TestSuite {
             Predef.assert(d <= tol && d >= -1 - tol, s"tri $n box($i) $h, polygon $r")
           }
         }
-        println(f"  48 triangles cut by the near plane, half with reversed depth: box at most $worst%.3f px wider than the polygon's")
+        println("  48 triangles cut by the near plane, half with reversed depth: " +
+                f"box at most $worst%.3f px wider than the polygon's")
         println("  PASSED")
       }
     }

@@ -34,7 +34,8 @@ object FrcpFp32RangeTests extends TestSuite {
           val (rcp, rsq) = run(x)
           val eRcp = math.abs(rcp * x - 1.0)
           val eRsq = math.abs(rsq * rsq * x - 1.0)
-          println(f"  x=$x%-10.3e 1/x=$rcp%-11.4e (rel err $eRcp%.1e)  1/sqrt(x)=$rsq%-11.4e (rel err ${eRsq / 2}%.1e)")
+          println(f"  x=$x%-10.3e 1/x=$rcp%-11.4e (rel err $eRcp%.1e)  1/sqrt(x)=$rsq%-11.4e " +
+                  f"(rel err ${eRsq / 2}%.1e)")
           utest.assert(eRcp < 1.0 / 512)
           utest.assert(eRsq < 2.0 / 512)
         }

@@ -127,7 +127,8 @@ object BorgShaderDispatcherTestsA extends TestSuite {
         val tileG   = d.io.tileWrite.data.g.peek().litValue.toInt
         val tileB   = d.io.tileWrite.data.b.peek().litValue.toInt
         val tileZ   = d.io.tileWrite.data.z.peek().litValue.toInt
-        println(f"  sTileWrite: en=$tileEn, idx=$tileIdx, R=0x${tileR.toHexString}, G=0x${tileG.toHexString}, B=0x${tileB.toHexString}, Z=0x${tileZ.toHexString}")
+        println(f"  sTileWrite: en=$tileEn, idx=$tileIdx, R=0x${tileR.toHexString}, " +
+                f"G=0x${tileG.toHexString}, B=0x${tileB.toHexString}, Z=0x${tileZ.toHexString}")
         utest.assert(tileEn)
         utest.assert(tileIdx == 7)
         utest.assert(tileR == 0x1111)
@@ -306,7 +307,8 @@ object BorgShaderDispatcherTestsA extends TestSuite {
 
         val phaseAfterOutside = d.io.phase.peek().litValue.toInt
         val enAfterOutside    = d.io.tileWrite.en.peek().litToBoolean
-        println(f"  After outside rast done: phase=$phaseAfterOutside (expect IDLE=$PHASE_IDLE), tileWrite.en=$enAfterOutside")
+        println(f"  After outside rast done: phase=$phaseAfterOutside (expect IDLE=$PHASE_IDLE), " +
+                f"tileWrite.en=$enAfterOutside")
         utest.assert(phaseAfterOutside == PHASE_IDLE)
         utest.assert(!enAfterOutside)
         println("  tileWrite.en=false ✓  phase=IDLE ✓")

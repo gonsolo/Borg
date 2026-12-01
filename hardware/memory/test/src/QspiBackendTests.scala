@@ -125,9 +125,11 @@ object QspiBackendTests extends TestSuite {
           dut.clock.step(1)
         }
 
-        Predef.assert(done, s"DRAM write never completed; captured ${nibbles.length} nibbles: ${nibbles.mkString(",")}")
+        Predef.assert(done, s"DRAM write never completed; captured ${nibbles.length} nibbles: " +
+                            s"${nibbles.mkString(",")}")
         Predef.assert(nibbles.length >= 10,
-          s"Expected ≥10 nibbles (2 CMD + 6 ADDR + 2 DATA), got ${nibbles.length}: ${nibbles.mkString(",")}")
+          s"Expected ≥10 nibbles (2 CMD + 6 ADDR + 2 DATA), got ${nibbles.length}: " +
+          s"${nibbles.mkString(",")}")
 
         // CMD = 0x02
         Predef.assert(nibbles(0) == 0x0,
@@ -139,7 +141,8 @@ object QspiBackendTests extends TestSuite {
         val expectedAddr = Seq(0x0, 0x0, 0x0, 0x0, 0x8, 0x4)
         for (i <- expectedAddr.indices) {
           Predef.assert(nibbles(2 + i) == expectedAddr(i),
-            s"ADDR nibble $i: expected 0x${expectedAddr(i).toHexString}, got 0x${nibbles(2 + i).toHexString}")
+            s"ADDR nibble $i: expected 0x${expectedAddr(i).toHexString}, " +
+            s"got 0x${nibbles(2 + i).toHexString}")
         }
 
         // DATA low byte first: 0xCD (0xC, 0xD), then high byte: 0xAB (0xA, 0xB)

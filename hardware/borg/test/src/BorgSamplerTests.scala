@@ -511,7 +511,8 @@ object BorgSamplerTests extends TestSuite {
         sample(d, "implicit 3D", t3, s3, 0L,
                Seq(Lane(u0, v0, w0), Lane(u0 + 0.01f, v0, w0 + 3f / 8),
                Lane(u0, v0 + 0.01f, w0 + 3f / 8), Lane(u0, v0, w0)))
-        println("  explicit and implicit LOD (2D and 3D), nearest and linear mip selection, bias and clamp")
+        println("  explicit and implicit LOD (2D and 3D), " +
+                "nearest and linear mip selection, bias and clamp")
       }
     }
 
@@ -563,7 +564,8 @@ object BorgSamplerTests extends TestSuite {
           val lvl = if (mipLin) lc else ((lc + 127) >> 8) << 8
           val want = Seq(fbits(lvl / 256f), fbits(lam / 256f))
           for (g <- got) if (g.take(2) != want)
-            throw new Exception(s"lod query du $du dv $dv mipLin $mipLin min $minLod: got ${g.take(2).map(bitsf)}, want ${want.map(bitsf)}")
+            throw new Exception(s"lod query du $du dv $dv mipLin $mipLin min $minLod: " +
+                                s"got ${g.take(2).map(bitsf)}, want ${want.map(bitsf)}")
         }
         println("  textureQueryLod: the level and lambda, nearest and linear, min/max LOD clamps")
       }
@@ -663,7 +665,8 @@ object BorgSamplerTests extends TestSuite {
           sample(d, s"cube face $face corners gather uint", cubeU, s,
                  OpGather.toLong << 16, corners, seed = 41)
         }
-        println("  6 faces: every edge and corner filters (and gathers) across into the neighbouring faces")
+        println("  6 faces: every edge and corner filters (and gathers) across " +
+                "into the neighbouring faces")
       }
     }
 
@@ -721,7 +724,8 @@ object BorgSamplerTests extends TestSuite {
                          Lane(0.3f + 1f / 64, 3f))
         sample(d, "1D array LOD", arr,
                Samp(minLin = true, magLin = true, mipLin = true), 0L, quad1d)
-        println("  swizzles (sample, uint, gather), borders on 1- and 2-channel formats, dref clamp, 3D w offset, bias clamp, 1D array LOD")
+        println("  swizzles (sample, uint, gather), borders on 1- and 2-channel formats, " +
+                "dref clamp, 3D w offset, bias clamp, 1D array LOD")
       }
     }
 

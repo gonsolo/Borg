@@ -64,7 +64,8 @@ class BorgTileLoader(val hasDepth: Boolean = true, val hasStencil: Boolean = tru
                      val zBits: Int = 16, val samples: Int = 1) extends Module {
   val io = IO(new BorgTileLoaderIO(hasDepth, hasStencil, zBits, samples))
 
-  val sIdle :: sReadC0 :: sReadC1 :: sReadC2 :: sReadC3 :: sReadZ :: sReadZ1 :: sReadS :: sLookup :: sWrite0 :: sWrite1 :: Nil = Enum(11)
+  val (sIdle :: sReadC0 :: sReadC1 :: sReadC2 :: sReadC3 :: sReadZ :: sReadZ1 :: sReadS ::
+       sLookup :: sWrite0 :: sWrite1 :: Nil) = Enum(11)
   val state = RegInit(sIdle)
 
   val aspects = Reg(new TileLoadAspects)

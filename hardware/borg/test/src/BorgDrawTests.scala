@@ -232,7 +232,8 @@ object BorgDrawTests extends TestSuite {
           if (seen && ((st >> 5) & 1) == 0) cleared = true
         }
       }
-      Predef.assert(cleared, f"render never completed (STATUS 0x${rawRead(borg, BorgGpuRegs.status_offset.litValue.toInt)}%x, " +
+      Predef.assert(cleared, "render never completed " +
+        f"(STATUS 0x${rawRead(borg, BorgGpuRegs.status_offset.litValue.toInt)}%x, " +
         f"SEQ_TRIGGER 0x${rawRead(borg, BorgGpuRegs.seq_trigger_offset.litValue.toInt)}%x)")
       rawRead(borg, BorgGpuRegs.occ_count_offset.litValue.toInt)
     }
@@ -282,7 +283,8 @@ object BorgDrawTests extends TestSuite {
                     f"pixel ($x,$y): ($hr,$hg,$hb) vs (${r * 255}%.1f, ${g * 255}%.1f, 0)")
       checked += 1
     }
-    println(s"  $checked fully covered pixels match the perspective-correct reference (worst ${worst}/255)")
+    println(s"  $checked fully covered pixels match the perspective-correct " +
+            s"reference (worst ${worst}/255)")
     utest.assert(checked >= 8)
   }
 
@@ -291,7 +293,8 @@ object BorgDrawTests extends TestSuite {
     // z_ndc from -0.6 to 1.2 across the triangle.
     val zCut = Seq(at(0, 0, 1.0, z = -0.6), at(8, 0, 1.0, z = 0.3), at(0, 8, 1.5, z = 1.2))
     val c1 = rig.draw(zCut); val e1 = samplesCovered(zCut)
-    println(s"  depth-clipped: $c1 samples (expect $e1 of ${samplesCovered(zCut.map(_.copy(z = 0.5)))})")
+    println(s"  depth-clipped: $c1 samples " +
+            s"(expect $e1 of ${samplesCovered(zCut.map(_.copy(z = 0.5)))})")
     utest.assert(c1 == e1)
     // One corner behind the eye (w < 0).
     val behind = Seq(V(-0.5, -0.5, 0.2, 1.0, 0, 0), V(0.6, -0.4, 0.3, 1.2, 0, 0),
@@ -317,12 +320,14 @@ object BorgDrawTests extends TestSuite {
     val issue = (0 until 15).map { i =>
       rawWrite(rig.borg, BorgGpuRegs.perf_issue_offset.litValue.toInt, i);
       reg(BorgGpuRegs.perf_issue_offset) }
-    println(f"  $n triangles: ${total / n} cycles each (shader ${shader / n}, issued ${issue(0) / n}, " +
+    println(f"  $n triangles: ${total / n} cycles each " +
+      f"(shader ${shader / n}, issued ${issue(0) / n}, " +
       f"waits: register ${issue(1) / n}, drain ${issue(3) / n}, unit ${issue(5) / n})")
     println(Seq("frag", "vertex", "setup", "raster").zipWithIndex.map { case (k, i) =>
       s"$k ${issue(7 + 2 * i) / n}/${issue(8 + 2 * i) / n}" }.mkString(
           "  issued/cycles per triangle: ", ", ", ""))
-    println(s"  setup ROM ${BorgSetupRom.shortPc} instructions (single sample, no bias), raster ROM ${BorgRasterRom.instructions.size}")
+    println(s"  setup ROM ${BorgSetupRom.shortPc} instructions (single sample, no bias), " +
+            s"raster ROM ${BorgRasterRom.instructions.size}")
     utest.assert(covered > 0)
   }
 
@@ -359,7 +364,8 @@ object BorgDrawTests extends TestSuite {
     val restartStrip =
       rig.draw(quad, topology = 1, indices = Seq(0, 1, 2, 0xFFFF, 2, 1, 3), restart = true)
     val instanced = rig.draw(quad, topology = 1, instances = 2)
-    println(s"  list $list, strip $strip, fan $fan, restart $restartStrip, 2 instances $instanced (expect $full, x2 for instances)")
+    println(s"  list $list, strip $strip, fan $fan, restart $restartStrip, " +
+            s"2 instances $instanced (expect $full, x2 for instances)")
     utest.assert(list == full && strip == full && fan == full && restartStrip == full)
     utest.assert(instanced == 2 * full)
   }
@@ -508,7 +514,8 @@ object BorgDrawTests extends TestSuite {
       if inside(steep, px + 0.5 + ox, py + 0.5 + oy) && zAt(px + 0.5 + ox) < 0.5) yield 1).sum
     val atCentre = (for (py <- 0 until Size; px <- 0 until Size; (ox, oy) <- offsets
       if inside(steep, px + 0.5 + ox, py + 0.5 + oy) && zAt(px + 0.5) < 0.5) yield 1).sum
-    println(s"  steep triangle in front: $got samples (per-sample depth $perSample, depth at the centre would give $atCentre)")
+    println("  steep triangle in front: " +
+            s"$got samples (per-sample depth $perSample, depth at the centre would give $atCentre)")
     utest.assert(got == perSample && perSample != atCentre)
   }
 
@@ -533,7 +540,8 @@ object BorgDrawTests extends TestSuite {
     val expect = (for (py <- 0 until fh; px <- 0 until fw; (ox, oy) <- offsets
       if (px + 0.5 + ox) / 16 + (py + 0.5 + oy) / 8 <= 1) yield 1).sum
     val diff = a.zip(b).count { case (p, q) => p != q }
-    println(s"  16x8 as one 4x2-tile window: $one samples; as two windows: $left + $right (expect $expect); " +
+    println(s"  16x8 as one 4x2-tile window: $one samples; as two windows: " +
+            s"$left + $right (expect $expect); " +
             s"${a.size - diff} of ${a.size} pixels identical")
     utest.assert(one == expect && left + right == expect && diff == 0)
     rig.viewport = (Size / 2.0, Size / 2.0, Size / 2.0, Size / 2.0); rig.pitch = Size / 4
@@ -563,7 +571,8 @@ object BorgDrawTests extends TestSuite {
     val (plain, vsPlain) = both(0, 0)
     val (cached, vsCached) = both(1, 2)
     println(s"  right window: $vsPlain vertex instructions without the cache, $vsCached with it; " +
-            s"${plain.zip(cached).count { case (a, b) => a == b }} of ${plain.size} pixels identical")
+            s"${plain.zip(cached).count { case (a, b) => a == b }} of " +
+            s"${plain.size} pixels identical")
     utest.assert(plain == cached && vsCached * 2 < vsPlain)
     rig.viewport = (Size / 2.0, Size / 2.0, Size / 2.0, Size / 2.0); rig.pitch = Size / 4
     rig.window = (0, 0, Size / 4, Size / 4); rig.fbBase = 0x10000
@@ -594,7 +603,8 @@ object BorgDrawTests extends TestSuite {
     val sliced = right()
     println(
         s"  one slice of two: $vsSlice vertex instructions, a window without the cache $vsPlain; " +
-            s"${plain.zip(sliced).count { case (a, b) => a == b }} of ${plain.size} pixels identical")
+            s"${plain.zip(sliced).count { case (a, b) => a == b }} of " +
+            s"${plain.size} pixels identical")
     utest.assert(plain == sliced && vsSlice * 2 < vsPlain)
     rig.viewport = (Size / 2.0, Size / 2.0, Size / 2.0, Size / 2.0); rig.pitch = Size / 4
     rig.window = (0, 0, Size / 4, Size / 4); rig.fbBase = 0x10000
@@ -648,7 +658,8 @@ object BorgDrawTests extends TestSuite {
         }
       }
     }
-    println(s"  3 attachments (RGBA8 cleared, BGRA8 cleared, RGBA8 loaded), depth LESS: $count samples " +
+    println("  3 attachments (RGBA8 cleared, BGRA8 cleared, RGBA8 loaded), " +
+            s"depth LESS: $count samples " +
             s"(expect ${samplesCovered(t)}), $checked covered pixels and every uncovered one right")
     utest.assert(count == samplesCovered(t))
   }
@@ -746,8 +757,10 @@ object BorgDrawTests extends TestSuite {
     val got = all
     for (y <- 0 until Size; x <- 0 until Size)
       Predef.assert(got(y * Size + x) == ref(y * Size + x),
-                    s"pixel ($x,$y): list ${got(y * Size + x)}, one render per draw ${ref(y * Size + x)}")
-    println(s"  4 draws, 2 fragment states, 1 render: all ${Size * Size} pixels equal the draw-by-draw image (${ref.distinct.size} colours)")
+                    s"pixel ($x,$y): list ${got(y * Size + x)}, " +
+                    s"one render per draw ${ref(y * Size + x)}")
+    println(s"  4 draws, 2 fragment states, 1 render: all ${Size * Size} pixels equal the " +
+            s"draw-by-draw image (${ref.distinct.size} colours)")
   }
 
   /** docs/B11_partial_render.md: with one entry per bin every triangle is a part of its own,
@@ -780,7 +793,8 @@ object BorgDrawTests extends TestSuite {
       val (refOcc, ref) = shot(32)
       val (occ, got) = shot(2)
       val diff = ref.zip(got).count { case (a, b) => a != b }
-      println(s"  $name, $dname, ${ms}x: occlusion $occ (one render $refOcc), $diff of ${ref.size} halfwords differ")
+      println(s"  $name, $dname, ${ms}x: occlusion $occ (one render $refOcc), " +
+              s"$diff of ${ref.size} halfwords differ")
       utest.assert(refOcc > 0 && ref.distinct.size > 8 && occ == refOcc && diff == 0)
     }
   }
@@ -843,7 +857,8 @@ object BorgDrawTests extends TestSuite {
     rig.rom(rig.fsConst + 12) = BigInt(0x1)
     val id = rig.draw(quad, topology = 1, frag = smaskId, sampleMaskCfg = 0xF | 0x20 | one)
     val not = rig.draw(quad, topology = 1, frag = smaskNot, sampleMaskCfg = 0xF | 0x20 | one)
-    println(s"  depth at the centre: $front (expect $expFront); static mask bit 0 off $staticOff, on $staticOn; " +
+    println(s"  depth at the centre: $front (expect $expFront); " +
+            s"static mask bit 0 off $staticOff, on $staticOn; " +
             s"alpha 0.6 $a60, 0.4 $a40; SMASK as mask $id, ~SMASK $not")
     utest.assert(front == expFront && staticOff == 0 && staticOn == 64 && a60 == 64 && a40 == 0 &&
                  id == 64 && not == 0)
@@ -919,7 +934,8 @@ object BorgDrawTests extends TestSuite {
     def enc(l: Double) = math.round(
         (if (l <= 0.0031308) 12.92 * l else 1.055 * math.pow(l, 1 / 2.4) - 0.055) * 255).toInt
     val resolved = (1 to 4).map(k => (enc(0.5 * k / 4), enc(g * k / 4.0), enc(k / 4.0))).toSet
-    println(s"  sRGB RGBA8: $c1 pixels stored as $first (expect (188,128,255) and edge resolves); loaded, TLD, stored: $second")
+    println(s"  sRGB RGBA8: $c1 pixels stored as $first " +
+            s"(expect (188,128,255) and edge resolves); loaded, TLD, stored: $second")
     utest.assert(first.contains((188, 128, 255)) && first.forall(resolved) &&
                  second == first && c2 == c1)
   }
@@ -979,7 +995,8 @@ object BorgDrawTests extends TestSuite {
       for (y <- 0 until Size; x <- 0 until Size)
         Predef.assert(bytesAt(fmt, x, y) == (if (in((x, y))) exp1 else cleared & mask),
                       f"format $fmt loaded pixel ($x,$y): 0x${bytesAt(fmt, x, y)}%x")
-      println(f"  format $fmt: $c1 pixels stored as 0x${stored & mask}%x, loaded, TLD + 1 -> 0x$exp1%x; ${Size * Size - in.size} untouched")
+      println(f"  format $fmt: $c1 pixels stored as 0x${stored & mask}%x, loaded, " +
+              f"TLD + 1 -> 0x$exp1%x; ${Size * Size - in.size} untouched")
       utest.assert(c1 == in.size && c2 == in.size)
     }
     // R32_SFLOAT, blend ONE/ONE in the shader: dst + 0.375, twice.
@@ -992,7 +1009,8 @@ object BorgDrawTests extends TestSuite {
       val f = java.lang.Float.intBitsToFloat(bytesAt(FlushFormat.RAW32, x, y).toInt)
       Predef.assert(f == (if (in((x, y))) 0.75f else 0f), s"R32_SFLOAT pixel ($x,$y): $f")
     }
-    println("  R32_SFLOAT: 0 + 0.375 + 0.375 = 0.75 exactly on every covered pixel, blended in the shader")
+    println("  R32_SFLOAT: 0 + 0.375 + 0.375 = 0.75 exactly on every covered " +
+            "pixel, blended in the shader")
     // R32G32_SFLOAT, a blend that needs the whole pixel: x' = 0.5 + x*y,
     // y' = y + 1, from (0, 2) twice -> (0.5, 3) -> (2, 4).
     u(2, f32(0.5f)); u(3, f32(1.0f))
@@ -1009,7 +1027,8 @@ object BorgDrawTests extends TestSuite {
       Predef.assert((fx, fy) == (if (in((x, y))) (2f, 4f) else (0f, 2f)),
                     s"R32G32_SFLOAT pixel ($x,$y): ($fx, $fy)")
     }
-    println("  R32G32_SFLOAT: (0, 2) -> x + x*y ... -> (2, 4) exactly: both words of the pixel resident")
+    println("  R32G32_SFLOAT: (0, 2) -> x + x*y ... -> (2, 4) exactly: " +
+            "both words of the pixel resident")
     // RAW128: two slices, CSR attachment = 4 * slice. u21, u23 = words 0, 1 and
     // u24, u25 = words 2, 3; u26 = 2 (the slice's shift).
     u(3, BigInt(0x11223344L)); u(4, BigInt(0x55667788L)); u(5, BigInt(0x99AABBCCL)); u(6, BigInt(2))
@@ -1046,7 +1065,8 @@ object BorgDrawTests extends TestSuite {
     for (y <- 0 until Size; x <- 0 until Size)
       Predef.assert(at128(x, y) == (if (in((x, y))) added128 else clear128),
                     f"RAW128 loaded pixel ($x,$y): 0x${at128(x, y)}%x")
-    println(f"  RAW128: $c128 pixels in two slices (0x${join(words128)}%x), cleared per slice, loaded, TLD + 1/2 per word")
+    println(f"  RAW128: $c128 pixels in two slices (0x${join(words128)}%x), cleared per slice, " +
+            "loaded, TLD + 1/2 per word")
     // 4x, stored per sample (ATTACH_MS): each sample's own tile region holds
     // the word where that sample is covered and the clear value elsewhere.
     u(1, BigInt(0xA1B2C3D4L)); u(3, BigInt(0x11223344L))
@@ -1083,7 +1103,8 @@ object BorgDrawTests extends TestSuite {
                          // load depth
                          extra = store :+ (BorgGpuRegs.tile_load_offset -> BigInt(2)))
     val exp = samplesCovered(tri)
-    println(s"  4x D16: $first samples stored (expect $exp), $again pass EQUAL after the reload (expect $exp)")
+    println(s"  4x D16: $first samples stored (expect $exp), " +
+            s"$again pass EQUAL after the reload (expect $exp)")
     utest.assert(first == exp && again == exp)
   }
 
@@ -1099,7 +1120,8 @@ object BorgDrawTests extends TestSuite {
       val four = rig.draw(tris)
       val one = rig.draw(tris, sampleMaskCfg = 0xF | 0x40)
       val z0 = rig.draw(tris.map(v => v.copy(z = 0.0)))                        // and the near plane
-      println(s"  z = w, $name: $four of ${Size * Size * 4} samples at 4x, $one of ${Size * Size} pixels at 1x; z = 0: $z0")
+      println(s"  z = w, $name: $four of ${Size * Size * 4} samples at 4x, " +
+              s"$one of ${Size * Size} pixels at 1x; z = 0: $z0")
       utest.assert(four == Size * Size * 4 && one == Size * Size && z0 == Size * Size * 4)
     }
   }
@@ -1137,11 +1159,13 @@ object BorgDrawTests extends TestSuite {
         if (e.forall(eval(_, x + 0.5, y + 0.5) > 1e-9)) {                        // strictly inside
           val want = math.round(q(p).r * 255).toInt
           Predef.assert(math.abs(rig.pixel(x, y)._1 - want) <= 1,
-            s"indexed $indexed pixel ($x,$y) of primitive $p: red ${rig.pixel(x, y)._1}, provoking $want")
+            s"indexed $indexed pixel ($x,$y) of primitive $p: " +
+            s"red ${rig.pixel(x, y)._1}, provoking $want")
           checked += 1
         }
       }
-      println(s"  strip${if (indexed) ", indexed" else ""}: $checked pixels, each primitive flat in its provoking vertex's colour")
+      println(s"  strip${if (indexed) ", indexed" else ""}: $checked pixels, " +
+              "each primitive flat in its provoking vertex's colour")
       utest.assert(checked > 40)
     }
   }

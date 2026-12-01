@@ -133,7 +133,8 @@ object HuttMemControllerTests extends TestSuite {
         }
 
         println(s"  fetch active : $fetchActive / $maxCycles cycles")
-        println(s"  fetch fires  : $fetchFires (first at cycle $firstFireCycle, last at $lastFireCycle, last addr=$lastFireAddr)")
+        println(s"  fetch fires  : $fetchFires (first at cycle $firstFireCycle, " +
+                s"last at $lastFireCycle, last addr=$lastFireAddr)")
         println(s"  resp valid   : $respValid cycles")
         println(s"  resp fires   : $respFires")
         println(s"  data fires   : $dataFires (CPU store/load completions)")
@@ -147,7 +148,8 @@ object HuttMemControllerTests extends TestSuite {
         // instruction-fetch adapter's sAbort state: before the fix Hutt
         // completed exactly 1 fetch then hung forever.
         Predef.assert(fetchFires > 10,
-          s"Hutt only completed $fetchFires fetch fires; expected the adapter to allow multiple sequential fetches")
+          s"Hutt only completed $fetchFires fetch fires; " +
+          "expected the adapter to allow multiple sequential fetches")
       }
     }
 
@@ -315,13 +317,15 @@ object HuttMemControllerTests extends TestSuite {
         doWrite(0x101, 0, BigInt("AB", 16))
         val w1 = doReadWord(0x100)
         Predef.assert(w1 == BigInt("CCDDABFF", 16),
-          s"odd-lane byte write clobbered a neighbour: got 0x${w1.toString(16)}, expected 0xccddabff")
+          "odd-lane byte write clobbered a neighbour: " +
+          s"got 0x${w1.toString(16)}, expected 0xccddabff")
 
         // Overwrite the even-lane byte at 0x102 (was 0xDD) with 0x12.
         doWrite(0x102, 0, BigInt("12", 16))
         val w2 = doReadWord(0x100)
         Predef.assert(w2 == BigInt("CC12ABFF", 16),
-          s"even-lane byte write clobbered a neighbour: got 0x${w2.toString(16)}, expected 0xcc12abff")
+          "even-lane byte write clobbered a neighbour: " +
+          s"got 0x${w2.toString(16)}, expected 0xcc12abff")
       }
     }
   }

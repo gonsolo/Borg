@@ -122,7 +122,8 @@ object Fp16Fp32Tests extends TestSuite {
       for ((b, back) <- allBits.zip(outputs)) {
         val want = if (isSubnormal16(b)) (b & 0x8000) else b
         if (back != want)
-          sys.error(s"roundtrip(0x${b.toHexString}): got 0x${back.toHexString} want 0x${want.toHexString}")
+          sys.error(s"roundtrip(0x${b.toHexString}): " +
+                    s"got 0x${back.toHexString} want 0x${want.toHexString}")
       }
     }
 

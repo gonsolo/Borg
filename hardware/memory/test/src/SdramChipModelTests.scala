@@ -86,7 +86,8 @@ object SdramChipModelTests extends TestSuite {
           val rd = tv.map { case (a, d) => (a, d, read(a).toInt & 0xffff) }
           ok = rd.forall { case (_, d, r) => r == d }
           rd.foreach { case (a, d, r) =>
-            println(f"[chip rL=$readLatency] addr=0x$a%03x wrote=0x$d%04x read=0x$r%04x ${if (r == d) "ok" else "MISMATCH"}")
+            println(f"[chip rL=$readLatency] addr=0x$a%03x wrote=0x$d%04x read=0x$r%04x " +
+                    f"${if (r == d) "ok" else "MISMATCH"}")
           }
         }
         ok

@@ -132,7 +132,8 @@ object SoCRoutingTests extends TestSuite {
           dut.clock.step(1)
         }
         Predef.assert(!sawResp,
-          "Peripherals produced an unexpected resp.valid for a PERI_NONE request — bug analysis is wrong.")
+          "Peripherals produced an unexpected resp.valid for a PERI_NONE request " +
+          "— bug analysis is wrong.")
       }
     }
   }

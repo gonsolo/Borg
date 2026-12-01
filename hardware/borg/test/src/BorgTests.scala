@@ -219,7 +219,8 @@ object BorgTests extends TestSuite {
     if (op == ADD && a == 1.0f && b == 2.0f) {
         val cr0_bits = java.lang.Float.floatToRawIntBits(confirm_r0) & 0xffff
         val actual_bits = java.lang.Float.floatToRawIntBits(actual) & 0xffff
-        println(s">>> MAGIC DEBUG BITS: C_r0=0x${cr0_bits.toHexString} | C_r1=$confirm_r1 | POST r0=$r0_post, r1=$r1_post, r2=$actual (bits: 0x${actual_bits.toHexString})")
+        println(s">>> MAGIC DEBUG BITS: C_r0=0x${cr0_bits.toHexString} | C_r1=$confirm_r1 | POST " +
+                s"r0=$r0_post, r1=$r1_post, r2=$actual (bits: 0x${actual_bits.toHexString})")
     }
     println(s"TEST: $label -> Actual: $actual, Expected: $expected (Pre r0=$r0_pre, r1=$r1_pre)")
     assertResult(actual, expected, config, label)
@@ -232,7 +233,8 @@ object BorgTests extends TestSuite {
   // Runs a batch of op/pairs on an already-open borg simulator instance
   def runBatch(borg: BorgTestWrapper, config: FloatConfig, op: Op,
                pairs: Seq[(Float, Float)]): Unit = {
-    val tag = s"${config.getClass.getSimpleName.replace("$", "")} ${op.getClass.getSimpleName.replace("$", "")}"
+    val tag = s"${config.getClass.getSimpleName.replace("$", "")} " +
+              s"${op.getClass.getSimpleName.replace("$", "")}"
     println(s"\n--- Starting $tag Batch ---")
     pairs.foreach { case (a, b) =>
       op match {
@@ -1169,7 +1171,8 @@ object BorgTests extends TestSuite {
         Predef.assert(flushBusyClear, "FLUSH_BUSY did not clear — flusher hung")
 
         // One burst of 16 RGB565 words; base address held at tileBase.
-        println(f"  Burst words: ${burstWords.size} (expect 16), base 0x${burstAddr.toHexString} (expect 0x${tileBase.toHexString})")
+        println(f"  Burst words: ${burstWords.size} (expect 16), " +
+                f"base 0x${burstAddr.toHexString} (expect 0x${tileBase.toHexString})")
         Predef.assert(burstWords.size == 16, s"Expected 16 burst words, got ${burstWords.size}")
         Predef.assert(burstAddr == tileBase,
             s"burst base addr: got 0x${burstAddr.toHexString} exp 0x${tileBase.toHexString}")

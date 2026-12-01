@@ -849,7 +849,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
 
     is(sResp) {
       if (BorgDebug.trace) when(io.respReady && io.resp.valid) {
-        printf("[TEX] lane %d u=0x%x v=0x%x lod=0x%x levels=%d taps i0=(%d,%d) addr=0x%x -> %x %x %x %x\n", tj.lane,
+        printf("[TEX] lane %d u=0x%x v=0x%x lod=0x%x levels=%d taps i0=(%d,%d) addr=0x%x " +
+               "-> %x %x %x %x\n", tj.lane,
           args(tj.lane).u, args(tj.lane).v, args(tj.lane).lod, levels, tj.i0(0), tj.i0(1), addr,
           acc(0), acc(1), acc(2), acc(3))
       }

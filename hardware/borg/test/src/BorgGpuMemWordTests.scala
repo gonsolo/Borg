@@ -147,7 +147,8 @@ object BorgGpuMemWordTests extends TestSuite {
       val addr   = lsBase + index * 4
       val stored = dram.word(addr)
       val loaded = mmioRead(d, dram, gpr + 3 * 4) & BigInt(0xffffffffL)
-      println(f"  value 0x${v.toLong}%08x: DRAM[0x$addr%x] = 0x$stored%08x, r3 = 0x${loaded.toLong}%08x")
+      println(f"  value 0x${v.toLong}%08x: DRAM[0x$addr%x] = 0x$stored%08x, " +
+              f"r3 = 0x${loaded.toLong}%08x")
       utest.assert(BigInt(stored) == v)
       utest.assert(loaded == v)
     }
@@ -224,7 +225,8 @@ object BorgGpuMemWordTests extends TestSuite {
     val r8 = mmioRead(d, dram, gpr + 8 * 4) & BigInt(0xffffffffL)
     val wordA = BigInt(dram.word(4 * (bindingABase + offsetA)))
     val wordB = BigInt(dram.word(4 * (bindingBBase + offsetB)))
-    println(f"  binding0[$offsetA]=0x$wordA%08x (r7=0x$r7%08x), binding1[$offsetB]=0x$wordB%08x (r8=0x$r8%08x)")
+    println(f"  binding0[$offsetA]=0x$wordA%08x (r7=0x$r7%08x), " +
+            f"binding1[$offsetB]=0x$wordB%08x (r8=0x$r8%08x)")
     utest.assert(wordA == valueA)
     utest.assert(wordB == valueB)
     utest.assert(r7 == valueA)

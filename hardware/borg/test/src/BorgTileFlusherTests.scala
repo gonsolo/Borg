@@ -134,14 +134,16 @@ object BorgTileFlusherTests extends TestSuite {
                       s"colour burst base 0x${colourBase.toHexString} != 0x2000")
         for (w <- 0 until 16)
           Predef.assert(colourWords(w) == expWord(w),
-            f"colour word $w%2d: got 0x${colourWords(w).toHexString} exp 0x${expWord(w).toHexString}")
+            f"colour word $w%2d: " +
+            f"got 0x${colourWords(w).toHexString} exp 0x${expWord(w).toHexString}")
 
         val (depthBase, depthWords) = collectBurst()
         Predef.assert(depthBase == 0x9000, s"depth burst base 0x${depthBase.toHexString} != 0x9000")
         var errors = 0
         for (w <- 0 until 16) {
           if (depthWords(w) != expDz(w)) {
-            println(f"  depth word $w%2d: got 0x${depthWords(w).toHexString} exp 0x${expDz(w).toHexString}")
+            println(f"  depth word $w%2d: " +
+                    f"got 0x${depthWords(w).toHexString} exp 0x${expDz(w).toHexString}")
             errors += 1
           }
         }
@@ -466,7 +468,8 @@ object BorgTileFlusherTests extends TestSuite {
           }
         }
         Predef.assert(errors == 0, s"$errors word mismatches in the tile burst")
-        println(s"[flusher] 16-word RGB565 tile burst streamed in $burstCycles cycles, all words correct")
+        println(s"[flusher] 16-word RGB565 tile burst streamed in $burstCycles " +
+                "cycles, all words correct")
       }
     }
 
@@ -555,7 +558,8 @@ object BorgTileFlusherTests extends TestSuite {
         var errors = 0
         for (w <- 0 until 16) {
           if (collected(w) != expResolved(w)) {
-            println(f"  word $w%2d: got 0x${collected(w).toHexString} exp 0x${expResolved(w).toHexString}")
+            println(f"  word $w%2d: got 0x${collected(w).toHexString} exp " +
+                    f"0x${expResolved(w).toHexString}")
             errors += 1
           }
         }

@@ -76,7 +76,8 @@ object BorgShaderDispatcherTestsD extends TestSuite {
           val exp = (if ((mask & 1) != 0) SRC._1 else DST._1,
                      if ((mask & 2) != 0) SRC._2 else DST._2,
                      if ((mask & 4) != 0) SRC._3 else DST._3)
-          println(f"  mask=0x$mask%x ($name%-6s) -> 0x${w.r.toHexString}/0x${w.g.toHexString}/0x${w.b.toHexString}")
+          println(f"  mask=0x$mask%x ($name%-6s) -> " +
+                  f"0x${w.r.toHexString}/0x${w.g.toHexString}/0x${w.b.toHexString}")
           utest.assert((w.r, w.g, w.b) == exp)
           // A fully masked write still writes: the fragment passed its tests,
           // and the mask does not cancel the depth/stencil side effects.

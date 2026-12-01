@@ -46,7 +46,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
     regs := io.issue.bits.regs
   }
 
-  private val sIdle :: sReq :: sWB :: sAttrReq :: sAttrLook :: sAttrMem :: sAttrWB :: sAmoWr :: sLook :: sFill :: Nil = Enum(10)
+  private val (sIdle :: sReq :: sWB :: sAttrReq :: sAttrLook :: sAttrMem :: sAttrWB :: sAmoWr ::
+               sLook :: sFill :: Nil) = Enum(10)
   private val state = RegInit(sIdle)
   private val lane = RegInit(0.U(log2Up(N).W))
   private val rd   = RegInit(0.U(5.W))

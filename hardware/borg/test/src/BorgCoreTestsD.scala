@@ -303,7 +303,8 @@ object BorgCoreTestsD extends TestSuite {
 
         val accum = readReg(core, 2)
         val passes = readReg(core, 9)
-        println(s"  lane0 (x=0, trip count 2): accum = $accum (expect 2), total passes = $passes (expect 5)")
+        println(s"  lane0 (x=0, trip count 2): accum = $accum (expect 2), " +
+                s"total passes = $passes (expect 5)")
         utest.assert(accum == 2)
         // 5, not 3: 4 passes where at least one lane (the x=1 pair, trip
         // count 4) is still active, plus the final pass where every lane's

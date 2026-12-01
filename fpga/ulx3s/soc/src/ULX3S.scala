@@ -613,7 +613,9 @@ object ULX3SPins {
     writer.println()
     // USRMCLK needs the SPI ports released; SPI_SERIAL keeps the flash out of QPI mode,
     // where it ignores 1-bit SPI commands.
-    writer.println("SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=2.4 MASTER_SPI_PORT=DISABLE SLAVE_SPI_PORT=DISABLE SLAVE_PARALLEL_PORT=DISABLE CONFIG_MODE=SPI_SERIAL;");
+    writer.println("SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=2.4 " +
+                   "MASTER_SPI_PORT=DISABLE SLAVE_SPI_PORT=DISABLE SLAVE_PARALLEL_PORT=DISABLE " +
+                   "CONFIG_MODE=SPI_SERIAL;");
     writer.println()
     writer.println("BLOCK RESETPATHS;")
     writer.println("BLOCK ASYNCPATHS;")

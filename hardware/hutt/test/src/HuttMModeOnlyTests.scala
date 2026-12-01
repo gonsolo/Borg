@@ -124,7 +124,8 @@ object HuttMModeOnlyTests extends TestSuite {
       assert(run(prog, maxCycles = 800) == 0x42)
     }
 
-    test("reading unimplemented AIA CSR mtopi (0xFB0) still traps illegal instruction, straight to M") {
+    test("reading unimplemented AIA CSR mtopi (0xFB0) still traps illegal " +
+         "instruction, straight to M") {
       import Asm._
       val HANDLER = 0x20
       val CSR_MTOPI = 0xFB0
@@ -140,7 +141,8 @@ object HuttMModeOnlyTests extends TestSuite {
       assert(run(prog) == 2)
     }
 
-    test("SRET behaves as a safe no-op (never emitted by ASIC firmware, but must not hang/corrupt)") {
+    test("SRET behaves as a safe no-op " +
+         "(never emitted by ASIC firmware, but must not hang/corrupt)") {
       import Asm._
       val SRET = HuttOpcodes.SRET()
       val prog = Seq(

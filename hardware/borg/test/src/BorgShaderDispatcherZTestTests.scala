@@ -327,7 +327,8 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
         }
         val pass = run(0x3000, 0x3800)
         val fail = run(0x3800, 0x3000)
-        println(s"  pass counts $pass (expect 1), fail counts $fail (expect 0), stray counts $nonTestCycles (expect 0)")
+        println(s"  pass counts $pass (expect 1), fail counts $fail (expect 0), " +
+                s"stray counts $nonTestCycles (expect 0)")
         utest.assert(pass == 1 && fail == 0 && nonTestCycles == 0)
         println("  PASSED")
       }
@@ -362,7 +363,8 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
         stepThroughDepthTest(d)
         val en = d.io.tileWrite.en.peek().litToBoolean
         val z  = d.io.tileWrite.data.z.peek().litValue.toLong
-        println(f"  D16 65000 vs stored 65001 under LESS: write=$en (expect true), z=0x$z%08x (expect 0x$frag%08x)")
+        println(f"  D16 65000 vs stored 65001 under LESS: write=$en (expect true), " +
+                f"z=0x$z%08x (expect 0x$frag%08x)")
         utest.assert(en && z == frag)
         d.clock.step(1)
       }

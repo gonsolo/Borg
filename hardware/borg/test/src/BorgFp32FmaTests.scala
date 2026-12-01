@@ -36,7 +36,8 @@ object BorgFp32FmaTests extends TestSuite {
           else if (g == 0f && math.abs(exp) < java.lang.Float.MIN_NORMAL) { flushed += 1; true }
           else false
         if (!ok) {
-          if (bad < 8) println(f"  MISMATCH fma($a%s, $b%s, $c%s) = $g%s (0x$got%08x), expected $exp%s (0x${f2b(exp)}%08x)")
+          if (bad < 8) println(f"  MISMATCH fma($a%s, $b%s, $c%s) = $g%s (0x$got%08x), " +
+                               f"expected $exp%s (0x${f2b(exp)}%08x)")
           bad += 1
         }
       }

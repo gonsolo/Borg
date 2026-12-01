@@ -278,7 +278,8 @@ class Hutt(
   io.dbgStoreData      := rd(dbgStoreDataReg)
 
   // sCsrSel: second CSR read cycle. sDivExec: waits for the multi-cycle divider.
-  val sFetchReq :: sFetchResp :: sExec :: sCsrSel :: sDivExec :: sMemReq :: sMemResp :: sPtwReq :: sPtwResp :: sAmoLoadReq :: sAmoLoadResp :: sAmoStoreReq :: sAmoStoreResp :: Nil = Enum(13)
+  val (sFetchReq :: sFetchResp :: sExec :: sCsrSel :: sDivExec :: sMemReq :: sMemResp :: sPtwReq ::
+       sPtwResp :: sAmoLoadReq :: sAmoLoadResp :: sAmoStoreReq :: sAmoStoreResp :: Nil) = Enum(13)
   val state = RegInit(sFetchReq)
 
   val d = HuttDecode(instr, xlen)
@@ -648,7 +649,8 @@ class Hutt(
       if (HuttDebug.trace)
         printf("[HUTT] pc=0x%x instr=0x%x priv=%d mstatus=0x%x mepc=0x%x mcause=0x%x mtvec=0x%x\n",
         pc, instr, privLevel, mstatus, mepc, mcause, mtvec)
-      if (HuttDebug.trace) printf("[HUTT-REG] rs1=%d rs2=%d rd=%d rs1Val=0x%x rs2Val=0x%x wbExec=0x%x wbExecEn=%d wen=%d wAddr=%d wData=0x%x\n",
+      if (HuttDebug.trace) printf("[HUTT-REG] rs1=%d rs2=%d rd=%d rs1Val=0x%x rs2Val=0x%x " +
+                                  "wbExec=0x%x wbExecEn=%d wen=%d wAddr=%d wData=0x%x\n",
         d.rs1, d.rs2, d.rd, rs1Val, rs2Val, wbExec, wbExecEn, regFile.io.wen,
         regFile.io.wAddr, regFile.io.wData)
       when(d.isLoad || d.isStore) {

@@ -135,7 +135,8 @@ object BorgStencilTests extends TestSuite {
           val exp = Seq(0x30, 0x40, 0x50).map { s =>
             refEvaluate(true, f, s, depthPass = true)._1
           }
-          println(f"  $name%-17s ref>stored=${got(0)}%-5s ref==stored=${got(1)}%-5s ref<stored=${got(2)}%-5s")
+          println(f"  $name%-17s ref>stored=${got(0)}%-5s ref==stored=${got(1)}%-5s " +
+                  f"ref<stored=${got(2)}%-5s")
           utest.assert(got == exp)
         }
         println("  PASSED")

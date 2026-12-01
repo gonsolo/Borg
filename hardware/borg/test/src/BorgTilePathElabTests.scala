@@ -156,7 +156,8 @@ object BorgTilePathElabTests extends TestSuite {
       // And a single-sample build never needs it regardless of features.
       val single = elaborate(Bare.copy(hasBlend = true, hasStencil = true, samples = 1))
       utest.assert(!single.contains("sampleCtr"))
-      println("  sampleCtr present only for MSAA + blend/stencil -- which the shipped Test/Default config now always is")
+      println("  sampleCtr present only for MSAA + blend/stencil -- which the shipped " +
+              "Test/Default config now always is")
     }
 
     // --- And they coexist ---------------------------------------------------

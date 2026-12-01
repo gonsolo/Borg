@@ -48,7 +48,8 @@ object BorgCoreTestsC extends TestSuite {
 
         startAndWaitWithMem(core, mem)
         val addr = BigInt(LS_BASE + 5 * 4)
-        println(f"  mem[0x${addr.toInt.toHexString}] = 0x${mem.getOrElse(addr, BigInt(0)).toInt.toHexString} (expect 0x1234)")
+        println(f"  mem[0x${addr.toInt.toHexString}] = " +
+                f"0x${mem.getOrElse(addr, BigInt(0)).toInt.toHexString} (expect 0x1234)")
         utest.assert(mem.get(addr).contains(BigInt("1234", 16)))
         // SW keeps immediate bits in the rd field; they must not be taken for a destination.
         println(f"  r0 still ${readReg(core, 0)} (expect 5)")
@@ -84,7 +85,8 @@ object BorgCoreTestsC extends TestSuite {
           core.clock.step(1); wd += 1
         }
         utest.assert(wd < 200)
-        println(s"  r0=${readReg(core, 0)} (expect 5, rd=0 is not a write)  r1=${readReg(core, 1)} (expect 10)")
+        println(s"  r0=${readReg(core, 0)} (expect 5, rd=0 is not a write)  " +
+                s"r1=${readReg(core, 1)} (expect 10)")
         utest.assert(readReg(core, 0) == 5)
         utest.assert(readReg(core, 1) == 10)
       }
@@ -122,7 +124,9 @@ object BorgCoreTestsC extends TestSuite {
         val (_, helperW) = run(Opcodes.SW(rs1 = 3, rs2 = 1), Seq(false, true, false, true))
         val (helperR, _) = run(Opcodes.LW(rd = 2, rs1 = 3), Seq(false, true, false, true))
         val (_, spillW)  = run(Opcodes.SWS(rs1 = 3, rs2 = 1), Seq(false, true, false, true))
-        println(s"  stores: $allW without helpers (expect 4), $helperW with lanes 1,3 helpers (expect 2); loads $helperR (expect 1, one address for the quad); spill stores $spillW (expect 4)")
+        println(s"  stores: $allW without helpers (expect 4), " +
+                s"$helperW with lanes 1,3 helpers (expect 2); loads $helperR " +
+                s"(expect 1, one address for the quad); spill stores $spillW (expect 4)")
         utest.assert(allW == 4)
         utest.assert(helperW == 2)
         utest.assert(helperR == 1)
@@ -185,7 +189,8 @@ object BorgCoreTestsC extends TestSuite {
           countingRegs(core)
           val f1 = runFromImage(core, prog, preload = pre)
           val r1 = readReg(core, 1)
-          println(s"  run 1: r1=$r1 (expect ${countingSum(len)}), $f1 fetches from memory (expect ${prog.length - pre})")
+          println(s"  run 1: r1=$r1 (expect ${countingSum(len)}), " +
+                  s"$f1 fetches from memory (expect ${prog.length - pre})")
           utest.assert(r1 == countingSum(len))
           utest.assert(f1 == prog.length - pre)
           // Same program again without a flush or reload: far words that
@@ -252,7 +257,8 @@ object BorgCoreTestsC extends TestSuite {
         val prog = countingProgram(150)
         countingRegs(core)
         val f = runFromImage(core, prog, preload = 20)
-        println(s"  r1=${readReg(core, 1)} (expect ${countingSum(150)}), fetches=$f (expect ${prog.length - 20})")
+        println(s"  r1=${readReg(core, 1)} (expect ${countingSum(150)}), " +
+                s"fetches=$f (expect ${prog.length - 20})")
         utest.assert(readReg(core, 1) == countingSum(150))
         utest.assert(f == prog.length - 20)
       }
@@ -271,7 +277,8 @@ object BorgCoreTestsC extends TestSuite {
         val prog = countingProgram(150)
         countingRegs(core)
         val f = runFromImage(core, prog, preload = 20)
-        println(s"  r1=${readReg(core, 1)} (expect ${countingSum(150)}), fetches=$f (expect ${prog.length - 20})")
+        println(s"  r1=${readReg(core, 1)} (expect ${countingSum(150)}), " +
+                s"fetches=$f (expect ${prog.length - 20})")
         utest.assert(readReg(core, 1) == countingSum(150))
         utest.assert(f == prog.length - 20)
       }
@@ -283,7 +290,8 @@ object BorgCoreTestsC extends TestSuite {
         val prog = countingProgram(small.maxInstructions - 1)   // exactly fills IMEM
         countingRegs(core)
         val f = runFromImage(core, prog, preload = prog.length)
-        println(s"  r1=${readReg(core, 1)} (expect ${countingSum(prog.length - 1)}), fetches=$f (expect 0)")
+        println(s"  r1=${readReg(core, 1)} " +
+                s"(expect ${countingSum(prog.length - 1)}), fetches=$f (expect 0)")
         utest.assert(readReg(core, 1) == countingSum(prog.length - 1))
         utest.assert(f == 0)
       }
@@ -303,7 +311,8 @@ object BorgCoreTestsC extends TestSuite {
         val prog = pad ++ loop
         writeReg(core, 1, 0); writeReg(core, 2, 1); writeReg(core, 3, 10); writeReg(core, 4, 0)
         val f = runFromImage(core, prog, preload = small.maxInstructions)
-        println(s"  r1=${readReg(core, 1)} (expect 90) r4=${readReg(core, 4)} (expect 10), fetches=$f (expect ${prog.length - small.maxInstructions}: each far word once)")
+        println(s"  r1=${readReg(core, 1)} (expect 90) r4=${readReg(core, 4)} (expect 10), " +
+                s"fetches=$f (expect ${prog.length - small.maxInstructions}: each far word once)")
         utest.assert(readReg(core, 1) == 90)
         utest.assert(readReg(core, 4) == 10)
         utest.assert(f == prog.length - small.maxInstructions)
@@ -354,7 +363,9 @@ object BorgCoreTestsC extends TestSuite {
           startAndWaitWithMem(core, mem)
           val expected = BigInt(base + imm)
           val touched = mem.keys.toSeq
-          println(f"  base=0x$base%x imm=$imm%5d -> ${touched.map(a => "0x" + a.toInt.toHexString).mkString(",")} (expect 0x${expected.toInt.toHexString})")
+          println(f"  base=0x$base%x imm=$imm%5d -> " +
+                  f"${touched.map(a => "0x" + a.toInt.toHexString).mkString(",")} " +
+                  f"(expect 0x${expected.toInt.toHexString})")
           utest.assert(touched == Seq(expected))
         }
         println("  PASSED")

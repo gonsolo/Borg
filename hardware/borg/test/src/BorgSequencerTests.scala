@@ -201,13 +201,15 @@ object BorgSequencerTests extends TestSuite {
           (0 until 32).map(i => d.half.getOrElse(d.fbBase + 64 * t + 2 * i, -1))
         val tiles = (0 until 4).map(t => (depthTile(t), colourTile(t)))
         for (((z, c), t) <- tiles.zipWithIndex)
-          println(s"  tile $t: depth ${if (z.contains(-1)) "MISSING" else s"${z.distinct.size} distinct"}, " +
+          println(s"  tile $t: " +
+                  s"depth ${if (z.contains(-1)) "MISSING" else s"${z.distinct.size} distinct"}, " +
                   s"colour ${if (c.contains(-1)) "MISSING" else "written"}")
         Predef.assert(tiles.forall { case (z, c) => !z.contains(-1) && !c.contains(-1) },
           "every tile must flush its own colour and depth")
         val covered = tiles.take(3).map(_._1)
         Predef.assert(covered.distinct.size == 3,
-          "the covered tiles' depths must differ: a depth address that does not advance repeats one tile")
+          "the covered tiles' depths must differ: " +
+          "a depth address that does not advance repeats one tile")
         println("=== rgba8_and_depth_advance_per_tile PASSED ===\n")
         }
 
@@ -265,8 +267,10 @@ object BorgSequencerTests extends TestSuite {
         val late  = render(useZTest = false)
         val early = render(useZTest = true)
         def count(xs: Seq[BigInt], v: BigInt) = xs.count(_ == v)
-        println(s"  late tests:  ${count(late, nearBits)} near stores, ${count(late, farBits)} hidden stores")
-        println(s"  with ZTEST:  ${count(early, nearBits)} near stores, ${count(early, farBits)} hidden stores")
+        println(s"  late tests:  ${count(late, nearBits)} near stores, " +
+                s"${count(late, farBits)} hidden stores")
+        println(s"  with ZTEST:  ${count(early, nearBits)} near stores, " +
+                s"${count(early, farBits)} hidden stores")
         Predef.assert(count(late, nearBits) == 16 && count(late, farBits) == 16,
           "control: every fragment of both passes should store when the tests are late")
         Predef.assert(count(early, nearBits) == 16,
@@ -317,7 +321,8 @@ object BorgSequencerTests extends TestSuite {
         }
         rawWrite(borg, BorgGpuRegs.frag_pc_offset.litValue.toInt, 0)
         val stores = BorgDrawSim.stores(borg)
-        println(s"  stores: ${stores.length} (expect 16), values: ${stores.distinct.mkString(",")} (expect 100)")
+        println(s"  stores: ${stores.length} (expect 16), values: " +
+                s"${stores.distinct.mkString(",")} (expect 100)")
         Predef.assert(stores.length == 16, "every pixel must finish the long shader")
         Predef.assert(stores.forall(_ == 100),
                       "a store saw the wrong sum: instructions were skipped or wrong")
@@ -364,7 +369,8 @@ object BorgSequencerTests extends TestSuite {
         }
         rawWrite(borg, BorgGpuRegs.frag_pc_offset.litValue.toInt, 0)
         val stores = BorgDrawSim.stores(borg)
-        println(s"  stores: ${stores.length} (expect 16), values: ${stores.distinct.mkString(",")} (expect $expect)")
+        println(s"  stores: ${stores.length} (expect 16), values: " +
+                s"${stores.distinct.mkString(",")} (expect $expect)")
         Predef.assert(stores.length == 16, "every pixel must finish the long shader")
         Predef.assert(stores.forall(_ == expect),
                       "a store saw the wrong sum: instructions were skipped or wrong")
@@ -411,7 +417,8 @@ object BorgSequencerTests extends TestSuite {
         val stored = render((1.0f, 0.0f), load = 0, DEPTH_LESS, STENCIL_WRITE_7,
                             bindStencil = true, CLEAR_1)
         val fb1 = framebuffer
-        println(s"  render 1 (store): $stored samples, framebuffer ${fb1.map(v => f"$v%04x").mkString(" ")}")
+        println(s"  render 1 (store): $stored samples, " +
+                s"framebuffer ${fb1.map(v => f"$v%04x").mkString(" ")}")
         Predef.assert(stored > 0, "the stored render drew nothing")
 
         // Stencil first: the depth renders below store a cleared stencil.
@@ -428,8 +435,11 @@ object BorgSequencerTests extends TestSuite {
         val fb2 = framebuffer
         val zCleared = render((0.0f, 1.0f), load = 0, DEPTH_LESS, 0, bindStencil = false, CLEAR_2)
         val fb3 = framebuffer
-        println(s"  depth LESS at equal depth: loaded $zLoaded (expect 0), cleared $zCleared (expect $stored)")
-        println(s"  framebuffer after the loaded render ${if (fb2 == fb1) "unchanged" else "CHANGED: " + fb2.map(v => f"$v%04x").mkString(" ")}")
+        println(s"  depth LESS at equal depth: loaded $zLoaded (expect 0), " +
+                s"cleared $zCleared (expect $stored)")
+        println(s"  framebuffer after the loaded render " +
+          s"${if (fb2 == fb1) "unchanged" else "CHANGED: " + fb2.map(v => f"$v%04x").mkString(" ")}"
+        )
         Predef.assert(sLoaded == stored, "stencil was not loaded")
         Predef.assert(sCleared == 0, "stencil test passed on a cleared stencil")
         Predef.assert(zLoaded == 0, "depth was not loaded: the equal-depth redraw passed LESS")

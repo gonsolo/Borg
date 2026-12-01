@@ -171,7 +171,8 @@ object BorgLinkProtocolTests extends TestSuite {
             }
             dut.clock.step(1); c += 1
           }
-          println(f"  delay=$delay fast=$fast: link_err after training=$errAfterTraining, first request at Borg=$got")
+          println(f"  delay=$delay fast=$fast: link_err after training=$errAfterTraining, " +
+                  f"first request at Borg=$got")
           utest.assert(!errAfterTraining)
           utest.assert(got == Some((addr, true, data)))
         }

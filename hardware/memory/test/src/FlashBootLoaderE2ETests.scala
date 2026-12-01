@@ -119,7 +119,8 @@ object FlashBootLoaderE2ETests extends TestSuite {
         println(s"D3: boot_done=${dut.io.boot_done.peek().litToBoolean} after $cycles cycles")
         Predef.assert(dut.io.boot_done.peek().litToBoolean, "boot_done never fired!")
 
-        println(s"D3: SDRAM writes: ${written.map { case (a, d) => f"[0x$a%04x]=0x$d%04x" }.mkString(", ")}")
+        println("D3: SDRAM writes: " +
+                s"${written.map { case (a, d) => f"[0x$a%04x]=0x$d%04x" }.mkString(", ")}")
         Predef.assert(written.length == 2, s"Expected 2 SDRAM writes, got ${written.length}")
         Predef.assert(written(0)._1 == 0,      s"Write 0 word-addr: got ${written(0)._1}")
         Predef.assert(written(0)._2 == 0x0201, s"Write 0 data: got 0x${written(0)._2.toHexString}")

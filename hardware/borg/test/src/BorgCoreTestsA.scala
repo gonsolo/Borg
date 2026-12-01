@@ -278,7 +278,8 @@ object BorgCoreTestsA extends TestSuite {
         startAndWait(core)
         val pos = readReg(core, 2).toInt
         val neg = readReg(core, 3) & intMask
-        println(s"  f2i(35.0) = $pos, f2i(-5.0) = 0x${neg.toString(16)} (expect 0x${intBits(-5).toString(16)})")
+        println(s"  f2i(35.0) = $pos, " +
+                s"f2i(-5.0) = 0x${neg.toString(16)} (expect 0x${intBits(-5).toString(16)})")
         utest.assert(pos == 35)
         utest.assert(neg == intBits(-5))
         println("  PASSED")

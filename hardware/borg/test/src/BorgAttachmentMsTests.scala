@@ -52,7 +52,8 @@ object BorgAttachmentMsTests extends TestSuite {
     presetStencil()
     render((0.0f, 1.0f), load = 4, DEPTH_ALWAYS, STENCIL_EQUAL_7, bindStencil = true)
     val resolvedTile = region(0)
-    println(s"  [$name] resolved: sample 0's region ${if (resolvedTile == presetRegion(0)) "unchanged" else "changed"}; " +
+    println(s"  [$name] resolved: sample 0's region " +
+            s"${if (resolvedTile == presetRegion(0)) "unchanged" else "changed"}; " +
             "a resolved store has no room for the other samples")
   }
 

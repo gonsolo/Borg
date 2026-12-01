@@ -114,10 +114,12 @@ object GpuMemRoundTripTests extends TestSuite {
           }
 
           if (readData != expected) {
-            println(s"[$cycle] ✗ GPU read $i: addr=0x${addr.toHexString} got=0x${readData.toHexString} expected=0x${expected.toHexString}")
+            println(s"[$cycle] ✗ GPU read $i: addr=0x${addr.toHexString} " +
+                    s"got=0x${readData.toHexString} expected=0x${expected.toHexString}")
             errors += 1
           } else if (i < 3 || i == numWords - 1) {
-            println(s"[$cycle] ✓ GPU read $i: addr=0x${addr.toHexString} data=0x${readData.toHexString}")
+            println(s"[$cycle] ✓ GPU read $i: " +
+                    s"addr=0x${addr.toHexString} data=0x${readData.toHexString}")
           }
         }
 
@@ -207,12 +209,14 @@ object GpuMemRoundTripTests extends TestSuite {
 
           val expected = (word(2 * i + 1) << 16) | word(2 * i)
           if (readData != expected) {
-            println(f"[$cycle] ✗ read $i: addr=0x${addr.toHexString} got=0x${readData.toHexString} exp=0x${expected.toHexString}")
+            println(f"[$cycle] ✗ read $i: addr=0x${addr.toHexString} " +
+                    f"got=0x${readData.toHexString} exp=0x${expected.toHexString}")
             errors += 1
           }
         }
         Predef.assert(errors == 0, s"$errors burst read mismatches!")
-        println(s"[$cycle] ✓ Burst write/read round-trip passed ($burstCycles cyc vs ~441 single-word baseline)")
+        println(s"[$cycle] ✓ Burst write/read round-trip passed " +
+                s"($burstCycles cyc vs ~441 single-word baseline)")
       }
     }
   }

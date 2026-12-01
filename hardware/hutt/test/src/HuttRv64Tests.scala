@@ -363,7 +363,8 @@ object HuttRv64Tests extends TestSuite {
       assert(runPeek(prog, 0) == 0)
     }
 
-    test("RV64 auipc+addi nets to the auipc instruction's own PC at nonzero PC, under slow fetch latency") {
+    test("RV64 auipc+addi nets to the auipc instruction's own PC at nonzero PC, " +
+         "under slow fetch latency") {
       val prog = Seq(
         addi(2, 0, 1),   // PC=0
         addi(2, 0, 1),   // PC=4

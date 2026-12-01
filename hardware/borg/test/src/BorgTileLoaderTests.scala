@@ -210,7 +210,8 @@ object BorgTileLoaderTests extends TestSuite {
           utest.assert(r == deq8((r5 << 3) | (r5 >> 2)))
           utest.assert(st == ((e + 40 * sm) & 0xff))
         }
-        println(s"  per-sample load, samples ${smps.mkString(",")}: ${writes.length} writes, coverage as expected")
+        println(s"  per-sample load, samples ${smps.mkString(",")}: " +
+                s"${writes.length} writes, coverage as expected")
       }
     }
   }
