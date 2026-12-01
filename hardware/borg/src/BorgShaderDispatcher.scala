@@ -115,7 +115,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
        sDstRead :: sDstWait1 :: sDstWait2 :: sDstCap :: sDstQ :: sZQ :: sFragGo :: Nil) = Enum(14)
   private def perSlot[T <: Data](x: => T): Vec[T] = VecInit(Seq.fill(S)(x))
   val phase = RegInit(perSlot(sIdle))
-  private val tileStates = Seq(sZRead, sZWait1, sZWait2, sTileWrite, sDstRead, sDstWait1, sDstWait2, sDstCap)
+  private val tileStates =
+    Seq(sZRead, sZWait1, sZWait2, sTileWrite, sDstRead, sDstWait1, sDstWait2, sDstCap)
   private val engineBusy = phase.map(p => tileStates.map(_ === p).reduce(_ || _)).reduce(_ || _)
   val eq = RegInit(0.U(cfg.slotBits.W))      // the slot holding the tile engine
   val newSlot = PriorityEncoder(phase.map(_ === sIdle))   // a new quad's
@@ -128,22 +129,26 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     when(capture) { r(capSlot) := live }
     q => Mux(capture && q === capSlot, live, r(q))
   }
-  private val (tileIndexOf, scissorOf, iterOf) = (held(io.shaderTileIndex), held(io.scissorPass), held(io.shaderIter))
+  private val (tileIndexOf, scissorOf, iterOf) =
+    (held(io.shaderTileIndex), held(io.scissorPass), held(io.shaderIter))
   val tileIndex = tileIndexOf(eq)
   io.quadIter := iterOf(io.iterSlot)
-  // The triangle's state, taken as the quad starts: the sequencer moves on once the tile command is out.
+  // The triangle's state, taken as the quad starts: the sequencer
+  // moves on once the tile command is out.
   private def tri[T <: Data](live: T): UInt => T = if (S == 1) (_ => live) else {
     val r = Reg(Vec(S, chiselTypeOf(live)))
     when(io.pixelReady) { r(newSlot) := live }
     q => r(q)
   }
-  private val (topLeftOf, pageOf, occOf) = (tri(io.topLeft), tri(io.uniformPage), tri(io.occOutside))
+  private val (topLeftOf, pageOf, occOf) =
+    (tri(io.topLeft), tri(io.uniformPage), tri(io.occOutside))
   private val covDeltaOf = io.covDelta.map(tri(_))
   private val frontFacingOf = io.frontFacing.map(tri(_))
   io.quadFrontFacing := frontFacingOf.fold(true.B)(_(io.iterSlot))
   val cov  = new QuadCoverage(cfg, io.drawMode, topLeftOf, covDeltaOf, io.sampleCfg)
   val outs = new FragOutputs(cfg, io.drawMode, io.depthUnorm, io.depthClamp, io.sampleCfg)
-  val ops  = new FragmentOps(cfg, io, outs.at(eq), cov.at(eq), scissorOf(eq), tileIndex, frontFacingOf.map(_(eq)))
+  val ops  = new FragmentOps(cfg, io, outs.at(eq), cov.at(eq), scissorOf(eq), tileIndex,
+                             frontFacingOf.map(_(eq)))
   io.laneCoverage := cov.at(io.csrSlot).laneMask
 
   val dstWord = RegInit(perSlot(VecInit(Seq.fill(N)(VecInit(Seq.fill(2)(0.U(32.W)))))))
@@ -221,7 +226,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   // buffer sees a pixel's fragments in triangle order.
   val older = RegInit(perSlot(0.U(S.W)))
   private val busyNow = VecInit(phase.map(_ =/= sIdle)).asUInt
-  for (q <- 0 until S) older(q) := Mux(io.pixelReady && newSlot === q.U, busyNow, older(q) & busyNow)
+  for (q <- 0 until S) older(q) :=
+    Mux(io.pixelReady && newSlot === q.U, busyNow, older(q) & busyNow)
   private val behind = VecInit((0 until S).map(q => (0 until S).map(p =>
     older(q)(p) && tileIndexOf(p.U)(0) === tileIndexOf(q.U)(0)).foldLeft(false.B)(_ || _)))
 
@@ -232,7 +238,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.zTestDone := false.B
   when(io.zTestReq && !earlyActive) {
     if (earlySupported) {
-      when(phase(zq) === sFrag && !earlyDone(zq)) { earlyReq := !behind(zq) }.otherwise { io.zTestDone := true.B }
+      when(phase(zq) === sFrag && !earlyDone(zq)) { earlyReq := !behind(zq) }.otherwise {
+        io.zTestDone := true.B }
     } else {
       io.zTestDone := true.B
     }
@@ -254,7 +261,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   }.elsewhen(!engineBusy && dstAny) { grantEngine(dstWin, sDstRead) }
    .elsewhen(!engineBusy && lateAny) { grantEngine(lateWin, sZRead) }
   for (q <- 0 until S) {
-    val granted = !engineBusy && !earlyReq && Mux(dstAny, dstWin === q.U && dstGo(q), lateWin === q.U && lateGo(q))
+    val granted = !engineBusy && !earlyReq &&
+      Mux(dstAny, dstWin === q.U && dstGo(q), lateWin === q.U && lateGo(q))
     when(dstReq(q) && !granted) { phase(q) := sDstQ }
     when(lateReq(q) && !granted) { phase(q) := sZQ }
   }
@@ -271,9 +279,11 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   when(phase(eq) === sDstCap) {
     if (outs.rawSupported) {
       val d = io.tileRead.data(0)
-      dstWord(eq)(laneIdx)(0) := Mux(io.srgbColor, Cat(d.g, d.r), Cat(io.alphaRead.get(0), ColorQuantize.quantize8(d.b),
+      dstWord(eq)(laneIdx)(0) :=
+        Mux(io.srgbColor, Cat(d.g, d.r), Cat(io.alphaRead.get(0), ColorQuantize.quantize8(d.b),
                                  ColorQuantize.quantize8(d.g), ColorQuantize.quantize8(d.r)))
-      dstWord(eq)(laneIdx)(1) := Mux(io.srgbColor, Cat(ColorQuantize.dequantize8(io.alphaRead.get(0)), d.b), io.extRead.get(0))
+      dstWord(eq)(laneIdx)(1) := Mux(io.srgbColor,
+          Cat(ColorQuantize.dequantize8(io.alphaRead.get(0)), d.b), io.extRead.get(0))
     }
     when(laneCtr === (N - 1).U) {
       laneCtr := 0.U
@@ -294,7 +304,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
 
   when(phase(eq) === sTileWrite) {
     io.tileWrite.idx := tileIndex(laneIdx)
-    ops.write(laneIdx, sampleCtr.map(_.asUInt).getOrElse(0.U), earlyActive, earlyDone(eq), earlyPass(eq))
+    ops.write(laneIdx, sampleCtr.map(_.asUInt).getOrElse(0.U), earlyActive,
+              earlyDone(eq), earlyPass(eq))
 
     // The next lane once this one's samples are written; the tile read holds across them.
     def advanceLane(): Unit = {
@@ -316,7 +327,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     }
     sampleCtr match {
       case Some(ctr) =>
-        when(ctr === (cfg.samples - 1).U) { ctr := 0.U; advanceLane() }.otherwise { ctr := ctr + 1.U }
+        when(ctr === (cfg.samples - 1).U) { ctr := 0.U; advanceLane() }.otherwise {
+          ctr := ctr + 1.U }
       case None => advanceLane()
     }
   }
@@ -344,7 +356,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.insideFlag   := cov.at(eq).anyInside
   io.phase        := phase(0)
   io.idle         := phase.map(_ === sIdle).reduce(_ && _)
-  for (p <- 0 until 2) io.pageBusy(p) := (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce(_ || _)
+  for (p <- 0 until 2) io.pageBusy(p) :=
+    (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce(_ || _)
   when(occOf(eq)) { io.occSamples := 0.U }
   require(phase(0).getWidth <= io.phase.getWidth, "the phase port must hold every state")
 

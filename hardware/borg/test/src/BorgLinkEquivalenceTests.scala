@@ -388,7 +388,8 @@ object BorgLinkEquivalenceTests extends TestSuite {
       utest.assert(direct._2 == linked._2)
 
       // This scenario's whole point: real gpuMem read traffic actually
-      // happened -- three reads (R, G, B) by the first quad, which the others find in the load cache.
+      // happened -- three reads (R, G, B) by the first quad,
+      // which the others find in the load cache.
       utest.assert(direct._3 == 3)
       utest.assert(linked._3 == 3)
 

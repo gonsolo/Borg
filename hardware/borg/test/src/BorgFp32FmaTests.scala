@@ -44,7 +44,8 @@ object BorgFp32FmaTests extends TestSuite {
     (bad, zeroSign, flushed)
   }
 
-  val edges: Seq[Float] = Seq(0f, -0f, 1f, -1f, Float.PositiveInfinity, Float.NegativeInfinity, Float.NaN,
+  val edges: Seq[Float] =
+    Seq(0f, -0f, 1f, -1f, Float.PositiveInfinity, Float.NegativeInfinity, Float.NaN,
     Float.MaxValue, -Float.MaxValue, java.lang.Float.MIN_NORMAL, -java.lang.Float.MIN_NORMAL,
     Float.MinPositiveValue, 3e-39f, java.lang.Math.nextUp(1f), java.lang.Math.nextDown(1f),
     1.5f, 3.4e38f, 1e-20f, -7.25f)
@@ -52,12 +53,15 @@ object BorgFp32FmaTests extends TestSuite {
   def randomTriples(n: Int, seed: Int): Seq[(Float, Float, Float)] = {
     val r = new scala.util.Random(seed)
     def any = b2f(r.nextInt().toLong & 0xFFFFFFFFL)
-    def normal(e: Int) = (r.nextFloat() + 0.5f) * math.pow(2, e).toFloat * (if (r.nextBoolean()) 1 else -1)
+    def normal(e: Int) = (r.nextFloat() + 0.5f) * math.pow(2, e).toFloat *
+      (if (r.nextBoolean()) 1 else -1)
     (0 until n).map { i =>
       i % 3 match {
         case 0 => (any, any, any)
-        case 1 => val e = r.nextInt(40) - 20; (normal(e), normal(r.nextInt(6) - 3), normal(e))         // near cancellation
-        case _ => val a = normal(r.nextInt(60) - 30); val b = normal(r.nextInt(60) - 30); (a, b, -a * b * (1 + r.nextFloat() * 1e-6f))
+        // near cancellation
+        case 1 => val e = r.nextInt(40) - 20; (normal(e), normal(r.nextInt(6) - 3), normal(e))
+        case _ => val a = normal(r.nextInt(60) - 30); val b = normal(r.nextInt(60) - 30);
+          (a, b, -a * b * (1 + r.nextFloat() * 1e-6f))
       }
     }
   }
@@ -65,9 +69,11 @@ object BorgFp32FmaTests extends TestSuite {
   val tests = Tests {
     utest.test("fp32_fma_is_correctly_rounded") {
       for (cfg <- Seq(BorgConfig.Test)) {
-        val vectors = randomTriples(6000, 1) ++ (for (a <- edges; b <- edges; c <- edges) yield (a, b, c))
+        val vectors = randomTriples(6000, 1) ++
+          (for (a <- edges; b <- edges; c <- edges) yield (a, b, c))
         val (bad, zs, fl) = check(cfg, vectors)
-        println(s"  ${vectors.size} vectors, $bad wrong; $zs signed-zero only, $fl subnormals flushed")
+        println(
+            s"  ${vectors.size} vectors, $bad wrong; $zs signed-zero only, $fl subnormals flushed")
         utest.assert(bad == 0)
       }
     }

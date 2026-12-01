@@ -66,7 +66,7 @@ private[borg] object RasterProgram {
 class RasterUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
   val single      = Input(Bool())             // one sample: no per-sample depths
   val page        = Input(UInt(1.W))          // the slot's uniform page
-  val pageWritten = Input(Valid(UInt(1.W)))   // a uniform write: the cached record of that page goes
+  val pageWritten = Input(Valid(UInt(1.W)))  // a uniform write: the cached record of that page goes
   val unifEn      = Output(Bool())
   val unifIdx     = Output(UInt(5.W))
   val unifData    = Input(UInt(cfg.totalBits.W))   // a cycle after unifEn
@@ -100,8 +100,10 @@ class RasterUnit(cfg: BorgConfig) extends Module {
   private val dirty = RegInit(false.B)
   private val li = RegInit(0.U(log2Up(recordWords + 1).W))
   private val k = RegInit(0.U(log2Up(end + 1).W))
-  when(io.pageWritten.valid && io.pageWritten.bits === recPage) { recValid := false.B; dirty := true.B }
-  private val hit = recValid && recPage === io.page && !(io.pageWritten.valid && io.pageWritten.bits === io.page)
+  when(io.pageWritten.valid && io.pageWritten.bits === recPage) {
+    recValid := false.B; dirty := true.B }
+  private val hit = recValid && recPage === io.page &&
+    !(io.pageWritten.valid && io.pageWritten.bits === io.page)
   when(start) {
     recPage := io.page; li := 0.U; k := 0.U; dirty := false.B
     st := Mux(hit, sRun, sLoad)

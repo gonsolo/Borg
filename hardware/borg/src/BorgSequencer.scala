@@ -159,7 +159,8 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val p2 = Module(new BorgTileSequencer(cfg))
   private val dw = Module(new BorgDrawWalker(cfg))
 
-  private val (wIdle :: wPass1 :: wPass2 :: wDone :: wEntry :: wWaitEntry :: wPlayState :: wPlayParams :: wWaitPlay :: wDraw ::
+  private val (wIdle :: wPass1 :: wPass2 :: wDone :: wEntry :: wWaitEntry :: wPlayState ::
+               wPlayParams :: wWaitPlay :: wDraw ::
                wPartial :: wPartClear :: wResume :: wClearAll :: Nil) = Enum(14)
   private val wstate = RegInit(wIdle)
   io.fsm := Cat(p2.io.fsm, dw.io.fsm, wstate)
@@ -172,7 +173,7 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val listPtr  = Reg(UInt(GpuMemIO.AddrBits.W))
   private val entry    = Reg(Vec(2, UInt(GpuMemIO.AddrBits.W)))   // state block, parameter block
   private val entryWord = RegInit(0.U(1.W))
-  private val lastState = RegInit(0.U(GpuMemIO.AddrBits.W))      // the state block the registers hold
+  private val lastState = RegInit(0.U(GpuMemIO.AddrBits.W))  // the state block the registers hold
   io.traceDraw := Mux(p2.io.busy, p2.io.traceState << 2, lastState)
   private val anyDraw  = RegInit(false.B)                         // Pass 1 has run this render
   private val afterPlay = RegInit(wIdle)
@@ -343,7 +344,8 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.store.active := dw.io.store.active; io.store.req := dw.io.store.req
   io.store.addr   := dw.io.store.addr;   io.store.wdata := dw.io.store.wdata
   io.binner.start := dw.io.binner.start; io.binner.triIndex := dw.io.binner.triIndex
-  io.binner.bbox  := dw.io.binner.bbox;  io.binner.clearCounts := dw.io.binner.clearCounts || partClear
+  io.binner.bbox  := dw.io.binner.bbox;
+  io.binner.clearCounts := dw.io.binner.clearCounts || partClear
   io.ids := dw.io.ids
   io.record := dw.io.record
   io.record.attrBase := p2.io.attrBase

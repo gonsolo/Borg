@@ -125,10 +125,14 @@ object BorgTileBufferMmioTests extends TestSuite {
         val (r, g, b, z) = readTilePixel(borg, idx = 3)
         println(f"  Written:  R=0x$testR%04X G=0x$testG%04X B=0x$testB%04X Z=0x$testZ%04X")
         println(f"  Readback: R=0x$r%04X G=0x$g%04X B=0x$b%04X Z=0x$z%04X")
-        Predef.assert(r == testR, s"R mismatch: got 0x${r.toHexString}, expected 0x${testR.toHexString}")
-        Predef.assert(g == testG, s"G mismatch: got 0x${g.toHexString}, expected 0x${testG.toHexString}")
-        Predef.assert(b == testB, s"B mismatch: got 0x${b.toHexString}, expected 0x${testB.toHexString}")
-        Predef.assert(z == testZ, s"Z mismatch: got 0x${z.toHexString}, expected 0x${testZ.toHexString}")
+        Predef.assert(r == testR,
+                      s"R mismatch: got 0x${r.toHexString}, expected 0x${testR.toHexString}")
+        Predef.assert(g == testG,
+                      s"G mismatch: got 0x${g.toHexString}, expected 0x${testG.toHexString}")
+        Predef.assert(b == testB,
+                      s"B mismatch: got 0x${b.toHexString}, expected 0x${testB.toHexString}")
+        Predef.assert(z == testZ,
+                      s"Z mismatch: got 0x${z.toHexString}, expected 0x${testZ.toHexString}")
         println("  PASSED")
       }
     }
@@ -256,10 +260,14 @@ object BorgTileBufferMmioTests extends TestSuite {
           if (idx == 0 || idx == 8 || idx == 15) {
             println(f"  idx=$idx%2d: R=0x$r%04X G=0x$g%04X B=0x$b%04X Z=0x$z%04X")
           }
-          Predef.assert(r == expectedR, s"idx=$idx R: got 0x${r.toHexString}, want 0x${expectedR.toHexString}")
-          Predef.assert(g == expectedG, s"idx=$idx G: got 0x${g.toHexString}, want 0x${expectedG.toHexString}")
-          Predef.assert(b == expectedB, s"idx=$idx B: got 0x${b.toHexString}, want 0x${expectedB.toHexString}")
-          Predef.assert(z == expectedZ, s"idx=$idx Z: got 0x${z.toHexString}, want 0x${expectedZ.toHexString}")
+          Predef.assert(r == expectedR,
+                        s"idx=$idx R: got 0x${r.toHexString}, want 0x${expectedR.toHexString}")
+          Predef.assert(g == expectedG,
+                        s"idx=$idx G: got 0x${g.toHexString}, want 0x${expectedG.toHexString}")
+          Predef.assert(b == expectedB,
+                        s"idx=$idx B: got 0x${b.toHexString}, want 0x${expectedB.toHexString}")
+          Predef.assert(z == expectedZ,
+                        s"idx=$idx Z: got 0x${z.toHexString}, want 0x${expectedZ.toHexString}")
         }
         println("  PASSED")
       }

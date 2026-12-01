@@ -52,12 +52,13 @@ object Fp16Fp32Tests extends TestSuite {
     val expF   = (bits >>> 23) & 0xff
     val mant32 = bits & 0x7fffff
     if (expF == 0xff) {
-      if (mant32 == 0) sign16 | 0x7c00 else sign16 | 0x7c01 // Inf, or NaN with a 1-bit payload marker
+      // Inf, or NaN with a 1-bit payload marker
+      if (mant32 == 0) sign16 | 0x7c00 else sign16 | 0x7c01
     } else if (expF == 0) {
       sign16 // FP32 zero or subnormal -> signed zero
     } else {
       val eUnbiased = expF - 127
-      if (eUnbiased < -14) sign16                 // underflow, incl. the fp16 subnormal band -> zero
+      if (eUnbiased < -14) sign16  // underflow, incl. the fp16 subnormal band -> zero
       else if (eUnbiased > 15) sign16 | 0x7c00     // overflow -> Inf
       else {
         val keep      = mant32 >>> 13

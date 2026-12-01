@@ -35,7 +35,8 @@ object GpuMemIO {
     val owner = RegInit(0.U(users.length.W))
     val grant = Mux((owner & want).orR, owner, PriorityEncoderOH(want))
     owner := Mux(port.ready, 0.U, grant)
-    users.zip(grant.asBools).foreach { case (m, g) => m.data := port.data; m.ready := port.ready && g; m.waccept := port.waccept && g }
+    users.zip(grant.asBools).foreach { case (m, g) => m.data := port.data;
+      m.ready := port.ready && g; m.waccept := port.waccept && g }
     def pick[T <: Data](f: GpuMemIO => T): T = Mux1H(grant, users.map(f))
     port.req   := pick(_.req)
     port.addr  := pick(_.addr)

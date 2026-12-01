@@ -32,9 +32,12 @@ class BorgTileLoaderIO(val hasDepth: Boolean = true, val hasStencil: Boolean = t
   val aspects     = Input(new TileLoadAspects)
   val format      = Input(UInt(FlushFormat.Bits.W))   // FlushFormat of the colour attachment
   val srgb        = Input(Bool())                       // its colour is sRGB-encoded
-  val colorBase   = Input(UInt(GpuMemIO.AddrBits.W))       // this tile's colour data, as the flusher wrote it
-  val depthBase   = if (hasDepth)   Some(Input(UInt(GpuMemIO.AddrBits.W))) else None  // 16 x D16_UNORM
-  val stencilBase = if (hasStencil) Some(Input(UInt(GpuMemIO.AddrBits.W))) else None  // 16 x S8_UINT
+  // this tile's colour data, as the flusher wrote it
+  val colorBase   = Input(UInt(GpuMemIO.AddrBits.W))
+  // 16 x D16_UNORM
+  val depthBase   = if (hasDepth)   Some(Input(UInt(GpuMemIO.AddrBits.W))) else None
+  // 16 x S8_UINT
+  val stencilBase = if (hasStencil) Some(Input(UInt(GpuMemIO.AddrBits.W))) else None
   // D32_SFLOAT depth attachment, only with FP32 tile depth.
   val depthD32    = if (hasDepth && zBits == 32) Some(Input(Bool())) else None
   // Per-sample attachments (ATTACH_MS): each sample's region one tile size
@@ -143,10 +146,12 @@ class BorgTileLoader(val hasDepth: Boolean = true, val hasStencil: Boolean = tru
     // Entry e is at +2e (2-byte, two per word), +4e (32-bit), +e (RAW8, four
     // per aligned word) or +8e (RAW64: word 0 of e and e+1, then their word 1s).
     is(sReadC0) {
-      read(cSample + Mux(fmt64, entry << 3, Mux(wide, entry << 2, Mux(byteFmt, Cat(entry(3, 2), 0.U(2.W)), entry << 1))), cWord0,
+      read(cSample + Mux(fmt64, entry << 3,
+          Mux(wide, entry << 2, Mux(byteFmt, Cat(entry(3, 2), 0.U(2.W)), entry << 1))), cWord0,
            Mux(wide || fmt64, sReadC1, afterColor()))
     }
-    is(sReadC1) { read(cSample + Mux(fmt64, (entry + 1.U) << 3, (entry + 1.U) << 2), cWord1, Mux(fmt64, sReadC2, afterColor())) }
+    is(sReadC1) { read(cSample + Mux(fmt64, (entry + 1.U) << 3, (entry + 1.U) << 2), cWord1,
+                       Mux(fmt64, sReadC2, afterColor())) }
     is(sReadC2) { read(cSample + (entry << 3) + 4.U, cWord2, sReadC3) }
     is(sReadC3) { read(cSample + ((entry + 1.U) << 3) + 4.U, cWord3, afterColor()) }
     // D16: one word holds the pair. D32: one word per entry.
@@ -187,8 +192,10 @@ class BorgTileLoader(val hasDepth: Boolean = true, val hasStencil: Boolean = tru
     val wide4 = wide || fmt64                                   // word 0 is RGBA8's bytes
     val r8 = Mux(wide4, Mux(bgra, word(23, 16), word(7, 0)),
              Mux(raw16, half(7, 0), Mux(byteFmt, byte8, expand5(half(15, 11)))))
-    val g8 = Mux(wide4, word(15, 8), Mux(raw16, half(15, 8), Mux(byteFmt, 0.U, expand6(half(10, 5)))))
-    val b8 = Mux(wide4, Mux(bgra, word(7, 0), word(23, 16)), Mux(raw16 || byteFmt, 0.U, expand5(half(4, 0))))
+    val g8 =
+      Mux(wide4, word(15, 8), Mux(raw16, half(15, 8), Mux(byteFmt, 0.U, expand6(half(10, 5)))))
+    val b8 = Mux(wide4, Mux(bgra, word(7, 0), word(23, 16)),
+                 Mux(raw16 || byteFmt, 0.U, expand5(half(4, 0))))
     // RGB565 reads as opaque; the narrow RAW formats' missing bytes as 0.
     val a8 = Mux(wide4, word(31, 24), Mux(raw16 || byteFmt, 0.U, 255.U(8.W)))
     (r8, g8, b8, a8)
@@ -210,7 +217,8 @@ class BorgTileLoader(val hasDepth: Boolean = true, val hasStencil: Boolean = tru
   io.write.idx := entry + second.asUInt
   // The sRGB decode reads its table a cycle ahead, from sLookup and sWrite0.
   val (rN, gN, bN, _) = rgba8(state === sWrite0)
-  def linear(v: UInt, ahead: UInt): UInt = Mux(srgb, SrgbCodec.decode(ahead, piped = true), ColorQuantize.dequantize8(v))
+  def linear(v: UInt, ahead: UInt): UInt =
+    Mux(srgb, SrgbCodec.decode(ahead, piped = true), ColorQuantize.dequantize8(v))
   io.write.data.r := Mux(aspects.color, linear(r8, rN), io.clearColor.r)
   io.write.data.g := Mux(aspects.color, linear(g8, gN), io.clearColor.g)
   io.write.data.b := Mux(aspects.color, linear(b8, bN), io.clearColor.b)

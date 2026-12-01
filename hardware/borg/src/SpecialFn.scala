@@ -48,8 +48,10 @@ class SpecialFn(cfg: BorgConfig) extends Module {
   private val rsqBase = Mux(!exp(0), 17.U(6.W), 0.U(6.W)) + mant(9, 6)
   private val rsqVal  = frsqRom(rsqBase)
   private val rsqNext = frsqRom((rsqBase +& 1.U)(5, 0))
-  private val valReg  = RegEnable(Mux(io.lutFrsq, Cat(0.U(6.W), rsqVal), Cat(0.U(6.W), rcpVal)), io.advance)
-  private val nextReg = RegEnable(Mux(io.lutFrsq, Cat(0.U(6.W), rsqNext), Cat(0.U(6.W), rcpNext)), io.advance)
+  private val valReg  =
+    RegEnable(Mux(io.lutFrsq, Cat(0.U(6.W), rsqVal), Cat(0.U(6.W), rcpVal)), io.advance)
+  private val nextReg =
+    RegEnable(Mux(io.lutFrsq, Cat(0.U(6.W), rsqNext), Cat(0.U(6.W), rcpNext)), io.advance)
 
   private val special = Module(new Fp16Special)
   special.io.in      := fp16In

@@ -25,7 +25,8 @@ class InvocationIdsIO(val cfg: BorgConfig) extends Bundle {
   val mode     = Bool()
   val laneMask = UInt(cfg.fragLanes.W)
   val r30      = Vec(cfg.fragLanes, UInt(cfg.totalBits.W))  // LocalInvocationIndex
-  val r31      = Vec(cfg.fragLanes, UInt(cfg.totalBits.W))  // LocalInvocationID, x | y << 10 | z << 20
+  // LocalInvocationID, x | y << 10 | z << 20
+  val r31      = Vec(cfg.fragLanes, UInt(cfg.totalBits.W))
   val depth    = UInt(8.W)   // exec-mask levels a BARRIER resume starts inside
 }
 
@@ -98,8 +99,10 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   private val laneId  = RegInit(VecInit(Seq.fill(N)(0.U(30.W))))
   private val laneOn  = RegInit(VecInit(Seq.fill(N)(false.B)))
 
-  private val coreWasActive = RegNext(io.coreStatus.running || io.coreStatus.autoRunPending, false.B)
-  private val coreFinished  = coreWasActive && !io.coreStatus.running && !io.coreStatus.autoRunPending
+  private val coreWasActive =
+    RegNext(io.coreStatus.running || io.coreStatus.autoRunPending, false.B)
+  private val coreFinished  = coreWasActive && !io.coreStatus.running &&
+    !io.coreStatus.autoRunPending
 
   io.busy := state =/= sIdle
   io.done := state === sDone

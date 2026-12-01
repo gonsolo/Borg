@@ -113,7 +113,8 @@ object BorgShaderDispatcherTestHelpers {
     // every pre-existing test was written against.
     d.io.scissorPass.foreach(_.poke(true.B))
     d.io.sampleCfg.mask.poke(((1 << d.cfg.samples) - 1).U)
-    d.io.sampleCfg.alphaToCov.poke(false.B); d.io.sampleCfg.shaderMask.poke(false.B); d.io.sampleCfg.single.poke(false.B); d.io.rawColor.poke(false.B)
+    d.io.sampleCfg.alphaToCov.poke(false.B); d.io.sampleCfg.shaderMask.poke(false.B);
+    d.io.sampleCfg.single.poke(false.B); d.io.rawColor.poke(false.B)
     // No ZTEST in flight: every pre-existing test runs the late tests.
     d.io.zTestReq.poke(false.B)
     // Destination alpha: opaque, which is what the hardware behaved as
@@ -163,7 +164,8 @@ object BorgShaderDispatcherTestHelpers {
   def pokeWrite(d: BorgShaderDispatcher, reg: Int, value: BigInt): Unit = {
     val frag = Map(19 -> Csr.SampleMask, 24 -> Csr.OutC3, 25 -> Csr.Discard, 26 -> Csr.OutC0,
                    27 -> Csr.OutC1, 28 -> Csr.OutC2, 29 -> Csr.OutDepth)
-    val rast = BorgRasterRom.planeRegs.zip(Seq(Csr.RastE0, Csr.RastE0 + 1, Csr.RastE0 + 2, Csr.RastZn, Csr.RastZf)).toMap ++
+    val rast = BorgRasterRom.planeRegs.zip(
+        Seq(Csr.RastE0, Csr.RastE0 + 1, Csr.RastE0 + 2, Csr.RastZn, Csr.RastZf)).toMap ++
       Map(29 -> Csr.RastFragZ) ++ (0 until 4).map(s => (11 + s) -> (Csr.RastSampleZ0 + s))
     val csr = d.io.phase.peek().litValue.toInt match {
       case PHASE_FRAG => frag.get(reg)

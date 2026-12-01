@@ -67,12 +67,14 @@ class BorgExpLog extends Module {
   val tiny = e < 101.U                      // |x| < 2^-26: 2^x rounds to 1
   val logSpecial = Mux(nan, x | 0x00400000.U, Mux(s && e =/= 0.U, 0x7FC00000.U,
                    Mux(e === 0.U, 0xFF800000L.U, Mux(inf, x, 0.U))))
-  val expSpecial = Mux(nan, x | 0x00400000.U, Mux(inf || big, Mux(s, 0.U, 0x7F800000.U), 0x3F800000.U))
+  val expSpecial =
+    Mux(nan, x | 0x00400000.U, Mux(inf || big, Mux(s, 0.U, 0x7F800000.U), 0x3F800000.U))
   val special = Mux(io.log, nan || inf || s || e === 0.U, nan || inf || big || tiny)
 
   def late[T <: Data](x: T): T = RegNext(RegNext(x))   // past the ROM read and stage 1
   val v1 = RegNext(RegNext(io.in.valid, false.B), false.B)
-  val log1 = late(io.log); val special1 = late(special); val specVal1 = late(Mux(io.log, logSpecial, expSpecial))
+  val log1 = late(io.log); val special1 = late(special);
+  val specVal1 = late(Mux(io.log, logSpecial, expSpecial))
   val sum1 = RegNext(a0 +& t1 +& t2)
   val e1 = late(e.zext - 127.S); val n1 = late(n)
 

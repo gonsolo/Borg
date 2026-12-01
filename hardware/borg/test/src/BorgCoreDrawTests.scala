@@ -43,7 +43,8 @@ object BorgCoreDrawTests extends TestSuite {
         startAndWait(core)
         val got = (3 to 6).map(readReg(core, _))
         println(f"  srl 0x${got(0)}%08x sra 0x${got(1)}%08x sltu ${got(2)} slt ${got(3)}")
-        utest.assert(got == Seq(BigInt("0F000001", 16), BigInt("FF000001", 16), BigInt(1), BigInt(0)))
+        utest.assert(
+            got == Seq(BigInt("0F000001", 16), BigInt("FF000001", 16), BigInt(1), BigInt(0)))
         println("  PASSED")
       }
     }
@@ -71,7 +72,8 @@ object BorgCoreDrawTests extends TestSuite {
         for (lane <- 0 until 4) {
           val a = BigInt(0x2000 + 4 * (3 * 37 + lane))
           val b = BigInt(0x2000 + 4 * (3 * 2 + lane))
-          println(f"  corner $lane: [0x${a.toInt}%x] = ${mem.get(a)}, [0x${b.toInt}%x] = ${mem.get(b)}")
+          println(
+              f"  corner $lane: [0x${a.toInt}%x] = ${mem.get(a)}, [0x${b.toInt}%x] = ${mem.get(b)}")
           utest.assert(mem.get(a).contains(BigInt(100 + lane)))
           utest.assert(mem.get(b).contains(BigInt(7)))
         }

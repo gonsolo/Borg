@@ -11,7 +11,8 @@ import chisel3.util._
   * written on its own cycle, so it sees that sample's stored value; otherwise one colour goes to
   * every covered sample. Under ZTEST (`early`) only depth and stencil change, colour is rewritten
   * as read, and earlyPass keeps each sample's result for the late pass. */
-class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs#View, cov: QuadCoverage#View,
+class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs#View,
+                  cov: QuadCoverage#View,
                   scissorPass: Vec[Bool], tileIndex: Vec[UInt], frontFacing: Option[Bool]) {
   val perSample = cfg.samples > 1 && (cfg.hasBlend || cfg.hasStencil)
 
@@ -40,13 +41,16 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
     CompareOp(io.depthCompareOp, key(newZ), key(oldZ))
   }
 
-  /** Lane `lane`'s write of sample `smp` (0 when not perSample), from the tile read 3 cycles before. */
-  def write(lane: UInt, smp: UInt, early: Bool, earlyDone: Bool, earlyPass: Vec[Vec[Bool]]): Unit = {
+  /** Lane `lane`'s write of sample `smp` (0 when not perSample),
+    * from the tile read 3 cycles before. */
+  def write(lane: UInt, smp: UInt, early: Bool, earlyDone: Bool,
+            earlyPass: Vec[Vec[Bool]]): Unit = {
     val rd = io.tileRead.data(smp)
     val rawActive  = io.rawColor && outs.rawSupported.B
     val srgbActive = io.srgbColor && outs.rawSupported.B
 
-    // Blend on UNORM8, back to FP16; blending off passes the FP16 bits. The write mask always holds.
+    // Blend on UNORM8, back to FP16; blending off passes the
+    // FP16 bits. The write mask always holds.
     val (blendR, blendG, blendB) = if (cfg.hasBlend) {
       val cfgIn = io.blendCfg.get
       val src = srcReg.get
@@ -79,9 +83,12 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
           io.alphaWrite.get     := ColorQuantize.quantize8(outs.frag_a.get(lane))
           io.alphaWriteMask.get := true.B
         }
-        (Mux(rawActive, ColorQuantize.dequantize8(w(7, 0)), Mux(srgbActive, outs.frag_r(lane), blendR)),
-         Mux(rawActive, ColorQuantize.dequantize8(w(15, 8)), Mux(srgbActive, outs.frag_g(lane), blendG)),
-         Mux(rawActive, ColorQuantize.dequantize8(w(23, 16)), Mux(srgbActive, outs.frag_b(lane), blendB)))
+        (Mux(rawActive, ColorQuantize.dequantize8(w(7, 0)),
+             Mux(srgbActive, outs.frag_r(lane), blendR)),
+         Mux(rawActive, ColorQuantize.dequantize8(w(15, 8)),
+             Mux(srgbActive, outs.frag_g(lane), blendG)),
+         Mux(rawActive, ColorQuantize.dequantize8(w(23, 16)),
+             Mux(srgbActive, outs.frag_b(lane), blendB)))
       case None => (blendR, blendG, blendB)
     }
     io.extWrite.foreach(_ := Mux(early, io.extRead.get(smp), outs.frag_raw1.get(lane)))
@@ -96,15 +103,18 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
                             else outs.zClamp(outs.frag_z(lane)))
 
     // Stencil tests before depth but writes after it on every outcome, so it has its own enable.
-    val stencilRes = Option.when(cfg.hasStencil)(BorgStencil.evaluate(io.stencilCfg.get, frontFacing.get,
+    val stencilRes =
+      Option.when(cfg.hasStencil)(BorgStencil.evaluate(io.stencilCfg.get, frontFacing.get,
       io.stencilRead.get(smp), depthPasses(zReg(smp), rd.z)))
 
     // Covered, not discarded, inside the scissor, and in the late pass inside alpha to coverage and
     // the shader's mask (the early tests ran without them).
     def reached(s: Int): Bool =
-      cov.coverage(lane)(s) && !outs.killed(lane) && scissorPass(lane) && (early || outs.postMask(lane)(s))
+      cov.coverage(lane)(s) && !outs.killed(lane) && scissorPass(lane) &&
+        (early || outs.postMask(lane)(s))
     def reachedDyn(s: UInt): Bool =
-      cov.coverage(lane)(s) && !outs.killed(lane) && scissorPass(lane) && (early || outs.postMask(lane)(s))
+      cov.coverage(lane)(s) && !outs.killed(lane) && scissorPass(lane) &&
+        (early || outs.postMask(lane)(s))
 
     if (perSample) {
       val testOk = stencilRes.map(_.pass).getOrElse(depthPasses(zReg(smp), rd.z))
@@ -131,13 +141,15 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
       io.tileWrite.coverage := Cat(samplePass.reverse)
       io.tileWrite.en       := samplePass.reduce(_ || _)
       when(early) { samplePass.zipWithIndex.foreach { case (p, s) => earlyPass(lane)(s) := p } }
-      io.occSamples := Mux(earlyDone, 0.U, Mux(io.sampleCfg.single, samplePass(0).asUInt, PopCount(samplePass)))
+      io.occSamples :=
+        Mux(earlyDone, 0.U, Mux(io.sampleCfg.single, samplePass(0).asUInt, PopCount(samplePass)))
       stencilRes.foreach { r =>
         io.stencilWrite.get     := r.newValue
         io.stencilWriteMask.get := Mux(reached(0) && !earlyDone, Fill(cfg.samples, 1.U(1.W)), 0.U)
       }
     }
-    if (BorgDebug.trace) printf("[DISP] tileWrite lane=%d smp=%d idx=%d Z=0x%x zOld=0x%x cov=0x%x\n",
+    if (BorgDebug.trace)
+      printf("[DISP] tileWrite lane=%d smp=%d idx=%d Z=0x%x zOld=0x%x cov=0x%x\n",
       lane, smp, tileIndex(lane), outs.frag_z(lane), rd.z, io.tileWrite.coverage)
   }
 }

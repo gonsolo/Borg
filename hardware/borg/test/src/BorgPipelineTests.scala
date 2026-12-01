@@ -23,12 +23,14 @@ object BorgPipelineTests extends TestSuite {
       if (quad) pokeQuad(core)
       resetCore(core)
       operands.foreach { case (i, b) => writeReg(core, i, b) }
-      (prog :+ BigInt(0)).zipWithIndex.foreach { case (instr, slot) => writeImem(core, slot, instr) }
+      (prog :+ BigInt(0)).zipWithIndex.foreach {
+        case (instr, slot) => writeImem(core, slot, instr) }
       core.io.control.start.poke(true.B)
       core.clock.step(1)
       core.io.control.start.poke(false.B)
       var cycles = 0
-      while (core.io.status.running.peek().litToBoolean && cycles < 2000) { core.clock.step(1); cycles += 1 }
+      while (core.io.status.running.peek().litToBoolean && cycles < 2000) {
+        core.clock.step(1); cycles += 1 }
       result = (cycles, readBack.map(readReg(core, _)))
     }
     result
@@ -47,7 +49,8 @@ object BorgPipelineTests extends TestSuite {
     simulate(new BorgCore(cfg)) { core =>
       idleInputs(core)
       resetCore(core)
-      (prog :+ BigInt(0)).zipWithIndex.foreach { case (instr, slot) => writeImem(core, slot, instr) }
+      (prog :+ BigInt(0)).zipWithIndex.foreach {
+        case (instr, slot) => writeImem(core, slot, instr) }
       startAndWaitWithMem(core, mem)
       result = readBack.map(readReg(core, _))
     }
@@ -75,7 +78,8 @@ object BorgPipelineTests extends TestSuite {
 
     utest.test("immediate_is_no_hazard") {
       // Each ADDI's immediate (the rs2 field) equals the rd of the IADD before it.
-      val prog = (3 to 9 by 2).flatMap(rd => Seq(Opcodes.ADD(rd, 1, 2), Opcodes.ADDI(rd + 1, 1, rd)))
+      val prog =
+        (3 to 9 by 2).flatMap(rd => Seq(Opcodes.ADD(rd, 1, 2), Opcodes.ADDI(rd + 1, 1, rd)))
       val (cp, r) = check("IADD, ADDI with imm = rd before", ints, prog, 3 to 10)
       utest.assert(r == (3 to 10).map(rd => BigInt(if (rd % 2 == 1) 8 else 4 + rd)))
       utest.assert(cp == prog.length + piped.cBusyLoad)
@@ -88,7 +92,8 @@ object BorgPipelineTests extends TestSuite {
         Opcodes.ADD(5, 5, 6),   // r5 += 1
         Opcodes.ADD(1, 1, 2),   // r1 -= 1
         Instructions.BRNZ(1, -2))
-      val (_, r) = check("loop of 5", Seq(1 -> BigInt(5), 2 -> minusOne, 5 -> BigInt(0), 6 -> BigInt(1)), prog, Seq(1, 5))
+      val (_, r) = check("loop of 5",
+          Seq(1 -> BigInt(5), 2 -> minusOne, 5 -> BigInt(0), 6 -> BigInt(1)), prog, Seq(1, 5))
       utest.assert(r == Seq(BigInt(0), BigInt(5)))
     }
 
@@ -96,12 +101,14 @@ object BorgPipelineTests extends TestSuite {
       // An FP result and an integer one to the same register, both orders.
       val prog = Seq(Opcodes.FADD_S(3, 7, 7), Opcodes.ADD(3, 1, 2),
                      Opcodes.ADD(4, 1, 2), Opcodes.FADD_S(4, 7, 7))
-      val (_, r) = check("FADD/IADD to one register", ints :+ (7 -> floatToBits(1.0f)), prog, Seq(3, 4))
+      val (_, r) = check("FADD/IADD to one register",
+                         ints :+ (7 -> floatToBits(1.0f)), prog, Seq(3, 4))
       utest.assert(r == Seq(BigInt(8), floatToBits(2.0f)))
     }
 
     utest.test("taken_branch_right_after_an_independent_instruction") {
-      val prog = Seq(Opcodes.ADDI(3, 0, 7), Opcodes.BEQ(8, 0, 0), Opcodes.ADDI(4, 0, 99), Opcodes.ADDI(5, 0, 5))
+      val prog = Seq(Opcodes.ADDI(3, 0, 7), Opcodes.BEQ(8, 0, 0), Opcodes.ADDI(4, 0, 99),
+                     Opcodes.ADDI(5, 0, 5))
       val (_, r) = check("ADDI, taken BEQ", Seq(4 -> BigInt(0), 5 -> BigInt(0)), prog, Seq(3, 4, 5))
       utest.assert(r == Seq(BigInt(7), BigInt(0), BigInt(5)))
     }
@@ -112,7 +119,8 @@ object BorgPipelineTests extends TestSuite {
       val mem = scala.collection.mutable.Map(BigInt(0x100) -> BigInt(21))
       val r = withMem(piped, prog, Seq(2, 3, 5), mem)
       println(s"  LW, dependent IADD, SW: $r, ${mem.get(0x104)}")
-      utest.assert(r == Seq(BigInt(21), BigInt(42), BigInt(1)) && mem.get(0x104) == Some(BigInt(42)))
+      utest.assert(r == Seq(BigInt(21), BigInt(42), BigInt(1)) &&
+                   mem.get(0x104) == Some(BigInt(42)))
     }
 
     utest.test("unit_result_waits_for_write_back") {
@@ -124,7 +132,8 @@ object BorgPipelineTests extends TestSuite {
     }
 
     utest.test("store_then_load_of_the_same_word") {
-      val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.ADDI(3, 0, 77), Opcodes.SW(0, 1, 3), Opcodes.LW(4, 1, 0))
+      val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.ADDI(3, 0, 77), Opcodes.SW(0, 1, 3),
+                     Opcodes.LW(4, 1, 0))
       val mem = scala.collection.mutable.Map(BigInt(0x100) -> BigInt(5))
       val r = withMem(piped, prog, Seq(4), mem)
       utest.assert(r == Seq(BigInt(77)) && mem.get(0x100) == Some(BigInt(77)))

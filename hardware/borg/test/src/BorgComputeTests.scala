@@ -55,7 +55,8 @@ object BorgComputeTests extends TestSuite {
     mmioWrite(d, dram, off(BorgGpuRegs.compute_pc_offset), 0)
     mmioWrite(d, dram, off(BorgGpuRegs.compute_groups_xy_offset), gx | (gy << 16))
     mmioWrite(d, dram, off(BorgGpuRegs.compute_groups_z_offset), gz)
-    mmioWrite(d, dram, off(BorgGpuRegs.compute_local_offset), sx | (sy << 8) | ((sx * sy * sz) << 16))
+    mmioWrite(d, dram, off(BorgGpuRegs.compute_local_offset),
+              sx | (sy << 8) | ((sx * sy * sz) << 16))
     mmioWrite(d, dram, off(BorgGpuRegs.compute_ctrl_offset), 1)
 
     var status = BigInt(0)
@@ -206,7 +207,8 @@ object BorgComputeTests extends TestSuite {
         st(30, 12)                                      // output[i] = 7
       )
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
-        val dram = dispatch(d, prog, Map(10 -> 0, 11 -> 1000, 12 -> 7, 13 -> 16), (1, 1, 1), (8, 1, 1))
+        val dram = dispatch(d, prog, Map(10 -> 0, 11 -> 1000, 12 -> 7, 13 -> 16),
+                            (1, 1, 1), (8, 1, 1))
         val status = mmioRead(d, dram, off(BorgGpuRegs.compute_ctrl_offset))
         for (i <- 0 until 8) {
           utest.assert(word(dram, i) == 7)
@@ -350,65 +352,79 @@ object BorgComputeTests extends TestSuite {
         Opcodes.EXPOP(),
         st(30, 20)
       )
-      val gprs = Map(10 -> 0, 12 -> ctl, 14 -> java.lang.Float.floatToRawIntBits(0.5f), 16 -> samp, 17 -> desc, 20 -> 0x12345)
+      val gprs = Map(10 -> 0, 12 -> ctl, 14 -> java.lang.Float.floatToRawIntBits(0.5f), 16 -> samp,
+                     17 -> desc, 20 -> 0x12345)
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
-        def put(dram: HalfwordDram, a: Int, w: Long): Unit = { dram.mem(a) = (w & 0xFFFF).toInt; dram.mem(a + 2) = ((w >> 16) & 0xFFFF).toInt }
+        def put(dram: HalfwordDram, a: Int, w: Long): Unit = {
+          dram.mem(a) = (w & 0xFFFF).toInt; dram.mem(a + 2) = ((w >> 16) & 0xFFFF).toInt }
         val dram = dispatch(d, prog, gprs, (1, 1, 1), (4, 1, 1), dram => {
           val fm = TexFormat.byName("R8G8B8A8_UNORM")
           for (k <- 0 until 2) {
             put(dram, tex + 16 * k, if (k == 0) 0xFF000000L else 0xFF0000FFL)
-            for ((w, i) <- SamplerCtl.descHeader(tex + 16 * k, 1, 1, 1, 1, fm.code, SamplerCtl.Linear, SamplerCtl.T2D, 4).zipWithIndex)
+            for ((w, i) <- SamplerCtl.descHeader(tex + 16 * k, 1, 1, 1, 1, fm.code,
+                                                 SamplerCtl.Linear, SamplerCtl.T2D, 4).zipWithIndex)
               put(dram, desc + 64 * k + 4 * i, w)
           }
           put(dram, samp, SamplerCtl.ClampEdge << 3 | SamplerCtl.ClampEdge << 6)
         })
         val got = (0 until 4).map(word(dram, _))
         println(s"  red per lane: ${got.map(_.toString(16)).mkString(" ")}")
-        utest.assert(got == Seq(BigInt(0x12345), BigInt(0x3f800000), BigInt(0x3f800000), BigInt(0x3f800000)))
+        utest.assert(
+            got == Seq(BigInt(0x12345), BigInt(0x3f800000), BigInt(0x3f800000), BigInt(0x3f800000)))
       }
     }
 
     utest.test("flog2_and_fexp2_per_lane") {
       import Opcodes._
       // Lane i: r2 = log2(i + 1), r3 = exp2(r2) = i + 1, each lane its own value.
-      val prog = words(ADDI(1, 30, 1), FCVT_S_W(1, 1), FLOG2(2, 1), FEXP2(3, 2), st(30, 2), ADDI(4, 30, 8), st(4, 3))
+      val prog = words(ADDI(1, 30, 1), FCVT_S_W(1, 1), FLOG2(2, 1), FEXP2(3, 2), st(30, 2),
+                       ADDI(4, 30, 8), st(4, 3))
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
         val dram = dispatch(d, prog, Map(10 -> 0), (1, 1, 1), (4, 1, 1))
         val l = (0 until 4).map(i => java.lang.Float.intBitsToFloat(word(dram, i).toInt))
         val e = (0 until 4).map(i => java.lang.Float.intBitsToFloat(word(dram, 8 + i).toInt))
         println(s"  log2: $l  exp2: $e")
-        utest.assert((0 until 4).forall(i => math.abs(l(i) - math.log(i + 1) / math.log(2)) < 1e-6 && e(i) == (i + 1).toFloat))
+        utest.assert((0 until 4).forall(
+            i => math.abs(l(i) - math.log(i + 1) / math.log(2)) < 1e-6 && e(i) == (i + 1).toFloat))
       }
     }
 
     utest.test("uniform_and_per_lane_loads_reach_every_active_lane") {
       import Opcodes._
       // Three invocations, lane 3 masked: r6 = word 20 (one access), r8 = word 24 + lane.
-      val prog = words(ADDI(5, 0, 20), ld(5, 6), ADDI(7, 30, 24), ld(7, 8), st(30, 6), ADDI(9, 30, 8), st(9, 8))
-      def preset(dram: HalfwordDram, i: Int, v: Int): Unit = { dram.mem(lsBase + 4 * i) = v; dram.mem(lsBase + 4 * i + 2) = 0 }
+      val prog = words(ADDI(5, 0, 20), ld(5, 6), ADDI(7, 30, 24), ld(7, 8), st(30, 6),
+                       ADDI(9, 30, 8), st(9, 8))
+      def preset(dram: HalfwordDram, i: Int, v: Int): Unit = {
+        dram.mem(lsBase + 4 * i) = v; dram.mem(lsBase + 4 * i + 2) = 0 }
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
         val dram = dispatch(d, prog, Map(10 -> 0), (1, 1, 1), (3, 1, 1),
-          setup = m => { preset(m, 20, 1234); (0 until 4).foreach(i => preset(m, 24 + i, 100 + i)) })
+          setup = m => {
+            preset(m, 20, 1234); (0 until 4).foreach(i => preset(m, 24 + i, 100 + i)) })
         val got = (0 until 4).map(i => (word(dram, i), word(dram, 8 + i)))
         println(s"  $got")
-        utest.assert(got == (0 until 3).map(i => (BigInt(1234), BigInt(100 + i))) :+ ((BigInt(0), BigInt(0))))
+        utest.assert(got == (0 until 3).map(i => (BigInt(1234), BigInt(100 + i))) :+
+                     ((BigInt(0), BigInt(0))))
       }
     }
 
     utest.test("amoadd_and_amocas_serialize_the_lanes") {
       import Opcodes._
-      // r14 counter (0x2000, starts 0), r19 a second word (0x2010, starts 100); old values to 0x3000 / 0x3010 + 4 * lane.
+      // r14 counter (0x2000, starts 0), r19 a second word (0x2010, starts 100); old
+      // values to 0x3000 / 0x3010 + 4 * lane.
       val prog = Seq(
         AMOADD_W(5, 14, 16), SLLI(6, 30, 2), ADD(8, 6, 15), SW(0, 8, 5),
         AMOCAS_W(7, 19, 18), ADDI(8, 8, 16), SW(0, 8, 7))
       val gprs = Map(14 -> 0x2000, 15 -> 0x3000, 16 -> 1, 18 -> 200, 19 -> 0x2010, 7 -> 100)
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
-        def put(dram: HalfwordDram, a: Int, w: Long): Unit = { dram.mem(a) = (w & 0xFFFF).toInt; dram.mem(a + 2) = ((w >> 16) & 0xFFFF).toInt }
+        def put(dram: HalfwordDram, a: Int, w: Long): Unit = {
+          dram.mem(a) = (w & 0xFFFF).toInt; dram.mem(a + 2) = ((w >> 16) & 0xFFFF).toInt }
         val dram = dispatch(d, prog, gprs, (1, 1, 1), (4, 1, 1), dram => put(dram, 0x2010, 100))
         val (counter, cas) = (dram.word(0x2000), dram.word(0x2010))
-        val olds = (0 until 4).map(l => dram.word(0x3000 + 4 * l)); val casOlds = (0 until 4).map(l => dram.word(0x3010 + 4 * l))
+        val olds = (0 until 4).map(l => dram.word(0x3000 + 4 * l));
+        val casOlds = (0 until 4).map(l => dram.word(0x3010 + 4 * l))
         println(s"  counter $counter olds $olds; cas word $cas olds $casOlds")
-        utest.assert(counter == 4 && olds == Seq(0L, 1L, 2L, 3L) && cas == 200 && casOlds == Seq(100L, 200L, 200L, 200L))
+        utest.assert(counter == 4 && olds == Seq(0L, 1L, 2L, 3L) && cas == 200 &&
+                     casOlds == Seq(100L, 200L, 200L, 200L))
       }
     }
 
@@ -422,15 +438,18 @@ object BorgComputeTests extends TestSuite {
         SRLI(1, 30, 1), Opcodes.EXPUSH(1), ADDI(2, 17, 64), TEXD(20, 14, 14, 2),
         Opcodes.EXELSE(), TEXD(20, 14, 14, 17), Opcodes.EXPOP(),
         st(30, 20))
-      val gprs = Map(10 -> 0, 12 -> (SamplerCtl.LodExplicit << 21), 14 -> java.lang.Float.floatToRawIntBits(0.5f),
+      val gprs = Map(10 -> 0, 12 -> (SamplerCtl.LodExplicit << 21),
+                     14 -> java.lang.Float.floatToRawIntBits(0.5f),
                      16 -> samp, 17 -> desc)
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
-        def put(dram: HalfwordDram, a: Int, w: Long): Unit = { dram.mem(a) = (w & 0xFFFF).toInt; dram.mem(a + 2) = ((w >> 16) & 0xFFFF).toInt }
+        def put(dram: HalfwordDram, a: Int, w: Long): Unit = {
+          dram.mem(a) = (w & 0xFFFF).toInt; dram.mem(a + 2) = ((w >> 16) & 0xFFFF).toInt }
         val dram = dispatch(d, prog, gprs, (1, 1, 1), (4, 1, 1), dram => {
           val fm = TexFormat.byName("R8G8B8A8_UNORM")
           for (k <- 0 until 2) {
             put(dram, tex + 16 * k, if (k == 0) 0xFF000000L else 0xFF0000FFL)
-            for ((w, i) <- SamplerCtl.descHeader(tex + 16 * k, 1, 1, 1, 1, fm.code, SamplerCtl.Linear, SamplerCtl.T2D, 4).zipWithIndex)
+            for ((w, i) <- SamplerCtl.descHeader(tex + 16 * k, 1, 1, 1, 1, fm.code,
+                                                 SamplerCtl.Linear, SamplerCtl.T2D, 4).zipWithIndex)
               put(dram, desc + 64 * k + 4 * i, w)
           }
           put(dram, samp, SamplerCtl.ClampEdge << 3 | SamplerCtl.ClampEdge << 6)

@@ -9,8 +9,10 @@ import chisel3.util._
 /** sRGB attachments in the tile path (docs/B8_isa_v2.md, "sRGB attachments"): the tile loader
   * decodes 8-bit sRGB to linear FP16, the flusher encodes linear FP16 to 8-bit sRGB. */
 object SrgbCodec {
-  private def srgb(l: Double) = if (l <= 0.0031308) 12.92 * l else 1.055 * math.pow(l, 1 / 2.4) - 0.055
-  private def linear(c: Double) = if (c <= 0.04045) c / 12.92 else math.pow((c + 0.055) / 1.055, 2.4)
+  private def srgb(l: Double) = if (l <= 0.0031308) 12.92 * l else
+    1.055 * math.pow(l, 1 / 2.4) - 0.055
+  private def linear(c: Double) = if (c <= 0.04045) c / 12.92 else
+    math.pow((c + 0.055) / 1.055, 2.4)
   private def half(d: Double): Int = java.lang.Float.floatToFloat16(d.toFloat) & 0xFFFF
 
   /** FP16 bits of each code's linear value. */
@@ -18,7 +20,8 @@ object SrgbCodec {
   /** The smallest FP16 value that rounds to code k (k = 1..255); code 256 never matches. */
   val boundary: Seq[Int] = (0 to 256).map { k =>
     if (k == 0) 0 else if (k == 256) 0x7C00
-    else (0 until 0x7C00).find(h => math.round(srgb(java.lang.Float.float16ToFloat(h.toShort).toDouble) * 255) >= k).get
+    else (0 until 0x7C00).find(
+        h => math.round(srgb(java.lang.Float.float16ToFloat(h.toShort).toDouble) * 255) >= k).get
   }
 
   /** `piped`: the table read sits behind a register (block RAM on the FPGA), one cycle late. */

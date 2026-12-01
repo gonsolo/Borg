@@ -42,8 +42,9 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val status      = new CoreStatusIO
   val regReadData = Output(UInt(cfg.totalBits.W))           // MMIO register read
 
-  val seqBusy = Input(Bool())           // a sequencer's program: r30/r31 read 0 unless ids supply them
-  val ids     = Input(new InvocationIdsIO(cfg))   // compute's or the vertex stage's r30/r31 and lanes
+  val seqBusy = Input(Bool())  // a sequencer's program: r30/r31 read 0 unless ids supply them
+  // compute's or the vertex stage's r30/r31 and lanes
+  val ids     = Input(new InvocationIdsIO(cfg))
 
   val gpuMem  = new GpuMemIO
   val memBusy = Output(Bool())
@@ -95,7 +96,8 @@ class IssueStatsIO extends Bundle {
   val waitEmpty  = Bool()
   val waitUnit   = Bool()
   val drains     = Bool()
-  val kind       = UInt(2.W)   // the issuing slot's program: 0 fragment, 1 vertex or compute, 2 setup, 3 raster
+  // the issuing slot's program: 0 fragment, 1 vertex or compute, 2 setup, 3 raster
+  val kind       = UInt(2.W)
   val active     = Bool()      // the issuing slot runs
   val tex        = UInt(5.W)   // BorgSampler's prof
 }
@@ -152,7 +154,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val startSlot = slots(0)   // MMIO's
   private val trigSlot  = slots(io.triggerSlot)
   // The vertex stage's slot: only its r30/r31 read the ids, a setup beside it reads 0.
-  private val idsSlot = RegEnable(io.triggerSlot, 0.U(cfg.slotBits.W), io.coreTrigger.valid && io.ids.mode)
+  private val idsSlot =
+    RegEnable(io.triggerSlot, 0.U(cfg.slotBits.W), io.coreTrigger.valid && io.ids.mode)
   private val slot = slots(issueSlot)
   val programCounter = slot.pc
   val running = slot.running
@@ -192,7 +195,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
   // Unit instructions in flight per slot; a slot issues only with none (the implicit wait).
   val pending = RegInit(VecInit(Seq.fill(cfg.quadSlots)(0.U(2.W))))
-  private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()   // each unit's finish and slot
+  // each unit's finish and slot
+  private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
   // The memory port has no lock: no instruction-cache fill while a unit may use it.
   fetch.io.missOk := running && !busy && !pending.map(_ =/= 0.U).reduce(_ || _)
 
@@ -224,7 +228,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     // info(k): the instruction in stage k, valid while at(k).
     val infos = Seq.iterate(RegEnable(issued, issuing), cfg.cBusyLoad)(r => RegNext(r))
     def info(k: Int): StageInfo = infos(cfg.cBusyLoad - k)
-    def any(ks: Seq[Int])(p: StageInfo => Bool): Bool = ks.map(k => at(k) && p(info(k))).reduce(_ || _)
+    def any(ks: Seq[Int])(p: StageInfo => Bool): Bool =
+      ks.map(k => at(k) && p(info(k))).reduce(_ || _)
     def mine(ks: Seq[Int])(p: StageInfo => Bool): Bool = any(ks)(i => i.slot === issueSlot && p(i))
     wbBusy := at(1) && info(1).writes
     val reads = Seq(next.readsRs1 -> regs.rs1, next.readsRs2 -> regs.rs2, next.readsRs3 -> regs.rs3)
@@ -244,13 +249,15 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     io.issueStats.waitEmpty  := waiting && !hazard && !behindBranch && !unitWait
     io.issueStats.waitUnit   := waiting && !hazard && !behindBranch && unitWait
     io.issueStats.drains     := issuing && opFlags.unit
-    io.issueStats.kind       := Mux(slot.fetchRast, 3.U, Mux(slot.fetchSetup, 2.U, Mux(slot.fragment, 0.U, 1.U)))
+    io.issueStats.kind       :=
+      Mux(slot.fetchRast, 3.U, Mux(slot.fetchSetup, 2.U, Mux(slot.fragment, 0.U, 1.U)))
     io.issueStats.active     := running
     val step = issuing && !opFlags.branch && !barrierStop
     redirecting := at(redirect) && info(redirect).branch
     redirSlot   := info(redirect).slot
     newPC.zip(slots).zipWithIndex.foreach { case ((n, q), s) =>
-      n := Mux(redirecting && redirSlot === s.U, pcAfterThis, Mux(step && issueSlot === s.U, q.pc + 1.U, q.pc))
+      n := Mux(redirecting && redirSlot === s.U, pcAfterThis,
+               Mux(step && issueSlot === s.U, q.pc + 1.U, q.pc))
     }
   }
   // Round robin over the slots with a program and no unit instruction in flight, the one after
@@ -258,7 +265,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   if (cfg.quadSlots == 1) nextSlot := 0.U
   else {
     val order = (1 to cfg.quadSlots).map(k => (issueSlot + k.U)(cfg.slotBits - 1, 0))
-    val ready = VecInit(slots.zip(pending).map { case (q, p) => (q.running || q.startPending) && p === 0.U })
+    val ready =
+      VecInit(slots.zip(pending).map { case (q, p) => (q.running || q.startPending) && p === 0.U })
     // Idle, slot 0: MMIO reads it, and a constant slot in the read address would keep the
     // register file out of block RAM.
     val idle = !slots.map(q => q.running || q.startPending).reduce(_ || _)
@@ -267,7 +275,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   issueSlot := nextSlot
   runPipeline()
   // The flags and slot of the instruction at its operands (stage cOperands), and its exec mask.
-  val flagsX = BorgLane.later(true.B)(RegEnable(opFlags, 0.U.asTypeOf(opFlags), issuing), cfg.cBusyLoad - cfg.cOperands)
+  val flagsX = BorgLane.later(true.B)(RegEnable(opFlags, 0.U.asTypeOf(opFlags), issuing),
+                                      cfg.cBusyLoad - cfg.cOperands)
   val slotX = BorgLane.later(true.B)(RegEnable(issueSlot, issuing), cfg.cBusyLoad - cfg.cOperands)
   val execMask = exec.io.mask(slotX)
   io.csrSlot := BorgLane.later(true.B)(slotX, cfg.cOperands - 1)
@@ -310,7 +319,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.regReadData := lanes(0).io.regReadData
   io.status.running := slots.map(_.running).reduce(_ || _)
   io.status.autoRunPending := slots.map(_.startPending).reduce(_ || _)
-  io.slotStatus.zip(slots).foreach { case (st, q) => st.running := q.running; st.autoRunPending := q.startPending }
+  io.slotStatus.zip(slots).foreach {
+    case (st, q) => st.running := q.running; st.autoRunPending := q.startPending }
   io.iterSlot := issueSlot
   io.branchDivergent := branchDivergent
   io.execFault       := exec.io.fault
@@ -332,18 +342,23 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val memSlot = attach(memUnit.io, f => f.load || f.store || f.sout || f.fattr)
   io.helperSlot := memSlot
   memUnit.io.record     := io.record
-  memUnit.io.record.attrBase := Mux(slots(memSlot).byRasterizer, slots(memSlot).attrBase, io.record.attrBase)
-  memUnit.io.record.outBase  := Mux(slots(memSlot).byRasterizer, slots(memSlot).outBase, io.record.outBase)
-  memUnit.io.record.outInterleave := Mux(slots(memSlot).byRasterizer, slots(memSlot).outInterleave, io.record.outInterleave)
+  memUnit.io.record.attrBase :=
+    Mux(slots(memSlot).byRasterizer, slots(memSlot).attrBase, io.record.attrBase)
+  memUnit.io.record.outBase  :=
+    Mux(slots(memSlot).byRasterizer, slots(memSlot).outBase, io.record.outBase)
+  memUnit.io.record.outInterleave :=
+    Mux(slots(memSlot).byRasterizer, slots(memSlot).outInterleave, io.record.outInterleave)
   memUnit.io.laneHelper := io.laneHelper
   memUnit.io.seqBusy    := io.seqBusy
-  memUnit.io.cacheOk    := slots(memSlot).fragment && !slots(memSlot).fetchRast && !slots(memSlot).fetchSetup ||
+  memUnit.io.cacheOk    := slots(memSlot).fragment && !slots(memSlot).fetchRast &&
+                           !slots(memSlot).fetchSetup ||
                            !slots(memSlot).byRasterizer
   memUnit.io.flush      := io.descWritten || io.control.start
 
   private val texUnit = Module(new TexUnit(cfg))
   attach(texUnit.io, f => f.tex || f.texa || f.texs)
-  texUnit.io.descWritten := io.descWritten || io.control.start   // a dispatch may sample what the last wrote
+  // a dispatch may sample what the last wrote
+  texUnit.io.descWritten := io.descWritten || io.control.start
   io.issueStats.tex := texUnit.io.prof
 
   attach(Module(new ExpLogUnit(cfg)).io, _.explog)
@@ -351,7 +366,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   rasterUnit.io.single := io.drawSingle
   rasterUnit.io.page := slots(rastSlot).page
   rasterUnit.io.unifData := uniformMem.read(
-    if (cfg.maxUniforms > 32) Cat(slots(rastSlot).page, rasterUnit.io.unifIdx) else rasterUnit.io.unifIdx,
+    if (cfg.maxUniforms > 32) Cat(slots(rastSlot).page, rasterUnit.io.unifIdx) else
+      rasterUnit.io.unifIdx,
     rasterUnit.io.unifEn)
   // The lanes' write port, when write-back leaves it free, to one unit at a time.
   locally {
@@ -369,7 +385,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   locally {
     val issue = Mux(issuing && opFlags.unit, UIntToOH(issueSlot, cfg.quadSlots), 0.U)
     pending.zipWithIndex.foreach { case (p, s) =>
-      p := (p + issue(s).asUInt - PopCount(unitDone.map { case (done, sl) => done && sl === s.U }.toSeq))(1, 0)
+      p := (p + issue(s).asUInt -
+            PopCount(unitDone.map { case (done, sl) => done && sl === s.U }.toSeq))(1, 0)
     }
   }
 
@@ -385,7 +402,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val ex = at(cfg.cOperands) && flagsX.execOp
     exec.io.slot := slotX
     exec.io.startSlot := Mux(io.coreTrigger.valid, io.triggerSlot, 0.U(cfg.slotBits.W))
-    exec.io.push := ex && flagsX.expush; exec.io.els := ex && flagsX.exelse; exec.io.pop := ex && flagsX.expop
+    exec.io.push := ex && flagsX.expush; exec.io.els := ex && flagsX.exelse;
+    exec.io.pop := ex && flagsX.expop
     exec.io.cond := VecInit(lanes.map(_.io.recARaw))
     // A compute quad starts with only its real invocations: a workgroup may not fill the quad.
     exec.io.start.valid := io.control.start || io.coreTrigger.valid
@@ -464,20 +482,25 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
 
     val mmioImemWrite =
-        io.bus.is_writing && io.bus.address >= BorgGpuRegs.imem_offset && io.bus.address < 416.U // 128 + 72*4
+        // 128 + 72*4
+        io.bus.is_writing && io.bus.address >= BorgGpuRegs.imem_offset && io.bus.address < 416.U
     fetch.io.load.valid := io.dmaImemWrite.en || mmioImemWrite
-    fetch.io.load.bits.addr := Mux(io.dmaImemWrite.en, io.dmaImemWrite.addr, (io.bus.address - BorgGpuRegs.imem_offset) >> 2)
+    fetch.io.load.bits.addr :=
+      Mux(io.dmaImemWrite.en, io.dmaImemWrite.addr, (io.bus.address - BorgGpuRegs.imem_offset) >> 2)
     fetch.io.load.bits.data := Mux(io.dmaImemWrite.en, io.dmaImemWrite.data, io.bus.data_in)
 
     val mmioUnifWrite =
-        io.bus.is_writing && io.bus.address >= BorgGpuRegs.uniform_offset && io.bus.address < 560.U // 432 + 128
+        // 432 + 128
+        io.bus.is_writing && io.bus.address >= BorgGpuRegs.uniform_offset && io.bus.address < 560.U
     val unifIdx = (io.bus.address - BorgGpuRegs.uniform_offset) >> 2
     val unifWen  = io.dmaUniformWrite.en || mmioUnifWrite
     val unifAddr = if (cfg.maxUniforms > 32)
-      Mux(io.dmaUniformWrite.en, io.dmaUniformWrite.addr, Cat(io.control.uniformWritePage, unifIdx(4, 0)))
+      Mux(io.dmaUniformWrite.en, io.dmaUniformWrite.addr,
+          Cat(io.control.uniformWritePage, unifIdx(4, 0)))
     else
       Mux(io.dmaUniformWrite.en, io.dmaUniformWrite.addr(4, 0), unifIdx(4, 0))
-    val unifData = Mux(io.dmaUniformWrite.en, io.dmaUniformWrite.data, io.bus.data_in(config.totalBits - 1, 0))
+    val unifData = Mux(io.dmaUniformWrite.en, io.dmaUniformWrite.data,
+                       io.bus.data_in(config.totalBits - 1, 0))
     when(unifWen) { uniformMem.write(unifAddr, unifData) }
     rasterUnit.io.pageWritten.valid := unifWen
     rasterUnit.io.pageWritten.bits  := (if (cfg.maxUniforms > 32) unifAddr(5) else 0.U)
@@ -524,7 +547,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     u.issue.bits.regs := regs
     u.atOps := at(cfg.cOperands) && mine(flagsX)
     u.mask  := execMask
-    u.a := VecInit(lanes.map(_.io.recARaw)); u.b := VecInit(lanes.map(_.io.recBRaw)); u.c := VecInit(lanes.map(_.io.recCRaw))
+    u.a := VecInit(lanes.map(_.io.recARaw)); u.b := VecInit(lanes.map(_.io.recBRaw));
+    u.c := VecInit(lanes.map(_.io.recCRaw))
     val unitSlot = RegEnable(issueSlot, issue)
     unitDone += (u.finish -> unitSlot)
     u.slot := slotX
@@ -536,7 +560,9 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     when(u.finish) { occupied := false.B }
     when(mine(opFlags) && occupied) { unitBusy := true.B }
     lanes.zip(u.wb).foreach { case (l, w) =>
-      when(w.en) { l.io.memWrite.en := true.B; l.io.memWrite.addr := RegFileCopy.addr(cfg, unitSlot, w.addr); l.io.memWrite.data := w.data }
+      when(w.en) {
+        l.io.memWrite.en := true.B; l.io.memWrite.addr := RegFileCopy.addr(cfg, unitSlot, w.addr);
+        l.io.memWrite.data := w.data }
     }
     unitSlot
   }
@@ -546,7 +572,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     * branchDivergent: the quad has one PC, so such a branch cannot be right for every lane. */
   private def wireBranch(): Unit = {
     // Delayed as flagsX: another slot's branch can issue before this one reaches its operands.
-    val rv = RvInt(BorgLane.later(true.B)(RegEnable(fetchedInstruction, issuing && opFlags.branch), cfg.cBusyLoad - cfg.cOperands))
+    val rv = RvInt(BorgLane.later(true.B)(RegEnable(fetchedInstruction, issuing && opFlags.branch),
+                                          cfg.cBusyLoad - cfg.cOperands))
     val conds = lanes.map(l => rv.cond(l.io.recARaw, l.io.recBRaw))
     val lead  = PriorityMux(execMask.asBools, conds)
     val taken = (rv.br && lead) || rv.jal
@@ -554,12 +581,14 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     when(at(cfg.cOperands)) {
       brTakenReg  := flagsX.branch && taken
       brTargetReg := (slots(slotX).pc.zext + offset).asUInt(cfg.pcBits - 1, 0)
-      val split = conds.zip(execMask.asBools).map { case (c, on) => on && c =/= lead }.reduce(_ || _)
+      val split = conds.zip(execMask.asBools).map {
+        case (c, on) => on && c =/= lead }.reduce(_ || _)
       when(flagsX.branch && rv.br && split) {
         branchDivergent := true.B
         if (BorgDebug.trace) printf("[BR] DIVERGENT pc=%d\n", slots(slotX).pc)
       }
-      if (BorgDebug.trace) when(flagsX.branch) { printf("[BR] pc=%d taken=%d target=%d\n", slots(slotX).pc, taken, offset) }
+      if (BorgDebug.trace) when(flagsX.branch) {
+        printf("[BR] pc=%d taken=%d target=%d\n", slots(slotX).pc, taken, offset) }
     }
   }
 }

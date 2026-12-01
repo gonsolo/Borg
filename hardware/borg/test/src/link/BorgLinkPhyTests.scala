@@ -93,7 +93,8 @@ object BorgLinkPhyTests extends TestSuite {
     var tail    = 0
 
     // Generous bound: the driver must terminate even if the DUT wedges.
-    val maxCycles = (packets.map(_._2.length).sum + packets.length * 4 + tailBeats + 16) * divCycles * 4
+    val maxCycles =
+      (packets.map(_._2.length).sum + packets.length * 4 + tailBeats + 16) * divCycles * 4
     var cycle = 0
 
     while (cycle < maxCycles && (pktIdx < packets.length || tail < tailBeats)) {

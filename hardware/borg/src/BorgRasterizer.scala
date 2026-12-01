@@ -47,7 +47,8 @@ class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
   val pageBusy        = Output(Vec(2, Bool()))
 
   val iter          = Output(new Coord(cfg.coordWidth))
-  val shaderIter    = Output(Vec(cfg.fragLanes, new Coord(cfg.coordWidth)))  // per-lane pre-advance positions
+  // per-lane pre-advance positions
+  val shaderIter    = Output(Vec(cfg.fragLanes, new Coord(cfg.coordWidth)))
   val insideFlag    = Output(Bool())
   val iterValid     = Output(Bool())
   val uniformPage   = Output(UInt(1.W))
@@ -66,7 +67,7 @@ class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
   val topLeft  = Input(Vec(3, Bool()))
   val sampleCfg    = Input(new SampleMaskConfig(cfg.samples))
   val laneCoverage = Output(Vec(cfg.fragLanes, UInt(cfg.samples.W)))
-  val srgbColor    = Input(Bool())                          // sRGB attachment: TLD reads linear FP16
+  val srgbColor    = Input(Bool())  // sRGB attachment: TLD reads linear FP16
   val rawColor     = Input(Bool())
   val laneDst      = Output(Vec(cfg.fragLanes, Vec(2, UInt(32.W))))
   val extRead      = if (cfg.hasBlend) Some(Input(Vec(cfg.samples, UInt(32.W)))) else None

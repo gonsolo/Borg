@@ -47,7 +47,8 @@ object BorgDMATests extends TestSuite {
 
     utest.test("uniform_dma_carries_full_32_bits_at_fp32") {
       simulate(new BorgDMA(BorgConfig.Default)) { dma => // Default is FP32
-        val word = BigInt("89ABCDEF", 16) // both halves set -- a 16-bit truncation would lose 0x89AB
+        // both halves set -- a 16-bit truncation would lose 0x89AB
+        val word = BigInt("89ABCDEF", 16)
         val (en, data) = driveUniformDma(dma, word)
         utest.assert(en)
         utest.assert(data == word)

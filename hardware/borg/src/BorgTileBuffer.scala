@@ -99,7 +99,8 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
 
   // One .write per memory, so it gets one write port and Vivado can build it from LUT RAM.
   // The clear wins over a write
-  def clearOrWrite(mem: SyncReadMem[UInt], doClear: Bool, clearData: UInt, wen: Bool, data: UInt): Unit =
+  def clearOrWrite(mem: SyncReadMem[UInt], doClear: Bool, clearData: UInt,
+                   wen: Bool, data: UInt): Unit =
     when(doClear || wen) {
       mem.write(Mux(doClear, clearCounter, io.write.idx), Mux(doClear, clearData, data))
     }
@@ -135,7 +136,8 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
   val extReadRaw: Option[Vec[UInt]] = if (!hasExt) None else {
     val extMems = Seq.fill(samples)(SyncReadMem(TILE_SIZE, UInt(32.W)))
     Some(VecInit(extMems.zipWithIndex.map { case (mem, s) =>
-      clearOrWrite(mem, clearing && extClearOn, extClearReg, extWriteNow && coverageFor(s), io.extWrite.get)
+      clearOrWrite(mem, clearing && extClearOn, extClearReg,
+                   extWriteNow && coverageFor(s), io.extWrite.get)
       mem.read(rdAddr, rdEn)
     }))
   }
@@ -164,7 +166,8 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
     when(io.clear.en && !clearing) { stencilClearReg := io.stencilClear.get }
 
     val stencilRead = VecInit(stencilMems.zipWithIndex.map { case (mem, s) =>
-      clearOrWrite(mem, clearing, stencilClearReg, io.stencilWriteMask.get(s).asBool, io.stencilWrite.get)
+      clearOrWrite(mem, clearing, stencilClearReg, io.stencilWriteMask.get(s).asBool,
+                   io.stencilWrite.get)
       mem.read(rdAddr, rdEn)
     })
 

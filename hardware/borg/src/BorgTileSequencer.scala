@@ -116,7 +116,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   private val fcBase  = Reg(chiselTypeOf(io.mmio.fsConstBase))
   val cacheVictim = RegInit(0.U(1.W))
   val covDeltaCache = if (cfg.samples > 1)
-    Some(RegInit(VecInit(Seq.fill(2)(VecInit(Seq.fill(covDeltaWords)(0.U(cfg.totalBits.W))))))) else None
+    Some(RegInit(VecInit(Seq.fill(2)(VecInit(Seq.fill(covDeltaWords)(0.U(cfg.totalBits.W))))))) else
+      None
   // Pixels of the previous triangle still drain after uniformPage changes, so
   // the *Active registers are latched once per triangle selection instead of
   // read live from the per-page caches.
@@ -165,7 +166,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     io.frontFacingOverride := !triIsBackFacing
     io.curTriIndex := binEntryData
     io.attPass := attPass
-    io.attrBase := (io.mmio.setupBase +& (binEntryData << setupStrideShift) +& (48 * 4).U)(GpuMemIO.AddrBits - 1, 0)
+    io.attrBase := (io.mmio.setupBase +& (binEntryData << setupStrideShift) +& (48 * 4).U)(
+        GpuMemIO.AddrBits - 1, 0)
     io.topLeft := topLeftActive
 
     io.dma.start := false.B
@@ -190,7 +192,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     io.flusher.loadStart  := false.B
     // Tile index * 32 bytes (16 RGB565/D16 pixels); Borg.scala adds the
     // attachment base and scales for 4-byte formats.
-    val tileIndex = (((tileY >> 2) +& io.mmio.fbOriginY) * io.mmio.fbPitch) + ((tileX >> 2) +& io.mmio.fbOriginX)
+    val tileIndex = (((tileY >> 2) +& io.mmio.fbOriginY) * io.mmio.fbPitch) +
+      ((tileX >> 2) +& io.mmio.fbOriginX)
     io.flusher.tileOffset := tileIndex << 5
 
     // BorgDrawWalker owns the write side of SeqBinnerIO.
@@ -375,7 +378,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   private def handleReadBinEntry(): Unit = {
     val tileLinear = ((tileY >> 2) * io.mmio.tilesPerRow) + (tileX >> 2)
     // Firmware keeps the bin table inside the GPU address space.
-    val entryAddr  = (io.mmio.binBase + (tileLinear * io.mmio.binRowBytes) + (binTriIdx << 1))(GpuMemIO.AddrBits - 1, 0)
+    val entryAddr  = (io.mmio.binBase + (tileLinear * io.mmio.binRowBytes) + (binTriIdx << 1))(
+        GpuMemIO.AddrBits - 1, 0)
     val desc = Wire(new DMADescriptor)
     desc.baseAddr := entryAddr
     desc.length   := 1.U  // uint16 entry in the low half
@@ -445,7 +449,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     * uniform buffer. */
   private def handleLoadCovDelta(): Unit = {
     val desc = Wire(new DMADescriptor)
-    desc.baseAddr := io.mmio.setupBase + (binEntryData << setupStrideShift) + 128.U  // word 32 = byte 128
+    // word 32 = byte 128
+    desc.baseAddr := io.mmio.setupBase + (binEntryData << setupStrideShift) + 128.U
     desc.length   := covDeltaWords.U
     desc.dest     := 2.U  // snoop only
     desc.offset   := 0.U

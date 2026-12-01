@@ -14,7 +14,8 @@ import utest._
   */
 object BorgRasterizerTests extends TestSuite {
 
-  // Single-sample, no optional tile-path hardware, one quad slot: this suite is the rasterizer FSM alone.
+  // Single-sample, no optional tile-path hardware, one quad slot:
+  // this suite is the rasterizer FSM alone.
   val config = BorgConfig.Test.copy(
     samples = 1,
     hasBlend = false, hasStencil = false, hasDepthFlush = false, quadSlots = 1)
@@ -22,7 +23,8 @@ object BorgRasterizerTests extends TestSuite {
   /** Set all control inputs to idle (no clock step). */
   def pokeIdle(rast: BorgRasterizer): Unit = {
     rast.io.sampleCfg.mask.poke(((1 << rast.cfg.samples) - 1).U)
-    rast.io.sampleCfg.alphaToCov.poke(false.B); rast.io.sampleCfg.shaderMask.poke(false.B); rast.io.sampleCfg.single.poke(false.B); rast.io.rawColor.poke(false.B)
+    rast.io.sampleCfg.alphaToCov.poke(false.B); rast.io.sampleCfg.shaderMask.poke(false.B);
+    rast.io.sampleCfg.single.poke(false.B); rast.io.rawColor.poke(false.B)
     rast.io.cmdPop.valid.poke(false.B)
     rast.io.advance.poke(false.B)
     rast.io.csrWrite.foreach { w => w.en.poke(false.B); w.addr.poke(0.U); w.data.poke(0.U) }
@@ -272,7 +274,8 @@ object BorgRasterizerTests extends TestSuite {
         rast.io.fragPcReg.poke(13.U)
         rast.io.advance.poke(true.B)
         rast.clock.step(1)
-        rast.io.advance.poke(false.B)  // must de-assert before the CSR write: advance resets edge flags every cycle it is high
+        // must de-assert before the CSR write: advance resets edge flags every cycle it is high
+        rast.io.advance.poke(false.B)
 
         // Set edge 0 to outside (negative sign)
         rast.io.csrWrite.foreach(_.en.poke(true.B))

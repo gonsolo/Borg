@@ -29,7 +29,8 @@ object BorgAttachmentMsTests extends TestSuite {
     def preset(e: Int, sm: Int): Int = if ((e + sm) % 2 == 0) 7 else 3
     def region(sm: Int): Seq[Int] =
       (0 until 8).map(k => half.getOrElse(sbBase + 16 * sm + 2 * k, -1))
-    def presetRegion(sm: Int): Seq[Int] = (0 until 8).map(k => preset(2 * k, sm) | (preset(2 * k + 1, sm) << 8))
+    def presetRegion(sm: Int): Seq[Int] =
+      (0 until 8).map(k => preset(2 * k, sm) | (preset(2 * k + 1, sm) << 8))
     def presetStencil(): Unit =
       for (sm <- 0 until 4; k <- 0 until 8) half(sbBase + 16 * sm + 2 * k) = presetRegion(sm)(k)
 
@@ -37,7 +38,8 @@ object BorgAttachmentMsTests extends TestSuite {
     // stencil must come back exactly as preset, sample by sample -- covered or
     // not -- which checks the per-sample load and the per-sample store at once.
     presetStencil()
-    val passed = render((0.0f, 1.0f), load = 4, DEPTH_ALWAYS, STENCIL_EQUAL_7, bindStencil = true, attachMs = true)
+    val passed = render((0.0f, 1.0f), load = 4, DEPTH_ALWAYS, STENCIL_EQUAL_7,
+                        bindStencil = true, attachMs = true)
     val after = (0 until 4).map(region)
     println(s"  [$name] per-sample: EQUAL 7 passed $passed samples; regions after the round trip " +
             (if (after == (0 until 4).map(presetRegion)) "unchanged" else "CHANGED " + after))

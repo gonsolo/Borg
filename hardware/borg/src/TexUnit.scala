@@ -29,12 +29,14 @@ class TexUnit(cfg: BorgConfig) extends Module {
 
   // TEXA's and TEXS's state, per quad slot.
   private val S = cfg.quadSlots
-  private val auxW = Reg(Vec(S, Vec(N, UInt(32.W)))); private val auxLod = Reg(Vec(S, Vec(N, UInt(32.W))))
+  private val auxW = Reg(Vec(S, Vec(N, UInt(32.W))));
+  private val auxLod = Reg(Vec(S, Vec(N, UInt(32.W))))
   private val auxRef = Reg(Vec(S, Vec(N, UInt(32.W))))
   private val sAddr = RegInit(VecInit(Seq.fill(S)(0.U(GpuMemIO.AddrBits.W))))
   private val sCtl  = RegInit(VecInit(Seq.fill(S)(0.U(32.W))))
   private val q = io.slot
-  private val isTex = RegInit(false.B); private val isTexa = RegInit(false.B); private val isTexs = RegInit(false.B)
+  private val isTex = RegInit(false.B); private val isTexa = RegInit(false.B);
+  private val isTexs = RegInit(false.B)
   private val rd = RegInit(0.U(5.W))
   when(io.issue.valid) {
     val rv = RvInt(io.issue.bits.word)
@@ -98,7 +100,8 @@ class TexUnit(cfg: BorgConfig) extends Module {
     lastResp := last
     wbK := 0.U
     // A lane the other sampler or no pixel has needs no write-back.
-    when(mask(r.lane) && VecInit((0 until N).map(i => (i * 2 / N).U(1.W)))(r.lane) === OHToUInt(take)) { st := sWB }
+    when(mask(r.lane) &&
+         VecInit((0 until N).map(i => (i * 2 / N).U(1.W)))(r.lane) === OHToUInt(take)) { st := sWB }
       .elsewhen(last) { finish() }
   }
   when(st === sWB) {

@@ -36,7 +36,8 @@ class BorgFma(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val EW = EXP + 8                     // signed exponent arithmetic width
 
   // value = sig * 2^(eVal - MANT)
-  private case class Unpacked(sign: Bool, sig: UInt, eVal: SInt, isZero: Bool, isInf: Bool, isNaN: Bool)
+  private case class Unpacked(sign: Bool, sig: UInt, eVal: SInt, isZero: Bool,
+                              isInf: Bool, isNaN: Bool)
   private def unpack(x: UInt): Unpacked = {
     val expF = x(EXP + MANT - 1, MANT)
     val frac = x(MANT - 1, 0)

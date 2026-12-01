@@ -192,7 +192,8 @@ object BorgCoreTestsD extends TestSuite {
         // what matters is that it is NOT 9.0 (never ran) and NOT 2.0 (ran the
         // then-arm it should have been masked out of).
         val lane0 = bitsToFloat(readReg(core, 6))
-        println(f"  lane0 r6 = $lane0%.2f (expect 3.5 -- else arm; 9.0 = never ran, 2.0 = wrong arm)")
+        println(
+            f"  lane0 r6 = $lane0%.2f (expect 3.5 -- else arm; 9.0 = never ran, 2.0 = wrong arm)")
         utest.assert(math.abs(lane0 - 3.5f) < 0.01f)
         utest.assert(!core.io.execFault.peek().litToBoolean)
         println("  PASSED")

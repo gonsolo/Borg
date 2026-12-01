@@ -30,7 +30,8 @@ class BorgRegPlayerIO extends Bundle {
 class BorgRegPlayer extends Module {
   val io = IO(new BorgRegPlayerIO)
 
-  private val sIdle :: sCount :: sWaitCount :: sPair :: sWaitPair :: sWrite :: sSettle :: Nil = Enum(7)
+  private val sIdle :: sCount :: sWaitCount :: sPair :: sWaitPair :: sWrite :: sSettle :: Nil =
+    Enum(7)
   private val state = RegInit(sIdle)
   private val cur   = Reg(UInt(GpuMemIO.AddrBits.W))
   private val left  = Reg(UInt(16.W))
@@ -69,7 +70,8 @@ class BorgRegPlayer extends Module {
     is(sWaitPair) {
       io.dmaDesc.length := 2.U
       when(io.snoop.valid) {
-        when(word === 0.U) { pair.addr := io.snoop.bits(9, 0) }.otherwise { pair.data := io.snoop.bits }
+        when(word === 0.U) { pair.addr := io.snoop.bits(9, 0) }.otherwise {
+          pair.data := io.snoop.bits }
         word := 1.U
       }
       when(!io.dmaBusy) { state := sWrite }

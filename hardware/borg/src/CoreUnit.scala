@@ -26,7 +26,8 @@ class CoreUnitIO(val cfg: BorgConfig) extends Bundle {
   val c      = Input(Vec(N, UInt(cfg.totalBits.W)))
   val finish = Output(Bool())
   val wb     = Vec(N, new MemWritePort(5, cfg.totalBits))
-  val wbReady = Input(Bool())   // wb lands this cycle: the pipeline's write-back leaves the port free
+  // wb lands this cycle: the pipeline's write-back leaves the port free
+  val wbReady = Input(Bool())
   val wbWant  = Output(Bool())  // a result waits for wbReady
 
   def idle(): Unit = {

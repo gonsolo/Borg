@@ -197,7 +197,8 @@ object BorgSequencerTests extends TestSuite {
         d.draw(Seq(at(0, 0, 1, z = 0.2), at(8, 0, 1, z = 0.4), at(0, 8, 1, z = 0.6)),
                extra = Seq(BorgGpuRegs.flush_zb_base_offset -> BigInt(zbBase)))
         def depthTile(t: Int) = (0 until 16).map(i => d.half.getOrElse(zbBase + 32 * t + 2 * i, -1))
-        def colourTile(t: Int) = (0 until 32).map(i => d.half.getOrElse(d.fbBase + 64 * t + 2 * i, -1))
+        def colourTile(t: Int) =
+          (0 until 32).map(i => d.half.getOrElse(d.fbBase + 64 * t + 2 * i, -1))
         val tiles = (0 until 4).map(t => (depthTile(t), colourTile(t)))
         for (((z, c), t) <- tiles.zipWithIndex)
           println(s"  tile $t: depth ${if (z.contains(-1)) "MISSING" else s"${z.distinct.size} distinct"}, " +
@@ -235,7 +236,8 @@ object BorgSequencerTests extends TestSuite {
             Opcodes.CSRRS(27, 0, Csr.Uniform0 + 12),      // r27 = colour = u12
             if (useZTest) Opcodes.ZTEST()
             else Opcodes.XOR(25, 25, 25),            // same length, no test
-            Opcodes.LUI(rd = 16, imm20 = lsBase >> 12), Opcodes.SW(rs1 = 16, rs2 = 27),   // mem[lsBase] = colour
+            // mem[lsBase] = colour
+            Opcodes.LUI(rd = 16, imm20 = lsBase >> 12), Opcodes.SW(rs1 = 16, rs2 = 27),
             BigInt(0))
           for ((w, i) <- frag.zipWithIndex)
             rawWrite(borg, BorgGpuRegs.imem_offset.litValue.toInt + (fragPc + i) * 4, w)
@@ -299,7 +301,8 @@ object BorgSequencerTests extends TestSuite {
         // Preload 40 words at IMEM offset 1 through the MMIO DMA.
         val preload = 40
         rawWrite(borg, BorgGpuRegs.dma_dram_offset.litValue.toInt, fragAddr)
-        rawWrite(borg, BorgGpuRegs.dma_config_offset.litValue.toInt, 1 | (preload << 1) | (0 << 7) | (fragPc << 9))
+        rawWrite(borg, BorgGpuRegs.dma_config_offset.litValue.toInt,
+                 1 | (preload << 1) | (0 << 7) | (fragPc << 9))
         run(400)
         def uniform(i: Int, v: BigInt): Unit =
           rawWrite(borg, BorgGpuRegs.uniform_offset.litValue.toInt + i * 4, v)
@@ -316,7 +319,8 @@ object BorgSequencerTests extends TestSuite {
         val stores = BorgDrawSim.stores(borg)
         println(s"  stores: ${stores.length} (expect 16), values: ${stores.distinct.mkString(",")} (expect 100)")
         Predef.assert(stores.length == 16, "every pixel must finish the long shader")
-        Predef.assert(stores.forall(_ == 100), "a store saw the wrong sum: instructions were skipped or wrong")
+        Predef.assert(stores.forall(_ == 100),
+                      "a store saw the wrong sum: instructions were skipped or wrong")
         println("=== icache_runs_a_fragment_shader_longer_than_imem PASSED ===\n")
         }
 
@@ -344,7 +348,8 @@ object BorgSequencerTests extends TestSuite {
         def run(cycles: Int): Unit = borg.clock.step(cycles)
         val preload = 3
         rawWrite(borg, BorgGpuRegs.dma_dram_offset.litValue.toInt, fragAddr)
-        rawWrite(borg, BorgGpuRegs.dma_config_offset.litValue.toInt, 1 | (preload << 1) | (0 << 7) | (fragPc << 9))
+        rawWrite(borg, BorgGpuRegs.dma_config_offset.litValue.toInt,
+                 1 | (preload << 1) | (0 << 7) | (fragPc << 9))
         run(400)
         def uniform(i: Int, v: BigInt): Unit =
           rawWrite(borg, BorgGpuRegs.uniform_offset.litValue.toInt + i * 4, v)
@@ -361,7 +366,8 @@ object BorgSequencerTests extends TestSuite {
         val stores = BorgDrawSim.stores(borg)
         println(s"  stores: ${stores.length} (expect 16), values: ${stores.distinct.mkString(",")} (expect $expect)")
         Predef.assert(stores.length == 16, "every pixel must finish the long shader")
-        Predef.assert(stores.forall(_ == expect), "a store saw the wrong sum: instructions were skipped or wrong")
+        Predef.assert(stores.forall(_ == expect),
+                      "a store saw the wrong sum: instructions were skipped or wrong")
         }
 
         scenario("occlusion_query_counts_the_samples_of_the_triangle_window") {
@@ -402,15 +408,19 @@ object BorgSequencerTests extends TestSuite {
         val rig = new AttachmentRig(borg, mirror)
         import rig._
         val CLEAR_1 = 0x3C003800L; val CLEAR_2 = 0x00003C00L   // (1.0, 0.5) and (0, 1.0)
-        val stored = render((1.0f, 0.0f), load = 0, DEPTH_LESS, STENCIL_WRITE_7, bindStencil = true, CLEAR_1)
+        val stored = render((1.0f, 0.0f), load = 0, DEPTH_LESS, STENCIL_WRITE_7,
+                            bindStencil = true, CLEAR_1)
         val fb1 = framebuffer
         println(s"  render 1 (store): $stored samples, framebuffer ${fb1.map(v => f"$v%04x").mkString(" ")}")
         Predef.assert(stored > 0, "the stored render drew nothing")
 
         // Stencil first: the depth renders below store a cleared stencil.
-        val sLoaded  = render((0.0f, 1.0f), load = 4, DEPTH_ALWAYS, STENCIL_EQUAL_7, bindStencil = true)
-        val sCleared = render((0.0f, 1.0f), load = 0, DEPTH_ALWAYS, STENCIL_EQUAL_7, bindStencil = false)
-        println(s"  stencil EQUAL 7: loaded $sLoaded (expect $stored), cleared $sCleared (expect 0)")
+        val sLoaded  =
+          render((0.0f, 1.0f), load = 4, DEPTH_ALWAYS, STENCIL_EQUAL_7, bindStencil = true)
+        val sCleared =
+          render((0.0f, 1.0f), load = 0, DEPTH_ALWAYS, STENCIL_EQUAL_7, bindStencil = false)
+        println(
+            s"  stencil EQUAL 7: loaded $sLoaded (expect $stored), cleared $sCleared (expect 0)")
 
         // Restore render 1's colour and depth, then the depth checks.
         render((1.0f, 0.0f), load = 0, DEPTH_LESS, 0, bindStencil = false, CLEAR_1)
@@ -431,11 +441,14 @@ object BorgSequencerTests extends TestSuite {
 
         // The same depth round trip through a D32_SFLOAT attachment.
         render((1.0f, 0.0f), load = 0, DEPTH_LESS, 0, bindStencil = false, CLEAR_1, d32 = true)
-        val z32Loaded  = render((0.0f, 1.0f), load = 2, DEPTH_LESS, 0, bindStencil = false, CLEAR_2, d32 = true)
-        val z32Cleared = render((0.0f, 1.0f), load = 0, DEPTH_LESS, 0, bindStencil = false, CLEAR_2, d32 = true)
+        val z32Loaded  =
+          render((0.0f, 1.0f), load = 2, DEPTH_LESS, 0, bindStencil = false, CLEAR_2, d32 = true)
+        val z32Cleared =
+          render((0.0f, 1.0f), load = 0, DEPTH_LESS, 0, bindStencil = false, CLEAR_2, d32 = true)
         println(s"  D32_SFLOAT: loaded $z32Loaded (expect 0), cleared $z32Cleared (expect $stored)")
         Predef.assert(z32Loaded == 0, "D32 depth was not stored and loaded")
-        Predef.assert(z32Cleared == stored, "control: a cleared D32 depth must let the redraw through")
+        Predef.assert(z32Cleared == stored,
+                      "control: a cleared D32 depth must let the redraw through")
         println("=== attachments_store_and_load_across_renders PASSED ===\n")
         }
 

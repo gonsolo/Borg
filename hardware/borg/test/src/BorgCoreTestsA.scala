@@ -290,9 +290,11 @@ object BorgCoreTestsA extends TestSuite {
         println("\n--- BorgCore: f2h_h2f ---")
         idleInputs(core)
         resetCore(core)
-        // (float, half bits): exact, negative, max, rounds up to Inf, below 2^-14 flushes, nearest even
+        // (float, half bits): exact, negative, max, rounds up to
+        // Inf, below 2^-14 flushes, nearest even
         val cases = Seq((1.0f, 0x3C00), (-2.5f, 0xC100), (65504.0f, 0x7BFF), (65520.0f, 0x7C00),
-                        (1.0e-5f, 0x0000), (-1.0e-5f, 0x8000), (0.1f, 0x2E66), (Float.PositiveInfinity, 0x7C00))
+                        (1.0e-5f, 0x0000), (-1.0e-5f, 0x8000), (0.1f, 0x2E66),
+                        (Float.PositiveInfinity, 0x7C00))
         cases.zipWithIndex.foreach { case ((f, _), i) => writeReg(core, 20 + i, floatToBits(f)) }
         cases.indices.foreach(i => writeImem(core, i, Opcodes.FCVT_H_S(8 + i, 20 + i)))
         writeImem(core, cases.size, 0)
@@ -312,7 +314,8 @@ object BorgCoreTestsA extends TestSuite {
         idleInputs(core)
         resetCore(core)
         // (half bits, float): exact, negative, Inf, a denormal reads as zero, 0.1's half
-        val cases = Seq((0x3C00, 1.0f), (0xC100, -2.5f), (0x7BFF, 65504.0f), (0x7C00, Float.PositiveInfinity),
+        val cases = Seq((0x3C00, 1.0f), (0xC100, -2.5f), (0x7BFF, 65504.0f),
+                        (0x7C00, Float.PositiveInfinity),
                         (0x0001, 0.0f), (0x2E66, 0.0999755859375f))
         cases.zipWithIndex.foreach { case ((h, _), i) => writeReg(core, 20 + i, BigInt(h)) }
         cases.indices.foreach(i => writeImem(core, i, Opcodes.FCVT_S_H(8 + i, 20 + i)))

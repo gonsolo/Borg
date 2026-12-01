@@ -216,8 +216,10 @@ private[borg] object BorgSetupRom {
       p += ADDI(any, 0, 0); p += ADDI(unb, 0, 0)
       // (x, y) into the box when v != 0.
       def add(slack: Boolean): Unit = {
-        for ((c, lo, hi) <- Seq((x, bx0, bx1), (y, by0, by1)); (bound, isMin) <- Seq((lo, true), (hi, false))) {
-          val src = if (!slack) c else { p += (if (isMin) FSUB_S(a, c, rOne) else FADD_S(a, c, rOne)); a }
+        for ((c, lo, hi) <- Seq((x, bx0, bx1), (y, by0, by1));
+             (bound, isMin) <- Seq((lo, true), (hi, false))) {
+          val src = if (!slack) c else {
+            p += (if (isMin) FSUB_S(a, c, rOne) else FADD_S(a, c, rOne)); a }
           p += CZERO_EQZ(a, src, v)
           p += CZERO_NEZ(b, bound, v)
           p += OR(a, a, b)
@@ -244,7 +246,8 @@ private[borg] object BorgSetupRom {
       for (far <- Seq(false, true); i <- 0 until 3) {
         val j = (i + 1) % 3
         // The plane's value at corner k: Z, or W - Z.
-        def f(rd: Int, k: Int): Unit = if (!far) ldAdd(rd, uZ(k)) else { ld(uu, uZ(k)); p += FSUB_S(rd, rW(k), uu) }
+        def f(rd: Int, k: Int): Unit = if (!far) ldAdd(rd, uZ(k)) else {
+          ld(uu, uZ(k)); p += FSUB_S(rd, rW(k), uu) }
         f(a, i); f(b, j)
         p += FLT_S(tmp, a, 0); p += FLT_S(v, b, 0); p += XOR(uu, tmp, v)
         p += FSUB_S(b, a, b)                                         // t = fi / (fi - fj)
@@ -262,7 +265,8 @@ private[borg] object BorgSetupRom {
         add(slack = true)
       }
       p += CSRRW(0, bx0, Csr.SetupScreen0); p += CSRRW(0, by0, Csr.SetupScreen0 + 1)
-      for (s <- Seq(2, 4)) { p += CSRRW(0, bx1, Csr.SetupScreen0 + s); p += CSRRW(0, by1, Csr.SetupScreen0 + s + 1) }
+      for (s <- Seq(2, 4)) {
+        p += CSRRW(0, bx1, Csr.SetupScreen0 + s); p += CSRRW(0, by1, Csr.SetupScreen0 + s + 1) }
       p += XORI(a, unb, 1)
       p += CSRRW(0, a, Csr.SetupClipped)
     }
@@ -418,7 +422,8 @@ private[borg] object BorgSetupRom {
             p += FMAX_S(hi(a), c3(0), c3(1)); p += FMAX_S(hi(a), hi(a), c3(2))
           }
           p += CSRRW(0, lo(0), Csr.SetupScreen0); p += CSRRW(0, lo(1), Csr.SetupScreen0 + 1)
-          for (s <- Seq(2, 4)) { p += CSRRW(0, hi(0), Csr.SetupScreen0 + s); p += CSRRW(0, hi(1), Csr.SetupScreen0 + s + 1) }
+          for (s <- Seq(2, 4)) { p += CSRRW(0, hi(0), Csr.SetupScreen0 + s);
+            p += CSRRW(0, hi(1), Csr.SetupScreen0 + s + 1) }
           p += CSRRW(0, 0, Csr.SetupClipped)
           pointBox = p.length
           p += LUI(rSignMask, 0x80000)
@@ -443,7 +448,8 @@ private[borg] object BorgSetupRom {
       ld(uu, uDepthOffset); p += SOUT(rs2 = uu, index = Record.DepthOffset)
       p += SOUT(rs2 = rOne, index = Record.One)
     }
-    val point = RomSchedule(p.take(pointBox).toSeq) ++ RomSchedule(p.drop(pointBox).toSeq) :+ BigInt(0)
+    val point = RomSchedule(p.take(pointBox).toSeq) ++
+      RomSchedule(p.drop(pointBox).toSeq) :+ BigInt(0)
     (general ++ point, Seq(boxPc, shortPc, general.length, general.length + pointBox))
   }
   val instructions: Seq[BigInt] = program._1

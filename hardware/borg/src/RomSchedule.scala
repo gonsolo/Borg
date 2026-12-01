@@ -10,7 +10,8 @@ package borg
 private[borg] object RomSchedule {
   val Latency = 5
 
-  private case class Op(word: BigInt, writes: Option[Int], reads: Seq[Int], effect: Boolean, unit: Boolean)
+  private case class Op(word: BigInt, writes: Option[Int], reads: Seq[Int],
+                        effect: Boolean, unit: Boolean)
 
   private def decode(w: BigInt): Op = {
     val i = w.toLong
@@ -21,7 +22,8 @@ private[borg] object RomSchedule {
       case 0x33 | 0x53     => Op(w, wr(rd), Seq(rs1, rs2), effect = false, unit = false)
       case 0x13 | 0x0B     => Op(w, wr(rd), Seq(rs1), effect = false, unit = false)
       case 0x37            => Op(w, wr(rd), Nil, effect = false, unit = false)
-      case 0x43 | 0x47 | 0x4B | 0x4F => Op(w, wr(rd), Seq(rs1, rs2, rs3), effect = false, unit = false)
+      case 0x43 | 0x47 | 0x4B | 0x4F =>
+        Op(w, wr(rd), Seq(rs1, rs2, rs3), effect = false, unit = false)
       case 0x73 if ((i >> 12) & 7) == 2 && rs1 == 0 && {
             val csr = ((i >> 20) & 0xFFF).toInt; csr >= Csr.Uniform0 && csr < Csr.Uniform0 + 32 } =>
         Op(w, wr(rd), Nil, effect = false, unit = true)
@@ -53,12 +55,14 @@ private[borg] object RomSchedule {
     val succs = Array.fill(n)(scala.collection.mutable.ArrayBuffer[(Int, Int)]())
     for (j <- 0 until n; (i, d) <- preds(j)) succs(i) += j -> d
     val height = Array.fill(n)(0)
-    for (i <- (0 until n).reverse) height(i) = (succs(i).map { case (j, d) => d + height(j) } :+ 1).max
+    for (i <- (0 until n).reverse) height(i) =
+      (succs(i).map { case (j, d) => d + height(j) } :+ 1).max
     val time = Array.fill(n)(-1)
     val out = scala.collection.mutable.ArrayBuffer[BigInt]()
     var t = 0
     while (out.size < n) {
-      val ready = (0 until n).filter(j => time(j) < 0 && preds(j).forall { case (i, _) => time(i) >= 0 })
+      val ready =
+        (0 until n).filter(j => time(j) < 0 && preds(j).forall { case (i, _) => time(i) >= 0 })
       def at(j: Int) = (preds(j).map { case (i, d) => time(i) + d } :+ t).max
       val j = ready.minBy(j => (at(j), -height(j), j))
       time(j) = at(j)

@@ -103,7 +103,8 @@ object BorgCoreTestsC extends TestSuite {
           resetCore(core)                      // PC back to 0 for each run
           writeImem(core, 0, op)
           writeImem(core, 1, 0)
-          core.io.control.start.poke(true.B); core.clock.step(1); core.io.control.start.poke(false.B)
+          core.io.control.start.poke(true.B); core.clock.step(1);
+          core.io.control.start.poke(false.B)
           var reads = 0; var writes = 0; var wd = 0
           while (core.io.status.running.peek().litToBoolean && wd < 500) {
             val rd = core.io.gpuMem.req.peek().litToBoolean
@@ -172,7 +173,8 @@ object BorgCoreTestsC extends TestSuite {
     }
 
     utest.test("icache_runs_a_program_longer_than_imem") {
-      for (cfg <- Seq(small, BorgConfig.Wafer, config)) {  // 72, 64 and 512 words (line state in a RAM)
+      // 72, 64 and 512 words (line state in a RAM)
+      for (cfg <- Seq(small, BorgConfig.Wafer, config)) {
         simulate(new BorgCore(cfg)) { core =>
           val n = cfg.maxInstructions
           val len = math.max(150, n + 78)
@@ -191,7 +193,8 @@ object BorgCoreTestsC extends TestSuite {
           // result must not change either way.
           countingRegs(core)
           resetCore(core)
-          core.io.control.start.poke(true.B); core.clock.step(1); core.io.control.start.poke(false.B)
+          core.io.control.start.poke(true.B); core.clock.step(1);
+          core.io.control.start.poke(false.B)
           var wd = 0; var f2 = 0
           while (core.io.status.running.peek().litToBoolean && wd < 20000) {
             val rd = core.io.gpuMem.req.peek().litToBoolean
@@ -382,7 +385,8 @@ object BorgCoreTestsC extends TestSuite {
           core.clock.step(1)
         }
         val stillRunning = core.io.status.running.peek().litToBoolean
-        println(f"  after 60 cycles with ready held low: req seen=$sawRequest running=$stillRunning")
+        println(
+            f"  after 60 cycles with ready held low: req seen=$sawRequest running=$stillRunning")
         utest.assert(sawRequest)
         utest.assert(stillRunning)
 

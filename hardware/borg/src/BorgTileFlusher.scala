@@ -89,7 +89,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
                       val hasStencil: Boolean = false,
                       val zBits: Int = 16,
                       val hasExt: Boolean = false) extends Module {
-  val io = IO(new BorgTileFlusherIO(dataBits, samples, hasDepthFlush, hasAlpha, hasStencil, zBits, hasExt))
+  val io =
+    IO(new BorgTileFlusherIO(dataBits, samples, hasDepthFlush, hasAlpha, hasStencil, zBits, hasExt))
 
   val sIdle :: sFill :: sBurst :: sBurstZ :: sBurstS :: sNextSample :: Nil = Enum(6)
   val state = RegInit(sIdle)
@@ -115,7 +116,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   val wide      = FlushFormat.isWide(formatReg)
   val byteFmt   = FlushFormat.isByte(formatReg)
   val fmt64     = FlushFormat.is64(formatReg)
-  val tileBytes = Mux(FlushFormat.is128(formatReg), 256.U, Mux(fmt64, 128.U, Mux(wide, 64.U, Mux(byteFmt, 16.U, 32.U))))
+  val tileBytes = Mux(FlushFormat.is128(formatReg), 256.U,
+                      Mux(fmt64, 128.U, Mux(wide, 64.U, Mux(byteFmt, 16.U, 32.U))))
   // Which 32-byte part of the colour tile is being staged/burst: the two
   // 8-pixel halves of a 4-byte format, the four 4-pixel quarters of RAW64.
   val part      = RegInit(0.U(2.W))
@@ -196,7 +198,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
 
   if (samples == 1) {
     val e = io.read.data(0)
-    def enc(h: UInt): UInt = Mux(srgbReg, SrgbCodec.encode(h, piped = true), fp16ToUnorm(late(h), 8))
+    def enc(h: UInt): UInt =
+      Mux(srgbReg, SrgbCodec.encode(h, piped = true), fp16ToUnorm(late(h), 8))
     val (r8, g8, b8) = (enc(e.r), enc(e.g), enc(e.b))
     val (a8, ext, z) = (late(alphaOf(0)), late(io.ext.map(_(0)).getOrElse(0.U(32.W))), late(e.z))
     when(vCap) {
@@ -249,24 +252,29 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
     val converted  = RegInit(false.B)
     val lin        = Reg(Vec(3, UInt(16.W)))  // an sRGB attachment's linear r, g, b
     val conv       = Reg(Vec(4, UInt(8.W)))   // r, g, b, a
-    when(v3 || (state === sIdle && io.start)) { finish := false.B; linearised := false.B; converted := false.B }
+    when(v3 || (state === sIdle && io.start)) {
+      finish := false.B; linearised := false.B; converted := false.B }
     when(resolveBusy) {
       // Per sample (msReg): one sample, stored as is. Resolved: the average.
       val s = pendingSamples(Mux(msReg, sampleIdx, resolveSample))
       when(!finish) {
         // An sRGB attachment averages in linear (16 bits) and encodes the result.
-        def term(h: UInt): UInt = Mux(srgbReg, DepthQuantize.quantize16(h), Cat(fp16ToUnorm(h, 8), 0.U(8.W)))
+        def term(h: UInt): UInt =
+          Mux(srgbReg, DepthQuantize.quantize16(h), Cat(fp16ToUnorm(h, 8), 0.U(8.W)))
         accR := accR + term(s.r)
         accG := accG + term(s.g)
         accB := accB + term(s.b)
-        accA.foreach(a => a := a + Cat(pendingAlpha.get(Mux(msReg, sampleIdx, resolveSample)), 0.U(8.W)))
+        accA.foreach(a => a := a +
+                     Cat(pendingAlpha.get(Mux(msReg, sampleIdx, resolveSample)), 0.U(8.W)))
         when(msReg || resolveSample === (samples - 1).U) { finish := true.B }
           .otherwise { resolveSample := resolveSample + 1.U }
       }.elsewhen(!linearised) {
         // Per sample the accumulator holds that one sample's term.
         def pick(sum: UInt): UInt = Mux(msReg, sum, sum >> sampleBits)(15, 8)
         def linear(sum: UInt, h: UInt): UInt = {
-          val avg = ((sum +& (if (sampleBits > 0) (1 << (sampleBits - 1)) else 0).U) >> sampleBits)(15, 0)   // rounded: samples * 65535 + half still fits
+          // rounded: samples * 65535 + half still fits
+          val avg =
+            ((sum +& (if (sampleBits > 0) (1 << (sampleBits - 1)) else 0).U) >> sampleBits)(15, 0)
           Mux(msReg, h, DepthQuantize.dequantize16(avg))
         }
         lin  := VecInit(linear(accR, s.r), linear(accG, s.g), linear(accB, s.b))
@@ -276,7 +284,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         when(srgbReg) { (0 until 3).foreach(i => conv(i) := SrgbCodec.encode(lin(i))) }
         converted := true.B
       }.otherwise {
-        stagePixel(capIdx(3, 0), conv(0), conv(1), conv(2), conv(3), pendingExt.getOrElse(0.U(32.W)))
+        stagePixel(capIdx(3, 0), conv(0), conv(1), conv(2), conv(3),
+                   pendingExt.getOrElse(0.U(32.W)))
         zVec.foreach(_(capIdx(3, 0)) := pendingSamples(Mux(msReg, sampleIdx, 0.U)).z)
         if (BorgDebug.trace) printf("[FLUSH] entry=%d resolved from %d samples\n",
           capIdx, samples.U)
@@ -353,7 +362,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         }
       }
     }
-    // Chisel's switch needs every arm unconditionally; without hasDepthFlush this one is unreachable.
+    // Chisel's switch needs every arm unconditionally; without
+    // hasDepthFlush this one is unreachable.
     is(sBurstZ) {
       if (hasDepthFlush) {
         // D32_SFLOAT: the raw FP32, low halfword first, 8 entries per burst.
@@ -363,7 +373,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         val d32Entry = z(Cat(zHalf, burstIdx(3, 1)))
         val d32Half  = if (zBits == 32) Mux(burstIdx(0), d32Entry(31, 16), d32Entry(15, 0)) else 0.U
         io.gpuMem.wr    := true.B
-        io.gpuMem.addr  := depthBaseReg.get + Mux(zHalf, 32.U, 0.U) + sampleIdx * Mux(d32Reg, 64.U, 32.U)
+        io.gpuMem.addr  := depthBaseReg.get + Mux(zHalf, 32.U, 0.U) +
+          sampleIdx * Mux(d32Reg, 64.U, 32.U)
         io.gpuMem.wdata := Mux(d32Reg, d32Half, d16)
         io.gpuMem.wlen  := 16.U
         when(io.gpuMem.waccept) {

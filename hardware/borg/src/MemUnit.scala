@@ -29,13 +29,17 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val isLoad = RegInit(false.B)
   // STORE and SOUT both write rs2 per lane; they differ only in the address.
   private val isStore = RegInit(false.B)
-  private val isSout = RegInit(false.B); private val isSws = RegInit(false.B); private val isFattr = RegInit(false.B)
-  private val rvMem = RegInit(false.B); private val rvWidth = Reg(UInt(3.W)); private val rvImm = Reg(UInt(32.W))
-  private val isAmo = RegInit(false.B); private val amoOp = Reg(UInt(5.W)); private val amoNew = Reg(UInt(32.W))
+  private val isSout = RegInit(false.B); private val isSws = RegInit(false.B);
+  private val isFattr = RegInit(false.B)
+  private val rvMem = RegInit(false.B); private val rvWidth = Reg(UInt(3.W));
+  private val rvImm = Reg(UInt(32.W))
+  private val isAmo = RegInit(false.B); private val amoOp = Reg(UInt(5.W));
+  private val amoNew = Reg(UInt(32.W))
   private val regs = Reg(new RegIndices)
   when(io.issue.valid) {
     val rv = RvInt(io.issue.bits.word)
-    rvMem := rv.load || rv.store || rv.amo; rvWidth := Mux(rv.amo, 2.U, rv.width); rvImm := rv.memImm
+    rvMem := rv.load || rv.store || rv.amo; rvWidth := Mux(rv.amo, 2.U, rv.width);
+    rvImm := rv.memImm
     isAmo := rv.amo; amoOp := rv.amoOp
     isLoad := rv.load || rv.amo; isStore := rv.store || rv.sout; isSout := rv.sout
     isSws := rv.sws; isFattr := rv.fattr
@@ -50,7 +54,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
 
   // The lanes' operands and mask as the instruction starts, at its operands.
   private val start = io.atOps && state === sIdle && (isLoad || isStore || isFattr)
-  private val (opA, opB, opC, mask) = (RegEnable(io.a, start), RegEnable(io.b, start), RegEnable(io.c, start), RegEnable(io.mask, start))
+  private val (opA, opB, opC, mask) = (RegEnable(io.a, start), RegEnable(io.b, start),
+                                       RegEnable(io.c, start), RegEnable(io.mask, start))
   private val curIndex = opA(lane); private val curData = opB(lane); private val curCmp = opC(lane)
   // A load whose active lanes share one address makes one access for all of them.
   private val uniform = RegEnable(isLoad && !isAmo && {
@@ -81,7 +86,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val soutLaneOk =
     !(isSout && rec.outInterleave && soutSel =/= 0.U && (rec.outCorner +& lane) =/= soutSel - 1.U)
   // FATTR: the component's first word.
-  private val attrHead = (rec.attrBase +& (((compIdx << 1) +& compIdx) << 2))(GpuMemIO.AddrBits - 1, 0)
+  private val attrHead =
+    (rec.attrBase +& (((compIdx << 1) +& compIdx) << 2))(GpuMemIO.AddrBits - 1, 0)
   private val byteAddr = {
     val comp   = compIdx(7, 0)
     val corner = rec.outCorner +& lane
@@ -158,7 +164,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
   }
   when(state === sWB) {
     io.wb.zipWithIndex.foreach { case (w, i) =>
-      w.en := io.wbReady && Mux(uniform, mask(i), i.U === lane) && !(rvMem && rd === 0.U); w.addr := rd; w.data := data
+      w.en := io.wbReady && Mux(uniform, mask(i), i.U === lane) && !(rvMem && rd === 0.U);
+      w.addr := rd; w.data := data
     }
     when(io.wbReady) { when(uniform) { finishInstr() }.otherwise { finishLane() } }
   }
@@ -196,7 +203,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
     when(fcEpoch === 255.U) { fcEpoch := 1.U; fcSweeping := true.B; fcSweepIdx := 0.U }
       .otherwise { fcEpoch := fcEpoch + 1.U }
   }
-  // One write call, so one write port (Block RAM): the sweep wins over a fill, which only costs a hit.
+  // One write call, so one write port (Block RAM): the sweep wins
+  // over a fill, which only costs a hit.
   when(fcSweeping || fcFill) {
     fcMem.write(Mux(fcSweeping, fcSweepIdx, fcIndex(attrHead)),
       Mux(fcSweeping, 0.U(fcWidth.W), Cat(fcAddr, fcEpoch, memWord, attrWords(1), attrWords(0))))
@@ -218,7 +226,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
     io.mem.req  := true.B
     when(io.mem.ready) {
       attrWords(attrK) := memWord
-      when(attrK === 2.U) { fcFill := true.B; attrK := 0.U; state := sAttrWB }.otherwise { attrK := attrK + 1.U }
+      when(attrK === 2.U) { fcFill := true.B; attrK := 0.U; state := sAttrWB }.otherwise {
+        attrK := attrK + 1.U }
     }
   }
   when(state === sAttrWB) {
@@ -230,7 +239,8 @@ class MemUnit(cfg: BorgConfig) extends Module {
     }
   }
 
-  // Loads of fragment and compute shaders through a direct-mapped cache of words, epochs as FATTR's:
+  // Loads of fragment and compute shaders through a
+  // direct-mapped cache of words, epochs as FATTR's:
   // a draw's descriptors or a dispatch move to a new one. A store writes its word through and keeps
   // it if it is a whole one, else drops it, as an AMO does. Vertex, setup and raster programs read
   // what other units write during a pass: they bypass it.
@@ -253,19 +263,23 @@ class MemUnit(cfg: BorgConfig) extends Module {
     when(lcEpoch === 255.U) { lcEpoch := 1.U; lcSweeping := true.B; lcSweepIdx := 0.U }
       .otherwise { lcEpoch := lcEpoch + 1.U }
   }
-  // One write port: the sweep wins, a lost fill only costs a hit and a lost store meets a swept entry.
+  // One write port: the sweep wins, a lost fill only costs a hit
+  // and a lost store meets a swept entry.
   when(lcSweeping || lcFill || lcStore) {
     val word = Mux(lcFill, io.mem.data(31, 0), curData.pad(32)(31, 0))
     lcMem.write(Mux(lcSweeping, lcSweepIdx, lcIndex(byteAddr)),
       Mux(lcSweeping || !(lcFill || lcKeep), 0.U(lcWidth.W), Cat(lcTag(byteAddr), lcEpoch, word)))
   }
   when(state === sLook) {
-    val hit = !lcSweeping && lcRead(39, 32) === lcEpoch && lcRead(lcWidth - 1, 40) === lcTag(byteAddr)
-    when(hit) { data := rvLoadData(lcRead(31, 0))(W - 1, 0); state := sWB }.otherwise { state := sFill }
+    val hit = !lcSweeping && lcRead(39, 32) === lcEpoch &&
+      lcRead(lcWidth - 1, 40) === lcTag(byteAddr)
+    when(hit) { data := rvLoadData(lcRead(31, 0))(W - 1, 0); state := sWB }.otherwise {
+      state := sFill }
   }
   when(state === sFill) {
     io.mem.addr := byteAddr
     io.mem.req  := true.B
-    when(io.mem.ready) { lcFill := true.B; data := rvLoadData(io.mem.data.pad(32))(W - 1, 0); state := sWB }
+    when(io.mem.ready) {
+      lcFill := true.B; data := rvLoadData(io.mem.data.pad(32))(W - 1, 0); state := sWB }
   }
 }

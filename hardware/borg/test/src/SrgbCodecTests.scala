@@ -8,7 +8,8 @@ import chisel3.simulator.SharedSim._
 import utest._
 
 class SrgbCodecIO extends Bundle {
-  val h = Input(UInt(16.W)); val c = Input(UInt(8.W)); val enc = Output(UInt(8.W)); val dec = Output(UInt(16.W))
+  val h = Input(UInt(16.W)); val c = Input(UInt(8.W)); val enc = Output(UInt(8.W));
+  val dec = Output(UInt(16.W))
   val encPiped = Output(UInt(8.W)); val decPiped = Output(UInt(16.W))
 }
 
@@ -33,7 +34,8 @@ object SrgbCodecTests extends TestSuite {
           val l = java.lang.Float.float16ToFloat(h.toShort).toDouble
           val want = if (h < 0x400) 0 else math.round(srgb(math.min(l, 1.0)) * 255).toInt
           val got = dut.io.enc.peek().litValue.toInt
-          if (got != want) { if (bad < 5) println(f"  h=0x$h%04x ($l%e): $got, expect $want"); bad += 1 }
+          if (got != want) {
+            if (bad < 5) println(f"  h=0x$h%04x ($l%e): $got, expect $want"); bad += 1 }
         }
         for (c <- 0 until 256) {
           dut.io.c.poke(c.U); val d = dut.io.dec.peek().litValue

@@ -38,7 +38,8 @@ class ExpLogUnit(cfg: BorgConfig) extends Module {
   private val arrive = Mux(active && unit.io.out.valid, UIntToOH(back(log2Up(N) - 1, 0), N), 0.U)
   private val want = pend | arrive
   io.wb.zipWithIndex.foreach { case (w, i) =>
-    w.en := io.wbReady && want(i) && mask(i); w.addr := rd; w.data := Mux(arrive(i), unit.io.out.bits, res(i))
+    w.en := io.wbReady && want(i) && mask(i); w.addr := rd;
+    w.data := Mux(arrive(i), unit.io.out.bits, res(i))
   }
   for (i <- 0 until N) when(arrive(i)) { res(i) := unit.io.out.bits }
   pend := Mux(io.wbReady, 0.U, want)

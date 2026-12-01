@@ -49,7 +49,8 @@ class BorgLaneIO(val cfg: BorgConfig) extends Bundle {
 
   val bus         = Flipped(new BorgBusIO())
 
-  val memWrite    = Flipped(new MemWritePort(5 + cfg.slotBits, cfg.totalBits))   // the units' writes, slot and register
+  // the units' writes, slot and register
+  val memWrite    = Flipped(new MemWritePort(5 + cfg.slotBits, cfg.totalBits))
 
   val csrWrite    = new CsrWriteIO(cfg.totalBits)
   val regReadData = Output(UInt(cfg.totalBits.W))  // MMIO GPR read (lane 0 consumed)
@@ -66,7 +67,8 @@ object BorgLane {
 
 /** One lane of the quad: its register files (three copies, for rs1, rs2 and rs3), r30/r31, the
   * FMA, the integer ALU, FRCP/FRSQ and write-back. Decode, issue and the units are shared, in
-  * [[BorgCore]]; the units read the lane's operands (recARaw..recCRaw) and write through memWrite. */
+  * [[BorgCore]]; the units read the lane's operands
+  * (recARaw..recCRaw) and write through memWrite. */
 class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val io = IO(new BorgLaneIO(cfg))
 
@@ -74,7 +76,8 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
   // Three copies written together, so decode reads rs1, rs2 and rs3 at once. regFile serves MMIO.
   val regFile = Module(new RegFileCopy(config.totalBits, "regFile", cfg.quadSlots))
-  private val regFilesBC = Seq("regFileB", "regFileC").map(n => Module(new RegFileCopy(config.totalBits, n, cfg.quadSlots)))
+  private val regFilesBC = Seq("regFileB", "regFileC").map(
+      n => Module(new RegFileCopy(config.totalBits, n, cfg.quadSlots)))
   private def addr(slot: UInt, reg: UInt): UInt = RegFileCopy.addr(cfg, slot, reg)
 
 
@@ -93,7 +96,8 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val activeW = later(io.execActive, cfg.cOperands - 1)
   private val anyW    = later(io.execAny, cfg.cOperands - 1)
 
-  // i + 0.5 as FP32: FP16 holds it exactly only up to 1023.5, and a Vulkan framebuffer is 4096 wide.
+  // i + 0.5 as FP32: FP16 holds it exactly only up to 1023.5,
+  // and a Vulkan framebuffer is 4096 wide.
   def pixelCentre(i: UInt): UInt = {
     val x    = Cat(i, 1.U(1.W))                 // 2i + 1
     val n    = Log2(x)
@@ -135,7 +139,8 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   special.io.frsq    := flagsW.frsq
   special.io.advance := io.advance
   val special_result = special.io.out
-  val (int_result, is_int_reg) = LaneIntAlu(flagsW, aW, bW, anyW, io.covMask, io.dstWord, config.totalBits)
+  val (int_result, is_int_reg) =
+    LaneIntAlu(flagsW, aW, bW, anyW, io.covMask, io.dstWord, config.totalBits)
 
   wireWriteBack(fma_result, special_result, int_result, is_int_reg, mmioD)
 
@@ -153,16 +158,19 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   /** rs1, rs2 and rs3 read at decode, held for the operand stage; idle MMIO reads use regFile. */
   private def wireGprReads(): (UInt, UInt, UInt, UInt) = {
     val mmioEn = !running && !is_busy && (io.bus.is_reading || io.bus.is_writing) &&
-                 io.bus.address >= BorgGpuRegs.gpr_offset && io.bus.address < BorgGpuRegs.imem_offset
+                 io.bus.address >= BorgGpuRegs.gpr_offset &&
+                 io.bus.address < BorgGpuRegs.imem_offset
     // mmioEn bounds the address to the 32-word register region.
     val mmioAddr = ((io.bus.address - BorgGpuRegs.gpr_offset) >> 2)(log2Ceil(32) - 1, 0)
 
     val atDecode = io.decode
     // MMIO reads and writes slot 0, the issue slot while the core is idle.
-    val (rs1, rs2, rs3) = (addr(io.slot, regs.rs1), addr(io.slot, regs.rs2), addr(io.slot, regs.rs3))
+    val (rs1, rs2, rs3) =
+      (addr(io.slot, regs.rs1), addr(io.slot, regs.rs2), addr(io.slot, regs.rs3))
     regFile.io.rd.addr := addr(io.slot, Mux(mmioEn, mmioAddr, regs.rs1))
     regFile.io.rd.en   := mmioEn || atDecode
-    regFilesBC.zip(Seq(rs2, rs3)).foreach { case (f, r) => f.io.rd.addr := r; f.io.rd.en := atDecode }
+    regFilesBC.zip(Seq(rs2, rs3)).foreach {
+      case (f, r) => f.io.rd.addr := r; f.io.rd.en := atDecode }
     val (dataB, dataC) = (regFilesBC(0).io.rd.data, regFilesBC(1).io.rd.data)
 
     val mmioEnDel   = RegNext(mmioEn && io.bus.is_reading, false.B)
@@ -218,13 +226,15 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       fma_result: UInt, special_result: UInt,
       int_result: UInt, is_int_reg: Bool, mmio_reg_data: UInt
   ): Unit = {
-    val mmio_write = io.bus.is_writing && io.bus.address >= BorgGpuRegs.gpr_offset && io.bus.address < BorgGpuRegs.imem_offset
+    val mmio_write = io.bus.is_writing && io.bus.address >= BorgGpuRegs.gpr_offset &&
+      io.bus.address < BorgGpuRegs.imem_offset
     // A branch's rd field is part of its target. The exec mask gates every write, the CSR writes
     // too, except EXANY's: a lane already out of a divergent loop must still see the others finish.
     val wbWrites = !flagsW.branch && !flagsW.execOp && !flagsW.rvNoWrite && !flagsW.unit
     val pipe_write = running && at(1) && wbWrites && (flagsW.exany || activeW)
     val w_en = mmio_write || pipe_write
-    val w_addr = Mux(pipe_write, rdW, addr(0.U(cfg.slotBits.W), ((io.bus.address - BorgGpuRegs.gpr_offset) >> 2)(log2Ceil(32) - 1, 0)))
+    val w_addr = Mux(pipe_write, rdW, addr(
+        0.U(cfg.slotBits.W), ((io.bus.address - BorgGpuRegs.gpr_offset) >> 2)(log2Ceil(32) - 1, 0)))
     val is_special_reg = flagsW.frcp || flagsW.frsq
     val w_data = Mux(pipe_write,
       Mux(is_int_reg, int_result,
@@ -243,5 +253,6 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   }
 
   private def writeReg(addr: UInt, en: Bool, data: UInt): Unit =
-    (regFile +: regFilesBC).foreach { f => f.io.wr.addr := addr; f.io.wr.en := en; f.io.wr.data := data }
+    (regFile +: regFilesBC).foreach {
+      f => f.io.wr.addr := addr; f.io.wr.en := en; f.io.wr.data := data }
 }

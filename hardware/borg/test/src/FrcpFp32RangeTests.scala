@@ -29,7 +29,8 @@ object FrcpFp32RangeTests extends TestSuite {
         }
         // Setup determinants and w's live far outside FP16's 6e-5..65504.
         // The LUT core is ~11 bits; one Newton step in the shader doubles it.
-        for (x <- Seq(1.0f, 0.75f, 3.0e7f, 1.7e-7f, 6.0e20f, 1.0e-30f, 2.5e37f, 8.0f, 2.0f, 4.0e10f, 2.5e-9f)) {
+        for (x <- Seq(1.0f, 0.75f, 3.0e7f, 1.7e-7f, 6.0e20f, 1.0e-30f, 2.5e37f, 8.0f,
+                      2.0f, 4.0e10f, 2.5e-9f)) {
           val (rcp, rsq) = run(x)
           val eRcp = math.abs(rcp * x - 1.0)
           val eRsq = math.abs(rsq * rsq * x - 1.0)

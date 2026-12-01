@@ -10,7 +10,8 @@ import hutt.HuttBus
 /** The shader processor's ports: a single-outstanding 10-bit MMIO bus whose reads and writes
   * respond one cycle after `req.fire`, and the GPU memory port.
   */
-/** What the units do this cycle, for the direct simulator's timeline; FPGA and ASIC tops leave it open. */
+/** What the units do this cycle, for the direct simulator's timeline;
+  * FPGA and ASIC tops leave it open. */
 class BorgTraceIO extends Bundle {
   val issue = new IssueStatsIO
   val fsm   = UInt(23.W)   // as perf_issue's fsm word: core, flusher, DMA busy; binner; sequencer
@@ -52,14 +53,19 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val rast      = withReset(resetCopy("rast"))   { Module(new BorgRasterizer(cfg)) }
   // RAW64 needs the tile's extension word, which rides the alpha plane's machinery.
   private val rawExt = cfg.hasBlend
-  val flusher   = withReset(resetCopy("flush"))  { Module(new BorgTileFlusher(16, cfg.samples, cfg.hasDepthFlush, cfg.hasBlend, cfg.hasStencil, cfg.tileDepthBits, rawExt)) }   // before tile — see note above
+  // before tile — see note above
+  val flusher   = withReset(resetCopy("flush"))  { Module(new BorgTileFlusher(16, cfg.samples,
+      cfg.hasDepthFlush, cfg.hasBlend, cfg.hasStencil, cfg.tileDepthBits, rawExt)) }
   // loadOp = LOAD: the flusher's reverse; shares its reset copy.
-  val loader    = withReset(resetCopy("flush"))  { Module(new BorgTileLoader(cfg.hasDepthFlush, cfg.hasStencil, cfg.tileDepthBits, cfg.samples)) }
-  val tile      = withReset(resetCopy("tile"))   { Module(new BorgTileBuffer(16, cfg.samples, cfg.hasStencil, cfg.hasBlend, cfg.tileDepthBits, rawExt)) }
+  val loader    = withReset(resetCopy("flush")) {
+    Module(new BorgTileLoader(cfg.hasDepthFlush, cfg.hasStencil, cfg.tileDepthBits, cfg.samples)) }
+  val tile      = withReset(resetCopy("tile"))   { Module(new BorgTileBuffer(
+      16, cfg.samples, cfg.hasStencil, cfg.hasBlend, cfg.tileDepthBits, rawExt)) }
   val rdlRegs   = withReset(resetCopy("regs"))   { Module(new BorgGpuRegs()) }
   val dma       = withReset(resetCopy("dma"))    { Module(new BorgDMA(cfg)) }
   val sequencer = withReset(resetCopy("seq"))    { Module(new BorgSequencer(cfg)) }
-  val binner    = withReset(resetCopy("bin"))    { Module(new BorgBinner(cfg.maxBinTiles, cfg.maxTrianglesPerTile, cfg.coordWidth)) }
+  val binner    = withReset(resetCopy("bin")) {
+    Module(new BorgBinner(cfg.maxBinTiles, cfg.maxTrianglesPerTile, cfg.coordWidth)) }
   val compute   = Option.when(cfg.hasCompute) {
     withReset(resetCopy("comp")) { Module(new BorgComputeSequencer(cfg)) }
   }
@@ -87,7 +93,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val attClearB   = WireDefault(0.U(16.W))
   private val attClearA   = WireDefault(0.U(8.W))
   private val attClearExt = WireDefault(0.U(32.W))    // RAW64's word 1
-  // The memory port's grants (wireRasterizer), for the binner's and setup store's ready (wireBinner).
+  // The memory port's grants (wireRasterizer), for the binner's
+  // and setup store's ready (wireBinner).
   private val memDmaOn = WireDefault(false.B)
   private val memGeoOn = WireDefault(false.B)
   private val attLoad     = WireDefault(false.B)
@@ -108,7 +115,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private def depthToFp16(z: UInt): UInt =
     if (zBits == 32) Fp16Fp32.narrow(z) else z
   val depthD32Reg     = RegInit(false.B)        // DEPTH_FORMAT
-  val depthClampReg   = RegInit(false.B)        // DEPTH_FORMAT bit 1: a fixed-point attachment kept as FP32
+  // DEPTH_FORMAT bit 1: a fixed-point attachment kept as FP32
+  val depthClampReg   = RegInit(false.B)
   val clearDepthReg   = RegInit(0.U(32.W))      // CLEAR_DEPTH (FP32)
   val clearDepthSet   = RegInit(false.B)        // CLEAR_DEPTH written since reset
   val attachMsReg     = RegInit(false.B)
@@ -120,7 +128,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     if (cfg.samples > 1) Mux(attachMsReg, offset * cfg.samples.U, offset) else offset
   // CLEAR_DEPTH once written: a Vulkan clear like 0.3 rounded to FP16 moves by many D16 steps.
   private def seqClearDepth: UInt =
-    if (zBits == 32) Mux(clearDepthSet, clearDepthReg, depthFromFp16(sequencer.io.mmio.clearColorLo(15, 0)))
+    if (zBits == 32)
+      Mux(clearDepthSet, clearDepthReg, depthFromFp16(sequencer.io.mmio.clearColorLo(15, 0)))
     else sequencer.io.mmio.clearColorLo(15, 0)
 
   wireBus()
@@ -144,7 +153,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val gx, gy, gz = RegInit(0.U(16.W))
     val sx, sy, count = RegInit(0.U(8.W))
     when(writes(BorgGpuRegs.compute_pc_offset))        { pcReg := bus.data_in(5, 0) }
-    when(writes(BorgGpuRegs.compute_groups_xy_offset)) { gx := bus.data_in(15, 0); gy := bus.data_in(31, 16) }
+    when(writes(BorgGpuRegs.compute_groups_xy_offset)) {
+      gx := bus.data_in(15, 0); gy := bus.data_in(31, 16) }
     when(writes(BorgGpuRegs.compute_groups_z_offset))  { gz := bus.data_in(15, 0) }
     when(writes(BorgGpuRegs.compute_local_offset)) {
       sx := bus.data_in(7, 0); sy := bus.data_in(15, 8); count := bus.data_in(23, 16)
@@ -193,16 +203,21 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     rdlRegs.io.hw.perf_stall_value := counter(io.gpuMem.req && !io.gpuMem.ready)
     rdlRegs.io.hw.perf_dma_value   := counter(d.io.busy)
     val st = core.io.issueStats
-    val byKind = (0 until 4).flatMap(k => Seq(st.issued && st.kind === k.U, st.active && st.kind === k.U))
-    val issue = (Seq(st.issued, st.waitReg, st.waitBranch, st.waitDrain, st.waitEmpty, st.waitUnit, st.drains) ++ byKind)
+    val byKind =
+      (0 until 4).flatMap(k => Seq(st.issued && st.kind === k.U, st.active && st.kind === k.U))
+    val issue = (Seq(st.issued, st.waitReg, st.waitBranch, st.waitDrain, st.waitEmpty,
+                     st.waitUnit, st.drains) ++ byKind)
       .map(counter)
-    // After fsm: sampler requests, then cycles per phase (descriptors, LOD, lane setup, level offset,
-    // tap address, fetch, filter, answer).
+    // After fsm: sampler requests, then cycles per phase (descriptors, LOD, lane setup, level
+    // offset, tap address, fetch, filter, answer).
     val tex = (st.tex(4) +: (1 to 8).map(p => st.tex(3, 0) === p.U)).map(counter)
     val sel = RegInit(0.U(5.W))
-    when(bus.is_writing && bus.address === BorgGpuRegs.perf_issue_offset) { sel := bus.data_in(4, 0) }
-    // States: sequencer list, walker, walker binning, tile sequencer; binner; DMA, flusher, core busy.
-    val fsm = Cat(core.io.status.running, flusher.io.busy, dma.io.busy, binner.io.fsm, sequencer.io.fsm)
+    when(bus.is_writing && bus.address === BorgGpuRegs.perf_issue_offset) {
+      sel := bus.data_in(4, 0) }
+    // States: sequencer list, walker, walker binning, tile
+    // sequencer; binner; DMA, flusher, core busy.
+    val fsm = Cat(core.io.status.running, flusher.io.busy, dma.io.busy,
+                  binner.io.fsm, sequencer.io.fsm)
     perfIssueRead := VecInit((issue :+ fsm) ++ tex ++ Seq.fill(7)(0.U(32.W)))(sel)
     trace.issue := st
     trace.fsm   := fsm
@@ -253,7 +268,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     core.io.coreTrigger.isSetup := s.io.coreTrigger.valid && s.io.coreTrigger.isSetup
     core.io.coreTrigger.fragment := !s.io.coreTrigger.valid && nonSeqTrigger.fragment
     // Pass 1 picks its slot, compute runs on slot 0.
-    val otherTrigger = s.io.coreTrigger.valid || compute.map(_.io.coreTrigger.valid).getOrElse(false.B)
+    val otherTrigger = s.io.coreTrigger.valid ||
+      compute.map(_.io.coreTrigger.valid).getOrElse(false.B)
     core.io.triggerSlot := Mux(s.io.coreTrigger.valid, s.io.triggerSlot,
                            Mux(otherTrigger, 0.U(cfg.slotBits.W), rast.io.triggerSlot))
     // ids, record and drawMode: see wireDraw.
@@ -275,7 +291,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val nonSeqUniWrite = compute.map { c =>
       Mux(c.io.uniformWrite.en, c.io.uniformWrite, d.io.uniformWrite)
     }.getOrElse(d.io.uniformWrite)
-    val nonSeqUniWriteEn = compute.map(_.io.uniformWrite.en || dmaUniWriteEn).getOrElse(dmaUniWriteEn)
+    val nonSeqUniWriteEn =
+      compute.map(_.io.uniformWrite.en || dmaUniWriteEn).getOrElse(dmaUniWriteEn)
     core.io.dmaUniformWrite.en   := nonSeqUniWriteEn || s.io.uniformWrite.en
     core.io.dmaUniformWrite.addr := Mux(s.io.uniformWrite.en,
                                         s.io.uniformWrite.addr,
@@ -312,8 +329,10 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val geoWdata = Mux(b.io.busy, b.io.gpuMem.wdata, s.io.store.wdata)
 
     val coreMem = core.io.memBusy
-    def coreOr(sel: GpuMemIO => UInt, fallback: UInt): UInt = Mux(coreMem, sel(core.io.gpuMem), fallback)
-    def coreOrB(sel: GpuMemIO => Bool, fallback: Bool): Bool = Mux(coreMem, sel(core.io.gpuMem), fallback)
+    def coreOr(sel: GpuMemIO => UInt, fallback: UInt): UInt =
+      Mux(coreMem, sel(core.io.gpuMem), fallback)
+    def coreOrB(sel: GpuMemIO => Bool, fallback: Bool): Bool =
+      Mux(coreMem, sel(core.io.gpuMem), fallback)
     // An access keeps the port until answered: a DMA starting under the core's, the binner's or
     // the setup store's waits, and the binner and store wait for the core's.
     val coreHolds = RegInit(false.B)
@@ -352,9 +371,11 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       g.ready   := io.gpuMem.ready && !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
       g.waccept := false.B
       val coreOn = !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
-      when(io.gpuMem.ready) { coreHolds := false.B }.elsewhen(coreOn && (g.req || g.wr)) { coreHolds := true.B }
+      when(io.gpuMem.ready) { coreHolds := false.B }.elsewhen(coreOn && (g.req || g.wr)) {
+        coreHolds := true.B }
       val geoGranted = geoOn && !f.io.busy && !ld.io.busy
-      when(io.gpuMem.ready) { geoHolds := false.B }.elsewhen(geoGranted && (geoReq || geoWr)) { geoHolds := true.B }
+      when(io.gpuMem.ready) { geoHolds := false.B }.elsewhen(geoGranted && (geoReq || geoWr)) {
+        geoHolds := true.B }
     }
     core.io.root := rdlRegs.io.hw.root_addr
     io.gpuMem.wlen  := Mux(f.io.busy, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
@@ -603,8 +624,10 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     
     val seqEnqueue = s.io.iter.enqueue.valid
     fifo.io.enq.valid := isEnqueue || seqEnqueue
-    fifo.io.enq.bits.tileOrigin.x := Mux(seqEnqueue, s.io.iter.enqueue.bits.x, rdlRegs.io.hw.cmd_enqueue_tile_x(cfg.coordWidth - 1, 0))
-    fifo.io.enq.bits.tileOrigin.y := Mux(seqEnqueue, s.io.iter.enqueue.bits.y, rdlRegs.io.hw.cmd_enqueue_tile_y(cfg.coordWidth - 1, 0))
+    fifo.io.enq.bits.tileOrigin.x := Mux(seqEnqueue, s.io.iter.enqueue.bits.x,
+                                         rdlRegs.io.hw.cmd_enqueue_tile_x(cfg.coordWidth - 1, 0))
+    fifo.io.enq.bits.tileOrigin.y := Mux(seqEnqueue, s.io.iter.enqueue.bits.y,
+                                         rdlRegs.io.hw.cmd_enqueue_tile_y(cfg.coordWidth - 1, 0))
 
     rast.io.cmdPop <> fifo.io.deq
     // A compute dispatch reads uniform page 0 -- the page its workgroup IDs are written to.
@@ -655,8 +678,10 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val data_out = MuxCase(rdl_read_data, Seq(
       (read_addr_del < 128.U) -> core.io.regReadData,
       // Debug readback for the test harness (readTilePixel); reports sample 0.
-      (read_addr_del === BorgGpuRegs.tile_rg_offset) -> Cat(tile.io.read.data(0).r, tile.io.read.data(0).g),
-      (read_addr_del === BorgGpuRegs.tile_bz_offset) -> Cat(tile.io.read.data(0).b, depthToFp16(tile.io.read.data(0).z)),
+      (read_addr_del === BorgGpuRegs.tile_rg_offset) -> Cat(tile.io.read.data(0).r,
+                                                            tile.io.read.data(0).g),
+      (read_addr_del === BorgGpuRegs.tile_bz_offset) -> Cat(tile.io.read.data(0).b,
+                                                            depthToFp16(tile.io.read.data(0).z)),
       // The write-only SEQ_TRIGGER reads back seqDoneSticky.
       (read_addr_del === BorgGpuRegs.seq_trigger_offset) -> seqDoneSticky,
       (read_addr_del === BorgGpuRegs.occ_count_offset)   -> occCount,
@@ -753,19 +778,31 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
         seqStartPulse := bus.data_in(0)
         seqDoneSticky := false.B
       }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_vert_addr_offset)    { seqVertAddrReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_vert_len_offset)     { seqVertLenReg := bus.data_in(5, 0) }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_frag_addr_offset)    { seqFragAddrReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_frag_len_offset)     { seqFragLenReg := bus.data_in(5, 0) }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_clear_lo_offset)     { seqClearLoReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_clear_hi_offset)     { seqClearHiReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_fb_base_offset)      { seqFbBaseReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_tiles_per_row_offset){ seqTilesPerRowReg := bus.data_in(9, 0) }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_bin_base_offset)     { seqBinBaseReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_bin_row_bytes_offset){ seqBinRowBytesReg := bus.data_in(19, 0) }
-      when(bus.is_writing && bus.address === BorgGpuRegs.seq_setup_base_offset)   { seqSetupBaseReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_vert_addr_offset) {
+        seqVertAddrReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_vert_len_offset) {
+        seqVertLenReg := bus.data_in(5, 0) }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_frag_addr_offset) {
+        seqFragAddrReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_frag_len_offset) {
+        seqFragLenReg := bus.data_in(5, 0) }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_clear_lo_offset) {
+        seqClearLoReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_clear_hi_offset) {
+        seqClearHiReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_fb_base_offset) {
+        seqFbBaseReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_tiles_per_row_offset){
+        seqTilesPerRowReg := bus.data_in(9, 0) }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_bin_base_offset) {
+        seqBinBaseReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_bin_row_bytes_offset){
+        seqBinRowBytesReg := bus.data_in(19, 0) }
+      when(bus.is_writing && bus.address === BorgGpuRegs.seq_setup_base_offset) {
+        seqSetupBaseReg := bus.data_in }
       val renderListReg = RegInit(0.U(GpuMemIO.AddrBits.W))
-      when(bus.is_writing && bus.address === BorgGpuRegs.render_list_offset)      { renderListReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.render_list_offset) {
+        renderListReg := bus.data_in }
       s.io.mmio.listBase := seqCfgPipe(renderListReg)
 
       s.io.mmio.start           := seqCfgPipe(seqStartPulse)
@@ -777,19 +814,26 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       s.io.mmio.clearColorHi    := seqCfgPipe(seqClearHiReg)
       s.io.mmio.fbBase          := seqCfgPipe(seqFbBaseReg)
       // The sequencer's ports may be narrower than the RDL registers.
-      s.io.mmio.tilesPerRow     := seqCfgPipe(seqTilesPerRowReg(s.io.mmio.tilesPerRow.getWidth - 1, 0))
+      s.io.mmio.tilesPerRow     :=
+        seqCfgPipe(seqTilesPerRowReg(s.io.mmio.tilesPerRow.getWidth - 1, 0))
       s.io.mmio.binBase         := seqCfgPipe(seqBinBaseReg)
-      s.io.mmio.binRowBytes     := seqCfgPipe(seqBinRowBytesReg(s.io.mmio.binRowBytes.getWidth - 1, 0))
+      s.io.mmio.binRowBytes     :=
+        seqCfgPipe(seqBinRowBytesReg(s.io.mmio.binRowBytes.getWidth - 1, 0))
       s.io.mmio.setupBase       := seqCfgPipe(seqSetupBaseReg)
-      s.io.mmio.fbWidthTiles    := seqCfgPipe(seqTilesPerRowReg(s.io.mmio.fbWidthTiles.getWidth - 1, 0))
+      s.io.mmio.fbWidthTiles    :=
+        seqCfgPipe(seqTilesPerRowReg(s.io.mmio.fbWidthTiles.getWidth - 1, 0))
       // Render window: SEQ_TILE_ROWS 0 = square, FB_PITCH 0 = the window's width.
-      val tileRowsReg = RegInit(0.U(12.W)); val originReg = RegInit(0.U(32.W)); val pitchReg = RegInit(0.U(12.W))
+      val tileRowsReg = RegInit(0.U(12.W)); val originReg = RegInit(0.U(32.W));
+      val pitchReg = RegInit(0.U(12.W))
       val bboxModeReg = RegInit(0.U(2.W)); val boxSliceReg = RegInit(0.U(10.W))
       when(bus.is_writing && bus.address === BorgGpuRegs.seq_tile_rows_offset) {
-        tileRowsReg := bus.data_in(11, 0); bboxModeReg := bus.data_in(13, 12); boxSliceReg := bus.data_in(25, 16)
+        tileRowsReg := bus.data_in(11, 0); bboxModeReg := bus.data_in(13, 12);
+        boxSliceReg := bus.data_in(25, 16)
       }
-      when(bus.is_writing && bus.address === BorgGpuRegs.fb_origin_offset)     { originReg := bus.data_in }
-      when(bus.is_writing && bus.address === BorgGpuRegs.fb_pitch_offset)      { pitchReg := bus.data_in(11, 0) }
+      when(bus.is_writing && bus.address === BorgGpuRegs.fb_origin_offset) {
+        originReg := bus.data_in }
+      when(bus.is_writing && bus.address === BorgGpuRegs.fb_pitch_offset) {
+        pitchReg := bus.data_in(11, 0) }
       val rows = Mux(tileRowsReg === 0.U, seqTilesPerRowReg, tileRowsReg)
       s.io.mmio.fbHeightTiles   := seqCfgPipe(rows(s.io.mmio.fbHeightTiles.getWidth - 1, 0))
       s.io.mmio.fbOriginX       := seqCfgPipe(originReg(11, 0))
@@ -798,7 +842,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       s.io.mmio.bboxMode        := seqCfgPipe(bboxModeReg)
       s.io.mmio.boxSlice        := seqCfgPipe(boxSliceReg)
       windowRows := rows
-      pixelOriginX := Cat(originReg(11, 0), 0.U(2.W)); pixelOriginY := Cat(originReg(27, 16), 0.U(2.W))
+      pixelOriginX := Cat(originReg(11, 0), 0.U(2.W));
+      pixelOriginY := Cat(originReg(27, 16), 0.U(2.W))
       // CULL_CFG. Reset 2/0 = cull back faces, front counter-clockwise.
       s.io.mmio.cullMode        := seqCfgPipe(rdlRegs.io.hw.cull_cfg_cull_mode)
       s.io.mmio.frontFaceInvert := seqCfgPipe(rdlRegs.io.hw.cull_cfg_front_face_invert.asBool)
@@ -829,7 +874,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                        BorgGpuRegs.draw_vs_const_offset, BorgGpuRegs.draw_fs_const_offset,
                        BorgGpuRegs.depth_bias_const_offset, BorgGpuRegs.depth_bias_slope_offset)
     val w = words.map(_ => RegInit(0.U(32.W)))
-    // A sequencer render is always a draw; DRAW_CFG's mode only picks the MMIO pixel path's program.
+    // A sequencer render is always a draw; DRAW_CFG's mode only
+    // picks the MMIO pixel path's program.
     val drawMode = cfgReg(0) || s.io.busy
     when(bus.is_writing && bus.address === BorgGpuRegs.draw_cfg_offset) { cfgReg := bus.data_in }
     for ((r, off) <- w.zip(words)) when(bus.is_writing && bus.address === off) { r := bus.data_in }
@@ -864,7 +910,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
     core.io.descWritten := bus.is_writing && bus.address === BorgGpuRegs.desc_flush_offset
 
-    when(bus.is_writing && bus.address === BorgGpuRegs.sample_mask_cfg_offset) { smCfg := bus.data_in(6, 0) }
+    when(bus.is_writing && bus.address === BorgGpuRegs.sample_mask_cfg_offset) {
+      smCfg := bus.data_in(6, 0) }
     rast.io.sampleCfg.mask       := smCfg(cfg.samples - 1, 0)
     rast.io.sampleCfg.alphaToCov := smCfg(4)
     rast.io.sampleCfg.shaderMask := smCfg(5)
@@ -877,43 +924,64 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val attBases = Seq.fill(3)(RegInit(0.U(GpuMemIO.AddrBits.W)))
     val attRG = Seq.fill(3)(RegInit(0.U(32.W))); val attBA = Seq.fill(3)(RegInit(0.U(32.W)))
     val attExt = Seq.fill(4)(RegInit(0.U(32.W)))
-    for ((r, off) <- attExt.zip(Seq(BorgGpuRegs.att_clear_ext0_offset, BorgGpuRegs.att_clear_ext1_offset,
-                                    BorgGpuRegs.att_clear_ext2_offset, BorgGpuRegs.att_clear_ext3_offset)))
+    for ((r, off) <- attExt.zip(Seq(BorgGpuRegs.att_clear_ext0_offset,
+                                    BorgGpuRegs.att_clear_ext1_offset,
+                                    BorgGpuRegs.att_clear_ext2_offset,
+                                    BorgGpuRegs.att_clear_ext3_offset)))
       when(bus.is_writing && bus.address === off) { r := bus.data_in }
-    when(bus.is_writing && bus.address === BorgGpuRegs.att_cfg_offset)    { attCfg := bus.data_in(7, 0) }
-    when(bus.is_writing && bus.address === BorgGpuRegs.att_format_offset) { attFmtReg := bus.data_in(11, 0) }
-    for ((r, off) <- attBases.zip(Seq(BorgGpuRegs.att_base1_offset, BorgGpuRegs.att_base2_offset, BorgGpuRegs.att_base3_offset)))
+    when(bus.is_writing && bus.address === BorgGpuRegs.att_cfg_offset) {
+      attCfg := bus.data_in(7, 0) }
+    when(bus.is_writing && bus.address === BorgGpuRegs.att_format_offset) {
+      attFmtReg := bus.data_in(11, 0) }
+    for ((r, off) <- attBases.zip(Seq(BorgGpuRegs.att_base1_offset, BorgGpuRegs.att_base2_offset,
+                                      BorgGpuRegs.att_base3_offset)))
       when(bus.is_writing && bus.address === off) { r := bus.data_in }
-    for ((r, off) <- attRG.zip(Seq(BorgGpuRegs.att_clear_rg1_offset, BorgGpuRegs.att_clear_rg2_offset, BorgGpuRegs.att_clear_rg3_offset)))
+    for ((r, off) <- attRG.zip(Seq(BorgGpuRegs.att_clear_rg1_offset,
+                                   BorgGpuRegs.att_clear_rg2_offset,
+                                   BorgGpuRegs.att_clear_rg3_offset)))
       when(bus.is_writing && bus.address === off) { r := bus.data_in }
-    for ((r, off) <- attBA.zip(Seq(BorgGpuRegs.att_clear_ba1_offset, BorgGpuRegs.att_clear_ba2_offset, BorgGpuRegs.att_clear_ba3_offset)))
+    for ((r, off) <- attBA.zip(Seq(BorgGpuRegs.att_clear_ba1_offset,
+                                   BorgGpuRegs.att_clear_ba2_offset,
+                                   BorgGpuRegs.att_clear_ba3_offset)))
       when(bus.is_writing && bus.address === off) { r := bus.data_in }
     // RAW128 clears: words 2 and 3 of attachments 0..3, raw.
     val attW2 = Seq.fill(4)(RegInit(0.U(32.W))); val attW3 = Seq.fill(4)(RegInit(0.U(32.W)))
-    for ((r, off) <- attW2.zip(Seq(BorgGpuRegs.att_clear_w2_0_offset, BorgGpuRegs.att_clear_w2_1_offset,
-                                   BorgGpuRegs.att_clear_w2_2_offset, BorgGpuRegs.att_clear_w2_3_offset)) ++
-                     attW3.zip(Seq(BorgGpuRegs.att_clear_w3_0_offset, BorgGpuRegs.att_clear_w3_1_offset,
-                                   BorgGpuRegs.att_clear_w3_2_offset, BorgGpuRegs.att_clear_w3_3_offset)))
+    for ((r, off) <- attW2.zip(Seq(BorgGpuRegs.att_clear_w2_0_offset,
+                                   BorgGpuRegs.att_clear_w2_1_offset,
+                                   BorgGpuRegs.att_clear_w2_2_offset,
+                                   BorgGpuRegs.att_clear_w2_3_offset)) ++
+                     attW3.zip(Seq(BorgGpuRegs.att_clear_w3_0_offset,
+                                   BorgGpuRegs.att_clear_w3_1_offset,
+                                   BorgGpuRegs.att_clear_w3_2_offset,
+                                   BorgGpuRegs.att_clear_w3_3_offset)))
       when(bus.is_writing && bus.address === off) { r := bus.data_in }
     // One pass per attachment, two for RAW128 (its slices).
     val count = attCfg(1, 0) +& 1.U
-    val fmts = Seq(rdlRegs.io.hw.flush_format_format, attFmtReg(2, 0), attFmtReg(5, 3), attFmtReg(8, 6))
-    val nSlices = fmts.zipWithIndex.map { case (f, k) => Mux(k.U < count, 1.U(2.W) + FlushFormat.is128(f), 0.U(2.W)) }
-    val firstPass = nSlices.scanLeft(0.U(4.W))(_ +& _).map(_(3, 0))      // pass of each attachment's slice 0
+    val fmts = Seq(rdlRegs.io.hw.flush_format_format, attFmtReg(2, 0),
+                   attFmtReg(5, 3), attFmtReg(8, 6))
+    val nSlices = fmts.zipWithIndex.map {
+      case (f, k) => Mux(k.U < count, 1.U(2.W) + FlushFormat.is128(f), 0.U(2.W)) }
+    // pass of each attachment's slice 0
+    val firstPass = nSlices.scanLeft(0.U(4.W))(_ +& _).map(_(3, 0))
     val passes = firstPass(4)
     val pass = s.io.attPass
-    val att = PriorityMux((3 to 1 by -1).map(k => (k.U < count && pass >= firstPass(k)) -> k.U(2.W)) :+ (true.B -> 0.U(2.W)))
+    val att = PriorityMux((3 to 1 by -1).map(
+        k => (k.U < count && pass >= firstPass(k)) -> k.U(2.W)) :+ (true.B -> 0.U(2.W)))
     val slice = pass =/= VecInit(firstPass.take(4))(att)
     s.io.mmio.attCount := passes
-    def sel[T <: Data](first: T, rest: Seq[T]): T = MuxLookup(att, first)((1 to 3).map(k => k.U -> rest(k - 1)))
+    def sel[T <: Data](first: T, rest: Seq[T]): T =
+      MuxLookup(att, first)((1 to 3).map(k => k.U -> rest(k - 1)))
     attBase    := sel(s.io.mmio.fbBase, attBases) + Mux(slice, 128.U, 0.U)
     attFormat  := sel(fmts(0), fmts.drop(1))
-    attSrgb    := sel(rdlRegs.io.hw.flush_format_srgb, Seq(attFmtReg(9), attFmtReg(10), attFmtReg(11)))
+    attSrgb    := sel(rdlRegs.io.hw.flush_format_srgb,
+                      Seq(attFmtReg(9), attFmtReg(10), attFmtReg(11)))
     // RAW128 slice 1 clears to words 2 and 3, word 2 split into the UNORM8 channels it rides.
     val w2 = VecInit(attW2)(att)
-    attClearRG := Mux(slice, Cat(ColorQuantize.dequantize8(w2(7, 0)), ColorQuantize.dequantize8(w2(15, 8))),
+    attClearRG :=
+      Mux(slice, Cat(ColorQuantize.dequantize8(w2(7, 0)), ColorQuantize.dequantize8(w2(15, 8))),
                   sel(s.io.mmio.clearColorHi, attRG))
-    attClearB  := Mux(slice, ColorQuantize.dequantize8(w2(23, 16)), sel(s.io.mmio.clearColorLo(31, 16), attBA.map(_(31, 16))))
+    attClearB  := Mux(slice, ColorQuantize.dequantize8(w2(23, 16)),
+                      sel(s.io.mmio.clearColorLo(31, 16), attBA.map(_(31, 16))))
     attClearA  := Mux(slice, w2(31, 24), sel(rdlRegs.io.hw.plane_clear_alpha, attBA.map(_(7, 0))))
     attClearExt := Mux(slice, VecInit(attW3)(att), sel(attExt(0), attExt.drop(1)))
     attLoad    := sel(tileLoadColor, Seq(attCfg(2), attCfg(3), attCfg(4))) || s.io.loadAll
@@ -939,7 +1007,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     s.io.binner.full := b.io.full
 
     b.io.gpuMem.data  := io.gpuMem.data
-    b.io.gpuMem.ready := io.gpuMem.ready && b.io.busy && !memDmaOn && !f.io.busy && !ld.io.busy && memGeoOn
+    b.io.gpuMem.ready := io.gpuMem.ready && b.io.busy && !memDmaOn && !f.io.busy &&
+      !ld.io.busy && memGeoOn
     b.io.gpuMem.waccept := false.B   // binner writes single words, never bursts
 
     s.io.store.ready := io.gpuMem.ready && s.io.store.active &&

@@ -14,7 +14,7 @@ class ExecMaskIO(lanes: Int, slots: Int) extends Bundle {
   val cond  = Input(Vec(lanes, UInt(32.W)))
   val start = Input(Valid(UInt(lanes.W)))   // a new invocation and its lanes
   val startSlot = Input(UInt(log2Ceil(slots).W))
-  val startDepth = Input(UInt(8.W))        // the levels a BARRIER resume starts inside, all lanes on
+  val startDepth = Input(UInt(8.W))  // the levels a BARRIER resume starts inside, all lanes on
   val depth = Output(Vec(slots, UInt(8.W)))
   val mask  = Output(Vec(slots, UInt(lanes.W)))
   val fault = Output(Bool())                // sticky: the stack over- or underflowed
@@ -29,7 +29,8 @@ class ExecMask(lanes: Int, slots: Int = 1, bits: Int = 8) extends Module {
   private val max    = ((1 << bits) - 1).U(bits.W)
   private val levels = RegInit(VecInit(Seq.fill(slots)(VecInit(Seq.fill(lanes)(0.U(bits.W))))))
   private val live   = RegInit(VecInit(Seq.fill(slots)(((1 << lanes) - 1).U(lanes.W))))
-  private val depths = RegInit(VecInit(Seq.fill(slots)(0.U(bits.W))))   // a lane's count never exceeds it
+  // a lane's count never exceeds it
+  private val depths = RegInit(VecInit(Seq.fill(slots)(0.U(bits.W))))
   private val fault  = RegInit(false.B)
   io.mask := VecInit((0 until slots).map(s => VecInit(levels(s).map(_ === 0.U)).asUInt & live(s)))
   io.fault := fault
@@ -50,5 +51,6 @@ class ExecMask(lanes: Int, slots: Int = 1, bits: Int = 8) extends Module {
   if (BorgDebug.trace) when(io.push || io.els || io.pop) {
     printf("[EXEC] push=%d else=%d pop=%d mask=0x%x\n", io.push, io.els, io.pop, io.mask(io.slot))
   }
-  when(io.start.valid) { live(io.startSlot) := io.start.bits; levels(io.startSlot).foreach(_ := 0.U); depths(io.startSlot) := io.startDepth }
+  when(io.start.valid) { live(io.startSlot) := io.start.bits;
+    levels(io.startSlot).foreach(_ := 0.U); depths(io.startSlot) := io.startDepth }
 }

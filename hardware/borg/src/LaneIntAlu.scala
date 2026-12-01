@@ -9,7 +9,8 @@ import chisel3.util._
 /** A lane's integer and bit operations on the raw register bits, at write-back. */
 object LaneIntAlu {
   /** (result, whether the instruction is one of these) */
-  def apply(f: FpuOpFlags, a: UInt, b: UInt, any: Bool, covMask: UInt, dst: Vec[UInt], w: Int): (UInt, Bool) = {
+  def apply(f: FpuOpFlags, a: UInt, b: UInt, any: Bool, covMask: UInt,
+            dst: Vec[UInt], w: Int): (UInt, Bool) = {
     val shamt = b(log2Ceil(w) - 1, 0)
     def bit(c: Bool) = Mux(c, 1.U(w.W), 0.U(w.W))
     val ops = Seq(

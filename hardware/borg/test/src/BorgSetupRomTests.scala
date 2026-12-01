@@ -29,7 +29,8 @@ object BorgSetupRomTests extends TestSuite {
     val (sx, sy, ox, oy) = (W / 2, W / 2, W / 2, W / 2)
     // A corner in front of the eye snaps to 1/256 pixel (subPixelPrecisionBits).
     def snap(c: Double, w: Double) = if (w > 0) math.rint(c / w * 256) / 256 * w else c
-    val v = t.c.map { case Seq(x, y, _, w) => Seq(snap(x * sx + w * ox, w), snap(y * sy + w * oy, w), w) }
+    val v = t.c.map {
+      case Seq(x, y, _, w) => Seq(snap(x * sx + w * ox, w), snap(y * sy + w * oy, w), w) }
     def cross(a: Seq[Double], b: Seq[Double]) =
       Seq(a(1) * b(2) - a(2) * b(1), a(2) * b(0) - a(0) * b(2), a(0) * b(1) - a(1) * b(0))
     val rows0 = Seq(cross(v(1), v(2)), cross(v(2), v(0)), cross(v(0), v(1)))
@@ -43,7 +44,8 @@ object BorgSetupRomTests extends TestSuite {
   def runSetup(core: BorgCore, t: Tri, mem: scala.collection.mutable.Map[BigInt, BigInt],
                bias: (Double, Double, Double) = (0, 0, 0), pc: Int = 0): Map[Int, BigInt] = {
     def u(i: Int, f: Double): Unit = writeCore(core, 432 + 4 * i, floatToBits(f.toFloat))
-    u(BorgSetupRom.uBiasSlope, bias._1); u(BorgSetupRom.uBiasConst, bias._2); u(BorgSetupRom.uRFloor, bias._3)
+    u(BorgSetupRom.uBiasSlope, bias._1); u(BorgSetupRom.uBiasConst, bias._2);
+    u(BorgSetupRom.uRFloor, bias._3)
     for (k <- 0 until 3) {
       u(uX(k), t.c(k)(0)); u(uY(k), t.c(k)(1)); u(uZ(k), t.c(k)(2)); u(uW(k), t.c(k)(3))
     }
@@ -76,7 +78,8 @@ object BorgSetupRomTests extends TestSuite {
     csrs.toMap
   }
 
-  /** Run the draw-mode raster ROM for one pixel; returns E0..E2, Zn, Zf, the barycentrics, 1/w and r29. */
+  /** Run the draw-mode raster ROM for one pixel; returns E0..E2, Zn,
+    * Zf, the barycentrics, 1/w and r29. */
   def runRaster(core: BorgCore, x: Int, y: Int): Seq[Double] = {
     core.io.seqBusy.poke(false.B)             // r30/r31 = the pixel centre
     core.io.drawMode.poke(true.B)
@@ -94,12 +97,14 @@ object BorgSetupRomTests extends TestSuite {
     }
     Predef.assert(done, "raster ROM never finished")
     core.io.drawMode.poke(false.B)
-    (BorgRasterRom.planeRegs ++ Seq(5, 6, 7, 8, 29)).map(r => bitsToFloat(readReg(core, r)).toDouble)
+    (BorgRasterRom.planeRegs ++ Seq(5, 6, 7, 8, 29)).map(
+        r => bitsToFloat(readReg(core, r)).toDouble)
   }
 
   val tests = Tests {
     utest.test("roms_are_isa_v2") {
-      for (p <- Seq(BorgSetupRom.instructions, BorgRasterRom.instructions, BorgRasterRom.drawInstructions))
+      for (p <- Seq(BorgSetupRom.instructions, BorgRasterRom.instructions,
+                    BorgRasterRom.drawInstructions))
         utest.assert(p.forall(w => w == 0 || !Set(0, 4).contains((w & 0x7f).toInt)))
     }
     utest.test("raster_rom_gives_planes_perspective_barycentrics_and_depth") {
@@ -127,12 +132,16 @@ object BorgSetupRomTests extends TestSuite {
             val z = e(3)
             val got = runRaster(core, x, y)
             val (_, det, _) = reference(t)
-            val expect = Seq(e(0), e(1), e(2), z, 1 - z) ++ lam ++ Seq(q / math.abs(det), z * 0.5 + 0.25)
-            val scale = planes.map { case Seq(a, b, c) => math.abs(a) * W + math.abs(b) * W + math.abs(c) }
+            val expect = Seq(e(0), e(1), e(2), z, 1 - z) ++ lam ++
+              Seq(q / math.abs(det), z * 0.5 + 0.25)
+            val scale = planes.map {
+              case Seq(a, b, c) => math.abs(a) * W + math.abs(b) * W + math.abs(c) }
             val tol = Seq(scale(0), scale(1), scale(2), scale(3), scale(3)).map(_ * 3e-5) ++
-                      lam.map(l => 1e-4 * math.max(1.0, math.abs(l))) ++ Seq(3e-5 * scale.take(3).sum / math.abs(reference(t)._2), 3e-5 * scale(3))
+                      lam.map(l => 1e-4 * math.max(1.0, math.abs(l))) ++
+                      Seq(3e-5 * scale.take(3).sum / math.abs(reference(t)._2), 3e-5 * scale(3))
             for (((g, ex), i) <- got.zip(expect).zipWithIndex) {
-              Predef.assert(math.abs(g - ex) <= tol(i), f"tri $n pixel ($x,$y) value $i: $g%.6g vs $ex%.6g")
+              Predef.assert(math.abs(g - ex) <= tol(i),
+                            f"tri $n pixel ($x,$y) value $i: $g%.6g vs $ex%.6g")
             }
             if (x == 128 && y == 128)
               println(f"  tri $n at (128,128): lambda = (${got(5)}%.4f, ${got(6)}%.4f, ${got(7)}%.4f), 1/w = ${got(8)}%.4f, z = ${got(9)}%.4f")
@@ -159,16 +168,19 @@ object BorgSetupRomTests extends TestSuite {
             Seq((rnd.nextDouble() * 2 - 1) * math.abs(w), (rnd.nextDouble() * 2 - 1) * math.abs(w),
                 rnd.nextDouble() * math.abs(w), w)
           })
-          val (slope, const, floor) = (if (n % 3 == 0) 0.0 else -1.5 + n, if (n % 2 == 0) 3.0 else -2.0,
+          val (slope, const, floor) = (if (n % 3 == 0) 0.0 else -1.5 + n,
+                                       if (n % 2 == 0) 3.0 else -2.0,
                                        if (n % 4 == 1) math.pow(2, -15) else 0.0)
           val mem = scala.collection.mutable.Map[BigInt, BigInt]()
           runSetup(core, t, mem, (slope, const, floor))
           val (planes, _, _) = reference(t)
           val m = 0.5 * math.max(math.abs(planes(3)(0)), math.abs(planes(3)(1)))
-          val zmax = if (behind) 1.0 else t.c.map(c => math.abs(0.5 * c(2) / c(3) + 0.25)).max.min(1.0)
+          val zmax = if (behind) 1.0 else
+            t.c.map(c => math.abs(0.5 * c(2) / c(3) + 0.25)).max.min(1.0)
           val r = math.max(floor, ulp(zmax.toFloat))
           val expect = 0.25 + m * slope + r * const
-          val got = bitsToFloat(mem.getOrElse(BigInt(recordBase + 4 * Record.DepthOffset), BigInt(0x7fc00000))).toDouble
+          val got = bitsToFloat(mem.getOrElse(BigInt(recordBase + 4 * Record.DepthOffset),
+                                              BigInt(0x7fc00000))).toDouble
           println(f"  tri $n: m $m%.4g r $r%.3g slope $slope const $const -> $got%.9g (expect $expect%.9g)")
           // The slope term to FP32 rounding of m; the constant term exactly
           // (r is a power of two), to half an ulp of the result.
@@ -188,9 +200,11 @@ object BorgSetupRomTests extends TestSuite {
         // A point's triangle: one Z and W, corners around its centre (one behind the eye).
         val pts = (0 until 12).map { n =>
           val w = if (n == 11) -0.7 else 0.3 + 3 * rnd.nextDouble()
-          val (cx, cy, z) = ((rnd.nextDouble() * 2 - 1) * w, (rnd.nextDouble() * 2 - 1) * w, rnd.nextDouble() * w)
+          val (cx, cy, z) =
+            ((rnd.nextDouble() * 2 - 1) * w, (rnd.nextDouble() * 2 - 1) * w, rnd.nextDouble() * w)
           val s = (1 + 5 * rnd.nextDouble()) * w / 256
-          Tri(Seq((-1.0, -1.0), (3.0, -1.0), (-1.0, 3.0)).map { case (dx, dy) => Seq(cx + dx * s, cy + dy * s, z, w) })
+          Tri(Seq((-1.0, -1.0), (3.0, -1.0), (-1.0, 3.0)).map {
+            case (dx, dy) => Seq(cx + dx * s, cy + dy * s, z, w) })
         }
         val words = (0 to Record.InvDet).filter(_ != Record.Meta)
         val csrIds = Csr.SetupDet +: (0 until 6).map(Csr.SetupScreen0 + _)
@@ -207,13 +221,17 @@ object BorgSetupRomTests extends TestSuite {
           val (pRec, pCsr, pc) = run(BorgSetupRom.pointPc, box = false)
           val (_, gbCsr, gbc) = run(0, box = true)
           val (_, pbCsr, pbc) = run(BorgSetupRom.pointPc, box = true)
-          Predef.assert(gRec.forall(_.isDefined) && pRec == gRec, s"point $n record: $pRec vs $gRec")
-          // Behind the eye (n = 11) the general path's near-clipped box is empty; the point's is not clipped.
+          Predef.assert(gRec.forall(_.isDefined) && pRec == gRec,
+                        s"point $n record: $pRec vs $gRec")
+          // Behind the eye (n = 11) the general path's near-clipped box
+          // is empty; the point's is not clipped.
           if (n != 11) Predef.assert(pCsr.forall(_.isDefined) && pCsr == gCsr, s"point $n CSRs")
           Predef.assert(gbCsr == gCsr && pbCsr == pCsr, s"point $n box CSRs")
-          for ((k, c) <- Seq("short" -> gc, "point" -> pc, "box" -> gbc, "point box" -> pbc)) cycles(k) += c
+          for ((k, c) <- Seq("short" -> gc, "point" -> pc, "box" -> gbc, "point box" -> pbc))
+            cycles(k) += c
         }
-        for (k <- Seq("short", "point", "box", "point box")) println(f"  $k%-9s ${cycles(k) / pts.size}%5d cycles")
+        for (k <- Seq("short", "point", "box", "point box"))
+          println(f"  $k%-9s ${cycles(k) / pts.size}%5d cycles")
         println("  PASSED")
       }
     }
@@ -255,19 +273,26 @@ object BorgSetupRomTests extends TestSuite {
             }
             // Sample deltas: -0.125a - 0.375b and 0.375a - 0.125b.
             val d0 = -0.125 * a - 0.375 * b; val d1 = 0.375 * a - 0.125 * b
-            Predef.assert(math.abs(word(Record.covDelta(k)) - d0) <= 2e-5 * scale, s"tri $n covDelta0 $k")
-            Predef.assert(math.abs(word(Record.covDelta(k) + 1) - d1) <= 2e-5 * scale, s"tri $n covDelta1 $k")
+            Predef.assert(math.abs(word(Record.covDelta(k)) - d0) <= 2e-5 * scale,
+                          s"tri $n covDelta0 $k")
+            Predef.assert(math.abs(word(Record.covDelta(k) + 1) - d1) <= 2e-5 * scale,
+                          s"tri $n covDelta1 $k")
           }
-          Predef.assert(word(Record.DepthScale) == 0.5 && word(Record.DepthOffset) == 0.25 && word(Record.One) == 1.0)
-          Predef.assert(math.abs(word(Record.InvDet) - 1 / math.abs(det)) <= 1e-5 / math.abs(det), s"tri $n |1/det|")
+          Predef.assert(word(Record.DepthScale) == 0.5 && word(Record.DepthOffset) == 0.25 &&
+                        word(Record.One) == 1.0)
+          Predef.assert(math.abs(word(Record.InvDet) - 1 / math.abs(det)) <= 1e-5 / math.abs(det),
+                        s"tri $n |1/det|")
           val hwDet = bitsToFloat(out(Csr.SetupDet)).toDouble
           Predef.assert(math.signum(hwDet) == math.signum(det), s"tri $n det sign")
           Predef.assert(math.abs(hwDet - det) <= 1e-5 * math.abs(det), s"tri $n det $hwDet vs $det")
-          // 0 <= Z <= W at every corner in front: the box is the corners'. One behind is outside Z <= W.
+          // 0 <= Z <= W at every corner in front: the box is the
+          // corners'. One behind is outside Z <= W.
           val box = (0 until 4).map(i => bitsToFloat(out(Csr.SetupScreen0 + i)).toDouble)
-          val want = Seq(screen.map(_._1).min, screen.map(_._2).min, screen.map(_._1).max, screen.map(_._2).max)
+          val want = Seq(screen.map(_._1).min, screen.map(_._2).min, screen.map(_._1).max,
+                         screen.map(_._2).max)
           if (t.c.forall(_(3) > 0))
-            Predef.assert(box.zip(want).forall { case (h, r) => math.abs(h - r) < 1e-3 }, s"tri $n box $box, expected $want")
+            Predef.assert(box.zip(want).forall { case (h, r) => math.abs(h - r) < 1e-3 },
+                          s"tri $n box $box, expected $want")
           Predef.assert(out(Csr.SetupClipped) == 1, s"tri $n setup_clipped")
         }
         println(f"  ${tris.size} triangles (12 with corners behind the eye): worst plane error $worst%.2e")
@@ -284,17 +309,20 @@ object BorgSetupRomTests extends TestSuite {
         // Near 0.5, W = -ze. Vulkan's perspective with far 100 (Z = 0 at the near plane) and the
         // reversed infinite one (Z = near, Z = W at the near plane).
         val near = 0.5
-        val projections: Seq[Double => Double] = Seq(ze => 100 / (near - 100) * ze + near * 100 / (near - 100), _ => near)
+        val projections: Seq[Double => Double] =
+          Seq(ze => 100 / (near - 100) * ze + near * 100 / (near - 100), _ => near)
         def corner(cut: Boolean, z: Double => Double) = {
           val ze = if (cut) -near + 2.5 * rnd.nextDouble() else -(near + 1 + 20 * rnd.nextDouble())
           val a = math.max(math.abs(ze), 1.0) * 1.5
           Seq((rnd.nextDouble() * 2 - 1) * a, (rnd.nextDouble() * 2 - 1) * a, z(ze), -ze)
         }
         val (sx, ox) = (W / 2, W / 2)
-        def screen(c: Seq[Double]) = ((c(0) * sx + c(3) * ox) / c(3), (c(1) * sx + c(3) * ox) / c(3))
+        def screen(c: Seq[Double]) =
+          ((c(0) * sx + c(3) * ox) / c(3), (c(1) * sx + c(3) * ox) / c(3))
         def clip(poly: Seq[Seq[Double]], f: Seq[Double] => Double) = poly.indices.flatMap { i =>
           val (a, b) = (poly(i), poly((i + 1) % poly.size))
-          val cut = if ((f(a) < 0) != (f(b) < 0)) { val u = f(a) / (f(a) - f(b)); Some(a.zip(b).map { case (p, q) => p + u * (q - p) }) } else None
+          val cut = if ((f(a) < 0) != (f(b) < 0)) { val u = f(a) / (f(a) - f(b));
+            Some(a.zip(b).map { case (p, q) => p + u * (q - p) }) } else None
           (if (f(a) >= 0) Some(a) else None) ++ cut
         }
         var worst = 0.0
@@ -308,7 +336,7 @@ object BorgSetupRomTests extends TestSuite {
           // Conservative, and at most the crossings' pixel of slack wider.
           for (i <- 0 until 4) {
             val (h, r) = (box(i), want(i)); val tol = 0.01 + 1e-5 * math.abs(r)
-            val d = if (i < 2) h - r else r - h        // > 0 when the box is tighter than the polygon
+            val d = if (i < 2) h - r else r - h  // > 0 when the box is tighter than the polygon
             worst = math.max(worst, -d)
             Predef.assert(d <= tol && d >= -1 - tol, s"tri $n box($i) $h, polygon $r")
           }

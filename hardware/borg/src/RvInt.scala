@@ -18,17 +18,20 @@ class RvInt(instr: UInt) {
   val csr   = instr(31, 20)
   /** System-value CSRs read where v1 keeps them: a register (r5-r8, r29-r31) or a window word. */
   val sysReg = MuxLookup(csr, 0.U(5.W))(Seq(Csr.FragX -> 30, Csr.FragY -> 31, Csr.VertexIndex -> 30,
-    Csr.InstanceIndex -> 31, Csr.LocalIndex -> 30, Csr.LocalId -> 31, Csr.Bary0 -> 5, Csr.Bary1 -> 6,
+    Csr.InstanceIndex -> 31, Csr.LocalIndex -> 30, Csr.LocalId -> 31,
+    Csr.Bary0 -> 5, Csr.Bary1 -> 6,
     Csr.Bary2 -> 7, Csr.InvW -> 8, Csr.FragZ -> 29).map { case (c, r) => c.U -> r.U(5.W) })
   private val uniform = csr(11, 5) === (Csr.Uniform0 >> 5).U
-  val sysWin = Mux(uniform, csr(4, 0), MuxLookup(csr, 0.U(5.W))(Seq(Csr.GroupIdX -> 29, Csr.GroupIdY -> 30,
+  val sysWin =
+    Mux(uniform, csr(4, 0), MuxLookup(csr, 0.U(5.W))(Seq(Csr.GroupIdX -> 29, Csr.GroupIdY -> 30,
     Csr.GroupIdZ -> 31).map { case (c, r) => c.U -> r.U(5.W) }))
   val csrReg = csrrs && sysReg =/= 0.U
   val csrWin = csrrs && (uniform || sysWin =/= 0.U)
   /** sample_mask reads each lane's coverage, through the lanes' SMASK path. */
   val csrMask = csrrs && csr === Csr.SampleMask.U
   /** LB, LH, LW, LBU, LHU at rs1 + imm12; SW at rs1 + the S-type immediate. */
-  val load  = opc === Opcodes.OPCODE_LW.U && (f3 === 0.U || f3 === 1.U || f3 === 2.U || f3 === 4.U || f3 === 5.U)
+  val load  = opc === Opcodes.OPCODE_LW.U &&
+    (f3 === 0.U || f3 === 1.U || f3 === 2.U || f3 === 4.U || f3 === 5.U)
   /** SWS: SW to a spill slot, which helper lanes run too (custom-2). */
   val sws   = (instr & Opcodes.MASK_SWS.U(32.W)) === Opcodes.MATCH_SWS.U(32.W)
   val store = opc === Opcodes.OPCODE_SW.U && f3 === 2.U || sws
@@ -41,27 +44,38 @@ class RvInt(instr: UInt) {
   val rast  = (instr & Opcodes.MASK_RAST.U(32.W)) === Opcodes.MATCH_RAST.U(32.W)
   /** Custom-0..3: v1's special, attachment, geometry and control ops, same operand fields. */
   private def is(m: Long, k: Long) = (instr & k.U(32.W)) === m.U(32.W)
-  val frcp   = is(Opcodes.MATCH_FRCP, Opcodes.MASK_FRCP); val frsq = is(Opcodes.MATCH_FRSQ, Opcodes.MASK_FRSQ)
-  val ddx    = is(Opcodes.MATCH_DDX, Opcodes.MASK_DDX); val ddy = is(Opcodes.MATCH_DDY, Opcodes.MASK_DDY)
-  val tld    = is(Opcodes.MATCH_TLD, Opcodes.MASK_TLD); val ztest = is(Opcodes.MATCH_ZTEST, Opcodes.MASK_ZTEST)
-  val sout   = is(Opcodes.MATCH_SOUT, Opcodes.MASK_SOUT); val fattr = is(Opcodes.MATCH_FATTR, Opcodes.MASK_FATTR)
-  val expush = is(Opcodes.MATCH_EXPUSH, Opcodes.MASK_EXPUSH); val exelse = is(Opcodes.MATCH_EXELSE, Opcodes.MASK_EXELSE)
-  val expop  = is(Opcodes.MATCH_EXPOP, Opcodes.MASK_EXPOP); val exany = is(Opcodes.MATCH_EXANY, Opcodes.MASK_EXANY)
+  val frcp   = is(Opcodes.MATCH_FRCP, Opcodes.MASK_FRCP);
+  val frsq   = is(Opcodes.MATCH_FRSQ, Opcodes.MASK_FRSQ)
+  val ddx    = is(Opcodes.MATCH_DDX, Opcodes.MASK_DDX);
+  val ddy    = is(Opcodes.MATCH_DDY, Opcodes.MASK_DDY)
+  val tld    = is(Opcodes.MATCH_TLD, Opcodes.MASK_TLD);
+  val ztest  = is(Opcodes.MATCH_ZTEST, Opcodes.MASK_ZTEST)
+  val sout   = is(Opcodes.MATCH_SOUT, Opcodes.MASK_SOUT);
+  val fattr  = is(Opcodes.MATCH_FATTR, Opcodes.MASK_FATTR)
+  val expush = is(Opcodes.MATCH_EXPUSH, Opcodes.MASK_EXPUSH);
+  val exelse = is(Opcodes.MATCH_EXELSE, Opcodes.MASK_EXELSE)
+  val expop  = is(Opcodes.MATCH_EXPOP, Opcodes.MASK_EXPOP);
+  val exany  = is(Opcodes.MATCH_EXANY, Opcodes.MASK_EXANY)
   val barrier = is(Opcodes.MATCH_BARRIER, Opcodes.MASK_BARRIER)
-  val fexp2  = is(Opcodes.MATCH_FEXP2, Opcodes.MASK_FEXP2); val flog2 = is(Opcodes.MATCH_FLOG2, Opcodes.MASK_FLOG2)
+  val fexp2  = is(Opcodes.MATCH_FEXP2, Opcodes.MASK_FEXP2);
+  val flog2  = is(Opcodes.MATCH_FLOG2, Opcodes.MASK_FLOG2)
   /** Zaamo AMO*.W and Zacas AMOCAS.W at rs1; AMOCAS compares with rd. */
   val amo    = opc === Opcodes.OPCODE_AMOADD_W.U && f3 === 2.U
   val amoOp  = instr(31, 27)
   val amocas = amo && amoOp === 5.U
-  val memImm = Mux(amo, 0.U(32.W), Mux(store, riscv.Rv.immS(instr, 12), riscv.Rv.immI(instr, 12)).asSInt.pad(32).asUInt)
+  val memImm = Mux(amo, 0.U(32.W),
+      Mux(store, riscv.Rv.immS(instr, 12), riscv.Rv.immI(instr, 12)).asSInt.pad(32).asUInt)
   /** Zmmul, Zicond and the Zbb subset: MUL runs as IMUL, the rest by rvxOp. */
   val mul = op && f7 === 1.U && f3 === 0.U
   private val rs2f = instr(24, 20)
   private val rvxTable = Seq[(Bool, Int)](
-    (op && f7 === 1.U && f3 === 1.U) -> RvInt.Mulh, (op && f7 === 1.U && f3 === 2.U) -> RvInt.Mulhsu,
+    (op && f7 === 1.U && f3 === 1.U) -> RvInt.Mulh,
+    (op && f7 === 1.U && f3 === 2.U) -> RvInt.Mulhsu,
     (op && f7 === 1.U && f3 === 3.U) -> RvInt.Mulhu,
-    (op && f7 === 7.U && f3 === 5.U) -> RvInt.CzeroEqz, (op && f7 === 7.U && f3 === 7.U) -> RvInt.CzeroNez,
-    (op && f7 === 0x20.U && f3 === 7.U) -> RvInt.Andn, (op && f7 === 0x20.U && f3 === 6.U) -> RvInt.Orn,
+    (op && f7 === 7.U && f3 === 5.U) -> RvInt.CzeroEqz,
+    (op && f7 === 7.U && f3 === 7.U) -> RvInt.CzeroNez,
+    (op && f7 === 0x20.U && f3 === 7.U) -> RvInt.Andn,
+    (op && f7 === 0x20.U && f3 === 6.U) -> RvInt.Orn,
     (op && f7 === 0x20.U && f3 === 4.U) -> RvInt.Xnor,
     (op && f7 === 5.U && f3 === 4.U) -> RvInt.Min, (op && f7 === 5.U && f3 === 5.U) -> RvInt.Minu,
     (op && f7 === 5.U && f3 === 6.U) -> RvInt.Max, (op && f7 === 5.U && f3 === 7.U) -> RvInt.Maxu,
@@ -71,7 +85,8 @@ class RvInt(instr: UInt) {
     (opImm && f7 === 0x30.U && f3 === 1.U && rs2f === 0.U) -> RvInt.Clz,
     (opImm && f7 === 0x30.U && f3 === 1.U && rs2f === 1.U) -> RvInt.Ctz,
     (opImm && f7 === 0x30.U && f3 === 1.U && rs2f === 2.U) -> RvInt.Cpop,
-    (op && f7 === 0x30.U && f3 === 1.U) -> RvInt.Rol, ((op || opImm) && f7 === 0x30.U && f3 === 5.U) -> RvInt.Ror,
+    (op && f7 === 0x30.U && f3 === 1.U) -> RvInt.Rol,
+    ((op || opImm) && f7 === 0x30.U && f3 === 5.U) -> RvInt.Ror,
     (opImm && instr(31, 20) === 0x698.U && f3 === 5.U) -> RvInt.Rev8)
   /** Zfinx and Zhinxmin: FP32 in the x registers, RNE (other rounding modes are not built). */
   val opFp  = opc === Opcodes.OPCODE_FADD_S.U && instr(26, 25) === 0.U
@@ -88,14 +103,19 @@ class RvInt(instr: UInt) {
   val fnmadd = opc === Opcodes.OPCODE_FNMADD_S.U && r4fmt
   val r4    = fmadd || fmsub || fnmsub || fnmadd
   private val fpTable = Seq[(Bool, Int)](
-    (opFp && f5 === 4.U && f3 === 0.U) -> RvInt.Fsgnj, (opFp && f5 === 4.U && f3 === 1.U) -> RvInt.Fsgnjn,
+    (opFp && f5 === 4.U && f3 === 0.U) -> RvInt.Fsgnj,
+    (opFp && f5 === 4.U && f3 === 1.U) -> RvInt.Fsgnjn,
     (opFp && f5 === 4.U && f3 === 2.U) -> RvInt.Fsgnjx,
-    (opFp && f5 === 5.U && f3 === 0.U) -> RvInt.Fmin, (opFp && f5 === 5.U && f3 === 1.U) -> RvInt.Fmax,
-    (opFp && f5 === 0x14.U && f3 === 2.U) -> RvInt.Feq, (opFp && f5 === 0x14.U && f3 === 1.U) -> RvInt.Flt,
+    (opFp && f5 === 5.U && f3 === 0.U) -> RvInt.Fmin,
+    (opFp && f5 === 5.U && f3 === 1.U) -> RvInt.Fmax,
+    (opFp && f5 === 0x14.U && f3 === 2.U) -> RvInt.Feq,
+    (opFp && f5 === 0x14.U && f3 === 1.U) -> RvInt.Flt,
     (opFp && f5 === 0x14.U && f3 === 0.U) -> RvInt.Fle,
     (opFp && f5 === 0x1C.U && f3 === 1.U && rs2f === 0.U) -> RvInt.Fclass,
-    (opFp && f5 === 0x18.U && rs2f === 0.U) -> RvInt.FcvtWS, (opFp && f5 === 0x18.U && rs2f === 1.U) -> RvInt.FcvtWUS,
-    (opFp && f5 === 0x1A.U && rs2f === 0.U) -> RvInt.FcvtSW, (opFp && f5 === 0x1A.U && rs2f === 1.U) -> RvInt.FcvtSWU)
+    (opFp && f5 === 0x18.U && rs2f === 0.U) -> RvInt.FcvtWS,
+    (opFp && f5 === 0x18.U && rs2f === 1.U) -> RvInt.FcvtWUS,
+    (opFp && f5 === 0x1A.U && rs2f === 0.U) -> RvInt.FcvtSW,
+    (opFp && f5 === 0x1A.U && rs2f === 1.U) -> RvInt.FcvtSWU)
   val fpx   = fpTable.map(_._1).reduce(_ || _)
   val fp    = fadd || fsub || fmul || r4 || fpx || fcvtSH || fcvtHS
   val rvx   = rvxTable.map(_._1).reduce(_ || _) || fpx
@@ -126,20 +146,27 @@ class RvInt(instr: UInt) {
   val or   = base && f3 === 6.U
   val and  = base && f3 === 7.U
   /** Operand A is x0 (or LUI's zero); AUIPC's is the instruction's byte address. */
-  val aZero = (op || opImm || csrrw || load || store || br || fp || amo) && instr(19, 15) === 0.U || lui
+  val aZero = (op || opImm || csrrw || load || store || br || fp || amo) &&
+    instr(19, 15) === 0.U || lui
   /** Operand B is x0, or the immediate. */
-  val bZero = (op || store || br || fadd || fsub || fmul || r4 || fpx || amo) && instr(24, 20) === 0.U
+  val bZero = (op || store || br || fadd || fsub || fmul || r4 || fpx || amo) &&
+    instr(24, 20) === 0.U
   val bImm  = opImm || lui || auipc
   val imm   = Mux(opImm, instr(31, 20).asSInt.pad(32).asUInt, Cat(instr(31, 12), 0.U(12.W)))
 }
 
 object RvInt {
   def apply(instr: UInt): RvInt = new RvInt(instr)
-  val Mulh = 1; val Mulhsu = 2; val Mulhu = 3; val CzeroEqz = 4; val CzeroNez = 5; val Andn = 6; val Orn = 7
-  val Xnor = 8; val Min = 9; val Minu = 10; val Max = 11; val Maxu = 12; val SextB = 13; val SextH = 14
-  val ZextH = 15; val Clz = 16; val Ctz = 17; val Cpop = 18; val Rol = 19; val Ror = 20; val Rev8 = 21
-  val Fsgnj = 22; val Fsgnjn = 23; val Fsgnjx = 24; val Fmin = 25; val Fmax = 26; val Feq = 27; val Flt = 28
-  val Fle = 29; val Fclass = 30; val FcvtWS = 31; val FcvtWUS = 32; val FcvtSW = 33; val FcvtSWU = 34
+  val Mulh = 1; val Mulhsu = 2; val Mulhu = 3; val CzeroEqz = 4; val CzeroNez = 5;
+  val Andn = 6; val Orn = 7
+  val Xnor = 8; val Min = 9; val Minu = 10; val Max = 11; val Maxu = 12;
+  val SextB = 13; val SextH = 14
+  val ZextH = 15; val Clz = 16; val Ctz = 17; val Cpop = 18; val Rol = 19;
+  val Ror = 20; val Rev8 = 21
+  val Fsgnj = 22; val Fsgnjn = 23; val Fsgnjx = 24; val Fmin = 25; val Fmax = 26;
+  val Feq = 27; val Flt = 28
+  val Fle = 29; val Fclass = 30; val FcvtWS = 31; val FcvtWUS = 32;
+  val FcvtSW = 33; val FcvtSWU = 34
 
   /** IEEE binary32 (w = 32) or binary16 helpers on raw bits. */
   private class Fp(x: UInt, w: Int) {
@@ -155,9 +182,10 @@ object RvInt {
     val e = if (w == 32) 8 else 5; val m = w - 1 - e; val bias = (1 << (e - 1)) - 1
     val msb = Log2(u)
     val norm = (u << ((w - 1).U - msb))(w - 1, 0)            // msb at bit w-1
-    val mant = norm(w - 2, w - 1 - m); val guard = norm(w - 2 - m); val sticky = norm(w - 3 - m, 0).orR
+    val mant = norm(w - 2, w - 1 - m); val guard = norm(w - 2 - m);
+    val sticky = norm(w - 3 - m, 0).orR
     val up = guard && (sticky || mant(0))
-    val sum = Cat(msb +& bias.U, mant) +& up                   // a carry out of mant bumps the exponent
+    val sum = Cat(msb +& bias.U, mant) +& up  // a carry out of mant bumps the exponent
     Mux(u === 0.U, 0.U(w.W), Cat(s, sum(w - 2, 0)))
   }
 
@@ -166,13 +194,16 @@ object RvInt {
     val bias = (1 << (f.e - 1)) - 1
     val ue = f.exp.zext - bias.S
     val sig = Cat(1.U(1.W), f.man)
-    val mag = Mux(ue < 0.S, 0.U, Mux(ue >= f.m.S, (sig << (ue - f.m.S).asUInt(4, 0))(w, 0), sig >> (f.m.S - ue).asUInt))
+    val mag = Mux(ue < 0.S, 0.U,
+        Mux(ue >= f.m.S, (sig << (ue - f.m.S).asUInt(4, 0))(w, 0), sig >> (f.m.S - ue).asUInt))
     val big = ue >= (if (signed) w - 1 else w).S
     if (signed) {
       val max = ((BigInt(1) << (w - 1)) - 1).U(w.W); val min = (BigInt(1) << (w - 1)).U(w.W)
-      Mux(f.nan, max, Mux(big, Mux(f.sign, min, max), Mux(f.sign, (0.U - mag)(w - 1, 0), mag(w - 1, 0))))
+      Mux(f.nan, max,
+          Mux(big, Mux(f.sign, min, max), Mux(f.sign, (0.U - mag)(w - 1, 0), mag(w - 1, 0))))
     } else {
-      Mux(f.nan || (!f.sign && big), ((BigInt(1) << w) - 1).U(w.W), Mux(f.sign, 0.U(w.W), mag(w - 1, 0)))
+      Mux(f.nan || (!f.sign && big), ((BigInt(1) << w) - 1).U(w.W),
+          Mux(f.sign, 0.U(w.W), mag(w - 1, 0)))
     }
   }
 
@@ -181,8 +212,10 @@ object RvInt {
     val qnan = if (w == 32) "h7fc00000".U(w.W) else "h7e00".U(w.W)
     val bothZero = fa.zero && fb.zero; val unord = fa.nan || fb.nan
     val lt = fa.key < fb.key
-    def pick(takeA: Bool) = Mux(fa.nan && fb.nan, qnan, Mux(fa.nan, b, Mux(fb.nan, a, Mux(takeA, a, b))))
-    val cls = Cat(fa.nan && !fa.snan, fa.snan, !fa.sign && fa.inf, !fa.sign && !fa.exp.andR && fa.exp.orR,
+    def pick(takeA: Bool) =
+      Mux(fa.nan && fb.nan, qnan, Mux(fa.nan, b, Mux(fb.nan, a, Mux(takeA, a, b))))
+    val cls = Cat(fa.nan && !fa.snan, fa.snan, !fa.sign && fa.inf,
+                  !fa.sign && !fa.exp.andR && fa.exp.orR,
                   !fa.sign && fa.sub, !fa.sign && fa.zero, fa.sign && fa.zero, fa.sign && fa.sub,
                   fa.sign && !fa.exp.andR && fa.exp.orR, fa.sign && fa.inf)
     Seq(Fsgnj.U -> Cat(b(w - 1), a(w - 2, 0)), Fsgnjn.U -> Cat(~b(w - 1), a(w - 2, 0)),
@@ -191,23 +224,28 @@ object RvInt {
         Feq.U -> (!unord && (a === b || bothZero)), Flt.U -> (!unord && lt && !bothZero),
         Fle.U -> (!unord && (lt || a === b || bothZero)), Fclass.U -> cls,
         FcvtWS.U -> toInt(fa, w, true), FcvtWUS.U -> toInt(fa, w, false),
-        FcvtSW.U -> fromUnsigned(Mux(a(w - 1), 0.U - a, a)(w - 1, 0), a(w - 1), w), FcvtSWU.U -> fromUnsigned(a, false.B, w))
+        FcvtSW.U -> fromUnsigned(Mux(a(w - 1), 0.U - a, a)(w - 1, 0), a(w - 1), w),
+        FcvtSWU.U -> fromUnsigned(a, false.B, w))
       .map { case (k, v) => k -> v.asUInt.zext.asUInt.pad(w)(w - 1, 0) }
   }
 
   /** The result of a Zmmul/Zicond/Zbb op on a w-bit word. */
   def exec(op: UInt, a: UInt, b: UInt, w: Int): UInt = {
     val sh = b(log2Ceil(w) - 1, 0)
-    val ps = (a.asSInt * b.asSInt).asUInt; val pu = a * b; val psu = (a.asSInt * Cat(0.U(1.W), b).asSInt).asUInt
+    val ps = (a.asSInt * b.asSInt).asUInt; val pu = a * b;
+    val psu = (a.asSInt * Cat(0.U(1.W), b).asSInt).asUInt
     MuxLookup(op, 0.U(w.W))(Seq(
       Mulh.U -> ps(2 * w - 1, w), Mulhsu.U -> psu(2 * w - 1, w), Mulhu.U -> pu(2 * w - 1, w),
       CzeroEqz.U -> Mux(b === 0.U, 0.U, a), CzeroNez.U -> Mux(b =/= 0.U, 0.U, a),
       Andn.U -> (a & ~b), Orn.U -> (a | ~b), Xnor.U -> ~(a ^ b),
       Min.U -> Mux(a.asSInt < b.asSInt, a, b), Minu.U -> Mux(a < b, a, b),
       Max.U -> Mux(a.asSInt < b.asSInt, b, a), Maxu.U -> Mux(a < b, b, a),
-      SextB.U -> a(7, 0).asSInt.pad(w).asUInt, SextH.U -> a(15, 0).asSInt.pad(w).asUInt, ZextH.U -> a(15, 0).pad(w),
-      Clz.U -> Mux(a === 0.U, w.U, (w - 1).U - Log2(a)), Ctz.U -> Mux(a === 0.U, w.U, PriorityEncoder(a)),
-      Cpop.U -> PopCount(a), Rol.U -> ((a << sh) | (a >> ((w.U - sh)(log2Ceil(w) - 1, 0))))(w - 1, 0),
+      SextB.U -> a(7, 0).asSInt.pad(w).asUInt, SextH.U -> a(15, 0).asSInt.pad(w).asUInt,
+      ZextH.U -> a(15, 0).pad(w),
+      Clz.U -> Mux(a === 0.U, w.U, (w - 1).U - Log2(a)),
+      Ctz.U -> Mux(a === 0.U, w.U, PriorityEncoder(a)),
+      Cpop.U -> PopCount(a),
+      Rol.U -> ((a << sh) | (a >> ((w.U - sh)(log2Ceil(w) - 1, 0))))(w - 1, 0),
       Ror.U -> ((a >> sh) | (a << ((w.U - sh)(log2Ceil(w) - 1, 0))))(w - 1, 0),
       Rev8.U -> Cat((0 until w / 8).map(i => a(8 * i + 7, 8 * i)))) ++ fpOps(a, b, w)
     ).asUInt.pad(w)(w - 1, 0)

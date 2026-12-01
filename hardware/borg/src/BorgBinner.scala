@@ -6,7 +6,8 @@ package borg
 import chisel3._
 import chisel3.util._
 
-class BorgBinnerIO(maxTiles: Int = 1024, maxTrianglesPerTile: Int = 256, coordWidth: Int = 9) extends Bundle {
+class BorgBinnerIO(maxTiles: Int = 1024, maxTrianglesPerTile: Int = 256,
+                   coordWidth: Int = 9) extends Bundle {
   // These widths must match SeqMmioIO and SeqBinnerIO in BorgSequencer.
   private val tileRowWidth = math.min(10, log2Ceil(maxTiles + 1))
   private val binRowBytesWidth = math.min(20, log2Ceil(maxTrianglesPerTile * 2 + 1))
@@ -46,7 +47,8 @@ class BorgBinnerIO(maxTiles: Int = 1024, maxTrianglesPerTile: Int = 256, coordWi
 /** Per-tile bin list writer: for each tile in a triangle's bounding box, appends
   * the triangle index at `binBase + tile * binRowBytes + count * 2` and bumps
   * the tile's on-chip count. */
-class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256, val coordWidth: Int = 9) extends Module {
+class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
+                 val coordWidth: Int = 9) extends Module {
   val io = IO(new BorgBinnerIO(maxTiles, maxTrianglesPerTile, coordWidth))
 
   private val countWidth = math.min(10, log2Ceil(maxTrianglesPerTile + 1))
@@ -177,7 +179,8 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256, v
         val maxX = clampMax(rawMaxX, fbDim)
         val maxY = clampMax(rawMaxY, fbDimY)
 
-        if (BorgDebug.trace) printf("[BIN] doStart pending=%d raw=(%d,%d)-(%d,%d) clamped=(%d,%d)-(%d,%d)\n",
+        if (BorgDebug.trace)
+          printf("[BIN] doStart pending=%d raw=(%d,%d)-(%d,%d) clamped=(%d,%d)-(%d,%d)\n",
           pendingStart, rawMinX, rawMinY, rawMaxX, rawMaxY, minX, minY, maxX, maxY)
 
         bboxMinX  := minX
@@ -227,7 +230,8 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256, v
 
     // The count write itself is the shared write port above.
     is(sStoreCount) {
-      if (BorgDebug.trace) printf("[BIN] sStoreCount tile=%d count=%d->%d\n", curTileIndex, curCount, curCount + 1.U)
+      if (BorgDebug.trace)
+        printf("[BIN] sStoreCount tile=%d count=%d->%d\n", curTileIndex, curCount, curCount + 1.U)
       state := sNextTile
     }
 

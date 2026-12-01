@@ -130,7 +130,8 @@ object BorgTileFlusherTests extends TestSuite {
         }
 
         val (colourBase, colourWords) = collectBurst()
-        Predef.assert(colourBase == 0x2000, s"colour burst base 0x${colourBase.toHexString} != 0x2000")
+        Predef.assert(colourBase == 0x2000,
+                      s"colour burst base 0x${colourBase.toHexString} != 0x2000")
         for (w <- 0 until 16)
           Predef.assert(colourWords(w) == expWord(w),
             f"colour word $w%2d: got 0x${colourWords(w).toHexString} exp 0x${expWord(w).toHexString}")
@@ -369,8 +370,10 @@ object BorgTileFlusherTests extends TestSuite {
         }
         dut.io.gpuMem.ready.poke(true.B); step()
         dut.io.gpuMem.ready.poke(false.B); step(20)
-        Predef.assert(!dut.io.busy.peek().litToBoolean, "flusher still busy after the depth-only flush")
-        Predef.assert(bursts == Seq(BigInt(0x9000)), s"expected one burst at the depth base, got $bursts")
+        Predef.assert(!dut.io.busy.peek().litToBoolean,
+                      "flusher still busy after the depth-only flush")
+        Predef.assert(bursts == Seq(BigInt(0x9000)),
+                      s"expected one burst at the depth base, got $bursts")
       }
     }
 
@@ -457,7 +460,8 @@ object BorgTileFlusherTests extends TestSuite {
         var errors = 0
         for (w <- 0 until 16) {
           if (collected(w) != expWord(w)) {
-            println(f"  word $w%2d: got 0x${collected(w).toHexString} exp 0x${expWord(w).toHexString}")
+            println(
+                f"  word $w%2d: got 0x${collected(w).toHexString} exp 0x${expWord(w).toHexString}")
             errors += 1
           }
         }
@@ -621,7 +625,8 @@ object BorgTileFlusherTests extends TestSuite {
             val words = ArrayBuffer[Int]()
             for (w <- 0 until 16) {
               words += (dut.io.gpuMem.wdata.peek().litValue.toInt & 0xFFFF)
-              if (w < 15) { dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
+              if (w < 15) {
+                dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
             }
             dut.io.gpuMem.ready.poke(true.B); step()
             dut.io.gpuMem.ready.poke(false.B)
@@ -639,7 +644,8 @@ object BorgTileFlusherTests extends TestSuite {
         var errors = 0
         for (e <- 0 until 16) {
           def c(h: Int): Int = if (!srgb) fp16ToUnorm(h, 8) else if (h < 0x400) 0
-            else math.round(SrgbCodecTests.srgb(math.min(java.lang.Float.float16ToFloat(h.toShort).toDouble, 1.0)) * 255).toInt
+            else math.round(SrgbCodecTests.srgb(
+                math.min(java.lang.Float.float16ToFloat(h.toShort).toDouble, 1.0)) * 255).toInt
           val (r, g, b) = (c(entR(e)), c(entG(e)), c(entB(e)))
           val a = (0 until samples).map(sAlpha(e, _)).sum / samples
           val exp = if (format == FlushFormat.BGRA8) Seq(b, g, r, a) else Seq(r, g, b, a)
@@ -716,7 +722,8 @@ object BorgTileFlusherTests extends TestSuite {
               val words = ArrayBuffer[Int]()
               for (w <- 0 until wlen) {
                 words += (dut.io.gpuMem.wdata.peek().litValue.toInt & 0xFFFF)
-                if (w < wlen - 1) { dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
+                if (w < wlen - 1) {
+                  dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
               }
               dut.io.gpuMem.ready.poke(true.B); step()
               dut.io.gpuMem.ready.poke(false.B)
@@ -724,8 +731,10 @@ object BorgTileFlusherTests extends TestSuite {
             }
             step()
           }
-          println(f"[flusher] samples=$samples bursts: " + bursts.map(b => f"0x${b._1}%x/${b._2.length}").mkString(" "))
-          Predef.assert(bursts.map(b => (b._1, b._2.length)) == Seq((0x2000, 16), (0x9000, 16), (0xA000, 8)))
+          println(f"[flusher] samples=$samples bursts: " +
+                  bursts.map(b => f"0x${b._1}%x/${b._2.length}").mkString(" "))
+          Predef.assert(
+              bursts.map(b => (b._1, b._2.length)) == Seq((0x2000, 16), (0x9000, 16), (0xA000, 8)))
           val bytes = bursts(2)._2.flatMap(h => Seq(h & 0xFF, h >> 8))
           for (e <- 0 until 16)
             Predef.assert(bytes(e) == sten(e, 0), s"stencil entry $e: ${bytes(e)} != ${sten(e, 0)}")
@@ -776,7 +785,8 @@ object BorgTileFlusherTests extends TestSuite {
               val words = ArrayBuffer[Int]()
               for (w <- 0 until wlen) {
                 words += (dut.io.gpuMem.wdata.peek().litValue.toInt & 0xFFFF)
-                if (w < wlen - 1) { dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
+                if (w < wlen - 1) {
+                  dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
               }
               dut.io.gpuMem.ready.poke(true.B); step()
               dut.io.gpuMem.ready.poke(false.B)
@@ -850,7 +860,8 @@ object BorgTileFlusherTests extends TestSuite {
             val words = ArrayBuffer[Int]()
             for (w <- 0 until wlen) {
               words += (dut.io.gpuMem.wdata.peek().litValue.toInt & 0xFFFF)
-              if (w < wlen - 1) { dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
+              if (w < wlen - 1) {
+                dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
             }
             dut.io.gpuMem.ready.poke(true.B); step()
             dut.io.gpuMem.ready.poke(false.B)
@@ -866,9 +877,11 @@ object BorgTileFlusherTests extends TestSuite {
         for ((sm, k) <- smps.zipWithIndex) {
           val (colour, depth, sten) = (bursts(3 * k)._2, bursts(3 * k + 1)._2, bursts(3 * k + 2)._2)
           for (e <- 0 until 16) {
-            Predef.assert((colour(e) >> 11) == fp16ToUnorm(cr(e, sm), 5), s"sample $sm entry $e colour")
+            Predef.assert((colour(e) >> 11) == fp16ToUnorm(cr(e, sm), 5),
+                          s"sample $sm entry $e colour")
             // cz = k/128 is exact in FP16 and quantize16 is round(z * 65536): k * 512.
-            Predef.assert(depth(e) == (e + 16 * sm + 1) * 512, s"sample $sm entry $e depth ${depth(e)}")
+            Predef.assert(depth(e) == (e + 16 * sm + 1) * 512,
+                          s"sample $sm entry $e depth ${depth(e)}")
             val sb = sten(e / 2) >> (8 * (e % 2)) & 0xFF
             Predef.assert(sb == cs(e, sm), s"sample $sm entry $e stencil $sb != ${cs(e, sm)}")
           }

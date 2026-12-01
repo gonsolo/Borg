@@ -38,7 +38,8 @@ object BorgShaderDispatcherTestsB extends TestSuite {
         d.io.coreStatus(0).running.poke(true.B)
         // Write r25 (kill, nonzero) then RGBZ as usual — discard doesn't stop
         // the rest of the shader from running (matches GLSL semantics).
-        for ((reg, value) <- Seq((25, 0x3C00), (26, 0x1111), (27, 0x2222), (28, 0x3333), (29, 0x4444))) {
+        for ((reg, value) <- Seq((25, 0x3C00), (26, 0x1111), (27, 0x2222),
+                                 (28, 0x3333), (29, 0x4444))) {
           pokeWrite(d, reg, fragOut(reg, value))
         }
         d.io.coreStatus(0).running.poke(false.B)
@@ -111,7 +112,8 @@ object BorgShaderDispatcherTestsB extends TestSuite {
         d.clock.step(1)
         d.io.coreStatus(0).autoRunPending.poke(false.B)
         d.io.coreStatus(0).running.poke(true.B)
-        for ((reg, value) <- Seq((25, 0x0000), (26, 0x1111), (27, 0x2222), (28, 0x3333), (29, 0x4444))) {
+        for ((reg, value) <- Seq((25, 0x0000), (26, 0x1111), (27, 0x2222),
+                                 (28, 0x3333), (29, 0x4444))) {
           pokeWrite(d, reg, fragOut(reg, value))
         }
         d.io.coreStatus(0).running.poke(false.B)

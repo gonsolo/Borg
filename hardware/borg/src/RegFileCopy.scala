@@ -30,5 +30,6 @@ class RegFileCopy(width: Int, instName: String, slots: Int = 1) extends Module {
 
 object RegFileCopy {
   /** Register `reg` of quad slot `slot`. */
-  def addr(cfg: BorgConfig, slot: UInt, reg: UInt): UInt = if (cfg.quadSlots == 1) reg else Cat(slot, reg)
+  def addr(cfg: BorgConfig, slot: UInt, reg: UInt): UInt =
+    if (cfg.quadSlots == 1) reg else Cat(slot, reg)
 }

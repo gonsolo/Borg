@@ -140,10 +140,14 @@ object BorgBlend {
   def blend(cfg: BlendConfig, src: Rgba8, dst: Rgba8): Rgba8 = {
     val out = Wire(new Rgba8)
     val blended = Wire(new Rgba8)
-    blended.r := blendChannel(0, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp, src, dst, cfg.constant)
-    blended.g := blendChannel(1, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp, src, dst, cfg.constant)
-    blended.b := blendChannel(2, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp, src, dst, cfg.constant)
-    blended.a := blendChannel(3, cfg.srcAlphaFactor, cfg.dstAlphaFactor, cfg.alphaOp, src, dst, cfg.constant)
+    blended.r := blendChannel(0, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp,
+                              src, dst, cfg.constant)
+    blended.g := blendChannel(1, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp,
+                              src, dst, cfg.constant)
+    blended.b := blendChannel(2, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp,
+                              src, dst, cfg.constant)
+    blended.a := blendChannel(3, cfg.srcAlphaFactor, cfg.dstAlphaFactor, cfg.alphaOp,
+                              src, dst, cfg.constant)
     out := Mux(cfg.enable, blended, src)
     out
   }

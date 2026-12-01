@@ -161,7 +161,8 @@ object BorgTests extends TestSuite {
 
   // --- Test runners ---
 
-  def runTest(borg: BorgTestWrapper, config: FloatConfig, op: Op, a: Float, b: Float, c: Float = 0f): Unit = {
+  def runTest(borg: BorgTestWrapper, config: FloatConfig, op: Op, a: Float,
+              b: Float, c: Float = 0f): Unit = {
     resetAndWait(borg)
     // Load operands
     writeAddr(borg, 36, floatToBits(a, config))
@@ -229,7 +230,8 @@ object BorgTests extends TestSuite {
   val FP16_MAX = 65504f
 
   // Runs a batch of op/pairs on an already-open borg simulator instance
-  def runBatch(borg: BorgTestWrapper, config: FloatConfig, op: Op, pairs: Seq[(Float, Float)]): Unit = {
+  def runBatch(borg: BorgTestWrapper, config: FloatConfig, op: Op,
+               pairs: Seq[(Float, Float)]): Unit = {
     val tag = s"${config.getClass.getSimpleName.replace("$", "")} ${op.getClass.getSimpleName.replace("$", "")}"
     println(s"\n--- Starting $tag Batch ---")
     pairs.foreach { case (a, b) =>
@@ -306,7 +308,8 @@ object BorgTests extends TestSuite {
         println(f"  IMEM[2] fmul  r1,r5,r3:     0x${instrFmulSX}%04X")
         println(f"  IMEM[3] fmadd r1,r2,r6,r1:  0x${instrFmaddRY}%04X")
 
-        case class RotTest(label: String, cos: BigInt, x: BigInt, nsin: BigInt, sin: BigInt, y: BigInt, expRx: Float, expRy: Float)
+        case class RotTest(label: String, cos: BigInt, x: BigInt, nsin: BigInt, sin: BigInt,
+                           y: BigInt, expRx: Float, expRy: Float)
         val rotTests = Seq(
           RotTest("angle=0, v=(1,0)",    0x3C00, 0x3C00, 0x8000, 0x0000, 0x0000, 1.0f, 0.0f),
           RotTest("angle=pi/4, v=(1,1)", 0x39A8, 0x3C00, 0xB9A8, 0x39A8, 0x3C00, 0.0f, 1.414f),
@@ -649,7 +652,8 @@ object BorgTests extends TestSuite {
         // neg_vy2 -- same slots borg_load_edge_constants uses) instead of
         // writing a synthetic shader that the ROM path no longer executes.
         def writeUniform(idx: Int, value: Float): Unit =
-          writeAddr(borg, BorgGpuRegs.uniform_offset.litValue.toInt + idx * 4, floatToBits(value, config))
+          writeAddr(borg, BorgGpuRegs.uniform_offset.litValue.toInt + idx * 4,
+                    floatToBits(value, config))
 
         def assertInside(expected: Boolean, label: String): Unit = {
           borg.io.address.poke(BorgGpuRegs.iter_offset)
@@ -726,7 +730,8 @@ object BorgTests extends TestSuite {
         // program -- so drive it via the production uniform MMIO window
         // (uniform[0..11], same slots borg_load_edge_constants uses).
         def writeUniform(idx: Int, value: Float): Unit =
-          writeAddr(borg, BorgGpuRegs.uniform_offset.litValue.toInt + idx * 4, floatToBits(value, config))
+          writeAddr(borg, BorgGpuRegs.uniform_offset.litValue.toInt + idx * 4,
+                    floatToBits(value, config))
 
         // --- Test 1: Auto-run triggers the rasterizer ROM on BORG_ITER write ---
         println("  Test 1: Auto-run triggers shader")
@@ -1166,7 +1171,8 @@ object BorgTests extends TestSuite {
         // One burst of 16 RGB565 words; base address held at tileBase.
         println(f"  Burst words: ${burstWords.size} (expect 16), base 0x${burstAddr.toHexString} (expect 0x${tileBase.toHexString})")
         Predef.assert(burstWords.size == 16, s"Expected 16 burst words, got ${burstWords.size}")
-        Predef.assert(burstAddr == tileBase, s"burst base addr: got 0x${burstAddr.toHexString} exp 0x${tileBase.toHexString}")
+        Predef.assert(burstAddr == tileBase,
+            s"burst base addr: got 0x${burstAddr.toHexString} exp 0x${tileBase.toHexString}")
 
         // Word w = RGB565 of pixel w (R ramp up, G ramp down, B constant).
         def expWord(w: Int): Long = {
@@ -1176,7 +1182,8 @@ object BorgTests extends TestSuite {
         var errs = 0
         for (w <- 0 until 16) {
           if (burstWords(w) != expWord(w)) {
-            println(f"  word $w%2d: got 0x${burstWords(w).toHexString} exp 0x${expWord(w).toHexString}")
+            println(
+                f"  word $w%2d: got 0x${burstWords(w).toHexString} exp 0x${expWord(w).toHexString}")
             errs += 1
           }
         }

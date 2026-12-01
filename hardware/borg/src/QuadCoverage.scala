@@ -10,10 +10,10 @@ import chisel3.util._
   * mode the near and far planes Zn and Zf) from its rast_* CSR writes, tested at the pixel centre
   * or per MSAA sample, then the pipeline's static sample mask.
   *
-  * A value is outside when negative and nonzero or NaN: -0 is inside. In draw mode a sample exactly on an
-  * edge belongs to the triangle only if that edge is a top or left one. At MSAA, sample s's edge
-  * value is e + d_s with per-triangle deltas (covDelta, two per plane: the standard positions are
-  * symmetric, d_2 = -d_1 and d_3 = -d_0); the test e >= -d_s compares the bit patterns in float
+  * A value is outside when negative and nonzero or NaN: -0 is inside. In draw mode a sample exactly
+  * on an edge belongs to the triangle only if that edge is a top or left one. At MSAA, sample s's
+  * edge value is e + d_s with per-triangle deltas (covDelta, two per plane: the standard positions
+  * are symmetric, d_2 = -d_1 and d_3 = -d_0); the test e >= -d_s compares the bit patterns in float
   * order, exactly. Zf = 1 - Zn moves the other way at every sample: its deltas are Zn's negated.
   * Each quad slot keeps its own values; [[at]] gives one slot's coverage. */
 class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool],
@@ -39,7 +39,8 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
   private def thresholds(q: UInt) = covDeltaOf.map { f => val cd = f(q)
     val deltas = (0 until cfg.coveragePlanesStored).map(e => (cd(e)(0), cd(e)(1)))
     val planeDeltas = deltas :+ ((fnegBits(deltas(3)._1), fnegBits(deltas(3)._2)))
-    val raw = VecInit(planeDeltas.map { case (d0, d1) => VecInit(Seq(fnegBits(d0), fnegBits(d1), d1, d0)) })
+    val raw =
+      VecInit(planeDeltas.map { case (d0, d1) => VecInit(Seq(fnegBits(d0), fnegBits(d1), d1, d0)) })
     (raw, VecInit(raw.map(t => VecInit(t.map(ordered)))))
   }.unzip
 
@@ -50,11 +51,13 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
     def zeroMag(x: UInt) = x(w - 2, 0) === 0.U
     VecInit((0 until N).map { i =>
       VecInit((0 until cfg.samples).map { s =>
-        def test(e: Int) = ordered(e_val.get(q)(i)(e)) >= thresh.get(e)(s) && !isNaN(e_val.get(q)(i)(e))
+        def test(e: Int) = ordered(e_val.get(q)(i)(e)) >= thresh.get(e)(s) &&
+          !isNaN(e_val.get(q)(i)(e))
         def edge(e: Int) = {
           val v = e_val.get(q)(i)(e); val th = threshRaw.get(e)(s)
           val tie = v === th || (zeroMag(v) && zeroMag(th))
-          Mux(drawMode, ((ordered(v) > thresh.get(e)(s) && !tie) || (tie && topLeft(e))) && !isNaN(v), test(e))
+          Mux(drawMode, ((ordered(v) > thresh.get(e)(s) && !tie) || (tie && topLeft(e))) &&
+              !isNaN(v), test(e))
         }
         (0 until 3).map(edge).reduce(_ && _) && (!drawMode || (test(3) && test(4)))
       })
@@ -86,7 +89,8 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
         geom(i)(k) && sampleCfg.mask(k)
       })))
     /** gl_SampleMaskIn: one bit per rasterization sample. */
-    val laneMask: Vec[UInt] = VecInit(coverage.map(c => Mux(sampleCfg.single, c(0).asUInt, Cat(c.reverse))))
+    val laneMask: Vec[UInt] =
+      VecInit(coverage.map(c => Mux(sampleCfg.single, c(0).asUInt, Cat(c.reverse))))
     val inside: Vec[Bool] = VecInit((0 until N).map(i => coverage(i).reduce(_ || _)))
     val anyInside: Bool = inside.reduce(_ || _)
   }
@@ -106,13 +110,15 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
   private def laneCapture(c: CsrWriteIO, rast: Bool, q: UInt, i: Int): Unit = {
     val topLeft = topLeftOf(q)
     def at(n: Int) = c.en && rast && c.addr === n.U
-    def out(e: Int): Bool = isOutside(c.data) || (drawMode && c.data(w - 2, 0) === 0.U && !topLeft(e))
+    def out(e: Int): Bool = isOutside(c.data) ||
+      (drawMode && c.data(w - 2, 0) === 0.U && !topLeft(e))
     when(at(Csr.RastE0))     { e0_outside(q)(i) := out(0) }
     when(at(Csr.RastE0 + 1)) { e1_outside(q)(i) := out(1) }
     when(at(Csr.RastE0 + 2)) { e2_outside(q)(i) := out(2) }
     when(at(Csr.RastZn)) { z_outside(q)(i)(0) := isOutside(c.data) }
     when(at(Csr.RastZf)) { z_outside(q)(i)(1) := isOutside(c.data) }
     val planeCsr = Seq(Csr.RastE0, Csr.RastE0 + 1, Csr.RastE0 + 2, Csr.RastZn, Csr.RastZf)
-    e_val.foreach { ev => for (e <- 0 until nPlanes) when(at(planeCsr(e))) { ev(q)(i)(e) := c.data(w - 1, 0) } }
+    e_val.foreach {
+      ev => for (e <- 0 until nPlanes) when(at(planeCsr(e))) { ev(q)(i)(e) := c.data(w - 1, 0) } }
   }
 }

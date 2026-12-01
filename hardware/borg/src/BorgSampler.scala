@@ -14,7 +14,8 @@ object SamplerCtl {
   // TEX's ctl operand (the lowest active lane's value of rs3).
   def texIdx(c: UInt)  = c(7, 0)
   def sampIdx(c: UInt) = c(15, 8)
-  def op(c: UInt)      = c(17, 16)   // 0 sample, 1 fetch (texelFetch), 2 gather, 3 size (textureSize)
+  // 0 sample, 1 fetch (texelFetch), 2 gather, 3 size (textureSize)
+  def op(c: UInt)      = c(17, 16)
   def comp(c: UInt)    = c(19, 18)   // gather component
   def compare(c: UInt) = c(20)       // depth compare against TEXA's dref
   def lodMode(c: UInt) = c(22, 21)   // 0 implicit, 1 implicit + TEXA bias, 2 TEXA lod, 3 query
@@ -48,8 +49,8 @@ object SamplerCtl {
   val MaxLodBias = 15
 
   /** A texture descriptor's words 0-3, for tests. */
-  def descHeader(base: Long, w: Int, h: Int, d: Int, levels: Int, format: Int, layout: Int, ttype: Int,
-                 stride: Long, swizzle: Seq[Int] = Seq(0, 0, 0, 0)): Seq[Long] = Seq(
+  def descHeader(base: Long, w: Int, h: Int, d: Int, levels: Int, format: Int, layout: Int,
+                 ttype: Int, stride: Long, swizzle: Seq[Int] = Seq(0, 0, 0, 0)): Seq[Long] = Seq(
     base & 0xFFFFFFFFL,
     ((w - 1).toLong) | ((h - 1).toLong << 16) | (ttype.toLong << 28) | (layout.toLong << 30),
     ((d - 1).toLong) | ((levels - 1).toLong << 10) | (format.toLong << 14) |
@@ -101,7 +102,7 @@ class BorgSamplerIO(val cfg: BorgConfig) extends Bundle {
   val done       = Output(Bool())                                // pulse with the last answer
   val invalidate = Input(Bool())                                 // descriptors may have changed
   val gpuMem     = new GpuMemIO
-  val prof       = Output(UInt(5.W))                             // perf: bit 4 a request, 3:0 the phase
+  val prof       = Output(UInt(5.W))  // perf: bit 4 a request, 3:0 the phase
 }
 
 /** Seamless cube filtering: where a tap off face f across edge e (0: i = -1, 1: i = n,
@@ -111,7 +112,8 @@ private[borg] object CubeEdges {
   private val M = Seq((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
   private val U = Seq((0, 0, -1), (0, 0, 1), (1, 0, 0), (1, 0, 0), (1, 0, 0), (-1, 0, 0))
   private val V = Seq((0, -1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, -1, 0))
-  private def dot(a: (Int, Int, Int), d: (Double, Double, Double)) = a._1 * d._1 + a._2 * d._2 + a._3 * d._3
+  private def dot(a: (Int, Int, Int), d: (Double, Double, Double)) = a._1 * d._1 +
+    a._2 * d._2 + a._3 * d._3
   /** Direction -> (face, s, t) in [0, 1]. */
   private def project(d: (Double, Double, Double)): (Int, Double, Double) = {
     val f = (0 until 6).maxBy(i => dot(M(i), d))
@@ -125,7 +127,8 @@ private[borg] object CubeEdges {
     def at(k: Int): (Int, Double, Double) = {
       val (i, j) = if (e < 2) (if (e == 0) -1 else n, k) else (k, if (e == 2) -1 else n)
       val sc = 2 * (i + 0.5) / n - 1; val tc = 2 * (j + 0.5) / n - 1
-      def c(a: Int) = Seq(M(f), U(f), V(f)).zip(Seq(1.0, sc, tc)).map { case (v, w) => Seq(v._1, v._2, v._3)(a) * w }.sum
+      def c(a: Int) = Seq(M(f), U(f), V(f)).zip(Seq(1.0, sc, tc)).map {
+        case (v, w) => Seq(v._1, v._2, v._3)(a) * w }.sum
       project((c(0), c(1), c(2)))
     }
     val (f0, s0, t0) = at(n / 2 - 8); val (f1, s1, t1) = at(n / 2 + 8)
@@ -169,7 +172,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
 
   /** A positive float's log2, Q.8: log2(1 + i/64) interpolated on the next 8 mantissa bits,
     * with 4 extra fraction bits rounded once. The CTS mipmap tests assume 8 LOD bits. */
-  private val log2Rom = VecInit((0 to 64).map(i => math.round(math.log(1 + i / 64.0) / math.log(2) * 4096).U(13.W)))
+  private val log2Rom =
+    VecInit((0 to 64).map(i => math.round(math.log(1 + i / 64.0) / math.log(2) * 4096).U(13.W)))
   private def fpLog2(x: UInt): SInt = {
     val i = x(22, 17); val f = x(16, 9)
     val lo = log2Rom(i); val hi = log2Rom(i +& 1.U)
@@ -198,20 +202,22 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // Two stages: the setup (descriptors, LOD, a lane's level, coordinates and wrap) hands a job per
   // lane and level to the taps (address, fetch, decode, filter, answer) and goes on with the next.
   private val (sIdle :: sTexDesc :: sSampDesc :: sLod :: sLane :: sLodLam :: sLaneSetup :: sLevel ::
-               sLevelDims :: sLayer :: sAxisMul :: sAxisFix :: sWrap :: sMul :: sHand :: sEnd :: Nil) = Enum(16)
+               sLevelDims :: sLayer :: sAxisMul :: sAxisFix :: sWrap :: sMul :: sHand :: sEnd ::
+               Nil) = Enum(16)
   private val state = RegInit(sIdle)
   private val mulRet = Reg(chiselTypeOf(sIdle))
-  private val (tIdle :: sTap :: sTapLayer :: sTapMul :: sTapSlice :: sTapAddr :: sFetch :: sDecode :: sCompare ::
-               sAcc :: sTapNext :: sResp :: tMul :: Nil) = Enum(13)
+  private val (tIdle :: sTap :: sTapLayer :: sTapMul :: sTapSlice :: sTapAddr :: sFetch ::
+               sDecode :: sCompare :: sAcc :: sTapNext :: sResp :: tMul :: Nil) = Enum(13)
   private val tst = RegInit(tIdle)
   private val tMulRet = Reg(chiselTypeOf(tIdle))
   locally {
     // The taps' phase while they work; the setup's only while it holds them up.
     def in(r: UInt, ss: Seq[UInt]) = ss.map(r === _).reduce(_ || _)
-    val tPhases = Seq(5 -> Seq(sTap, sTapLayer, sTapMul, sTapSlice, sTapAddr, tMul), 6 -> Seq(sFetch),
-      7 -> Seq(sDecode, sCompare, sAcc, sTapNext), 8 -> Seq(sResp))
+    val tPhases = Seq(5 -> Seq(sTap, sTapLayer, sTapMul, sTapSlice, sTapAddr, tMul),
+      6 -> Seq(sFetch), 7 -> Seq(sDecode, sCompare, sAcc, sTapNext), 8 -> Seq(sResp))
     val sPhases = Seq(1 -> Seq(sTexDesc, sSampDesc), 2 -> Seq(sLod),
-      3 -> Seq(sLane, sLodLam, sLaneSetup, sLevelDims, sLayer, sAxisMul, sAxisFix, sWrap, sMul, sHand), 4 -> Seq(sLevel))
+      3 -> Seq(sLane, sLodLam, sLaneSetup, sLevelDims, sLayer, sAxisMul,
+               sAxisFix, sWrap, sMul, sHand), 4 -> Seq(sLevel))
     val phase = PriorityMux(tPhases.map { case (p, ss) => in(tst, ss) -> p.U(4.W) } ++
       sPhases.map { case (p, ss) => in(state, ss) -> p.U(4.W) } :+ (true.B -> 0.U(4.W)))
     io.prof := Cat(state === sIdle && io.req.valid, phase)
@@ -224,15 +230,19 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // Descriptor caches: 2^texDescCacheLog2 texture descriptors (direct-mapped, td holds
   // the current one) and one sampler, tagged by index; a write to either table's base forgets all.
   private val nTd = 1 << cfg.texDescCacheLog2
-  private val td = Reg(Vec(4, UInt(32.W))); private val tdTag = Reg(Vec(nTd, UInt((GpuMemIO.AddrBits - 6).W)))
+  private val td = Reg(Vec(4, UInt(32.W)));
+  private val tdTag = Reg(Vec(nTd, UInt((GpuMemIO.AddrBits - 6).W)))
   private val tdOk = RegInit(VecInit(Seq.fill(nTd)(false.B)))
   private val tdMem = Option.when(nTd > 1)(Mem(nTd, Vec(4, UInt(32.W))))
-  private val sd = Reg(Vec(4, UInt(32.W))); private val sdTag = Reg(UInt((GpuMemIO.AddrBits - 4).W)); private val sdOk = RegInit(false.B)
-  private val tAddr = Reg(UInt(GpuMemIO.AddrBits.W)); private val sAddr = Reg(UInt(GpuMemIO.AddrBits.W))
+  private val sd = Reg(Vec(4, UInt(32.W)));
+  private val sdTag = Reg(UInt((GpuMemIO.AddrBits - 4).W)); private val sdOk = RegInit(false.B)
+  private val tAddr = Reg(UInt(GpuMemIO.AddrBits.W));
+  private val sAddr = Reg(UInt(GpuMemIO.AddrBits.W))
   // Texel cache: 64 words, direct-mapped on a fold of the word address so a tile's vertical
   // neighbours differ. Bilinear taps and magnified textures reread the same words.
   private val tcIdx = (a: UInt) => a(7, 2) ^ a(13, 8)
-  private val tcData = Mem(64, UInt(32.W)); private val tcTag = Mem(64, UInt((GpuMemIO.AddrBits - 2).W))
+  private val tcData = Mem(64, UInt(32.W));
+  private val tcTag = Mem(64, UInt((GpuMemIO.AddrBits - 2).W))
   private val tcOk = RegInit(VecInit(Seq.fill(64)(false.B)))
   when(io.invalidate) { tdOk.foreach(_ := false.B); sdOk := false.B; tcOk.foreach(_ := false.B) }
   private val ks = RegInit(0.U(5.W))                      // descriptor word / LOD step
@@ -253,7 +263,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val fmt     = TexFormat.info(fmtCode)
   private val split16 = layout =/= Linear.U && fmt.bytes === 16.U   // see sTapAddr
   private val magLin  = sd(0)(0); private val minLin = sd(0)(1); private val mipLin = sd(0)(2)
-  private def addrMode(a: UInt) = MuxLookup(a, sd(0)(5, 3))(Seq(1.U -> sd(0)(8, 6), 2.U -> sd(0)(11, 9)))
+  private def addrMode(a: UInt) =
+    MuxLookup(a, sd(0)(5, 3))(Seq(1.U -> sd(0)(8, 6), 2.U -> sd(0)(11, 9)))
   private val border  = sd(0)(14, 12)
   private val cmpOp   = sd(0)(18, 16)
   private val unnorm  = sd(0)(19)
@@ -261,35 +272,39 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val isGather = op(ctl) === OpGather.U
   private val isSize   = op(ctl) === OpSize.U
   private val isQuery  = op(ctl) === OpSample.U && lodMode(ctl) === LodQuery.U
-  private val doCmp    = compare(ctl) && !isFetch && ttype =/= T3D.U     // bit 20 is w's offset on 3D
+  private val doCmp    = compare(ctl) && !isFetch && ttype =/= T3D.U  // bit 20 is w's offset on 3D
   private val isInt    = fmt.kind === TexFormat.UINT.U || fmt.kind === TexFormat.SINT.U
   /** Filtered dimensions: 1D 1, 2D and cube 2 (a cube face is 2D), 3D 3. */
   private val dims = Mux(ttype === T3D.U, 3.U, Mux(ttype === T1D.U, 1.U, 2.U))
 
   private val srgbRom = VecInit(TexFormat.srgbToLinear.map(_.U(32.W)))
-  private val decoding = RegInit(false.B)                  // sDecode's second stage holds channel decK
+  private val decoding = RegInit(false.B)  // sDecode's second stage holds channel decK
   private val decK     = Reg(UInt(2.W))
   private val decField = Reg(UInt(32.W))
 
   // The one FMA: implicit LOD and the filter's weighted sum.
   private val fma = Module(new BorgFma(cfg))
-  private val fmaA = RegInit(0.U(32.W)); private val fmaB = RegInit(0.U(32.W)); private val fmaC = RegInit(0.U(32.W))
+  private val fmaA = RegInit(0.U(32.W)); private val fmaB = RegInit(0.U(32.W));
+  private val fmaC = RegInit(0.U(32.W))
   fma.io.a := fmaA; fma.io.b := fmaB; fma.io.c := fmaC
   fma.io.negate := false.B; fma.io.pipeEn1 := true.B; fma.io.pipeEn2 := true.B
   private val fmaLatency = 4
 
   // A multiplier per stage, registered on both sides: issue with `mul`, read `product` on return.
-  private val mulA = WireDefault(0.S(30.W)); private val mulB = WireDefault(0.U(GpuMemIO.AddrBits.W))
+  private val mulA = WireDefault(0.S(30.W));
+  private val mulB = WireDefault(0.U(GpuMemIO.AddrBits.W))
   private val mulAR = RegNext(mulA); private val mulBR = RegNext(mulB)
   private val product = Reg(chiselTypeOf(mulAR * mulBR.zext))
-  private val tMulA = WireDefault(0.S(30.W)); private val tMulB = WireDefault(0.U(GpuMemIO.AddrBits.W))
+  private val tMulA = WireDefault(0.S(30.W));
+  private val tMulB = WireDefault(0.U(GpuMemIO.AddrBits.W))
   private val tMulAR = RegNext(tMulA); private val tMulBR = RegNext(tMulB)
   private val tProduct = Reg(chiselTypeOf(tMulAR * tMulBR.zext))
 
   private val lodTmp = Reg(Vec(6, UInt(32.W)))            // d{u,v,w}/dx, d{u,v,w}/dy
   private val lodSum = Reg(Vec(2, UInt(32.W)))            // the scaled sums in x and y
   private val quadLod = RegInit(0.S(24.W))                // implicit LOD, Q.8
-  private val lodIssue = WireDefault(false.B); private val lodDst = WireDefault(0.U(3.W))   // 6, 7: lodSum
+  // 6, 7: lodSum
+  private val lodIssue = WireDefault(false.B); private val lodDst = WireDefault(0.U(3.W))
   when(ShiftRegister(lodIssue, fmaLatency)) {
     val d = ShiftRegister(lodDst, fmaLatency)
     when(d < 6.U) { lodTmp(d) := fma.io.out }.otherwise { lodSum(d(0)) := fma.io.out }
@@ -314,13 +329,15 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private def nextLane(l: UInt): UInt = PriorityEncoder(actBits & ~((2.U << l) - 1.U)(N - 1, 0))
   // Per tap.
   private val tap = RegInit(0.U(3.W))
-  private val tx = Reg(SInt(20.W)); private val ty = Reg(SInt(20.W)); private val tz = Reg(SInt(20.W))
+  private val tx = Reg(SInt(20.W)); private val ty = Reg(SInt(20.W));
+  private val tz = Reg(SInt(20.W))
   private val tBorder = RegInit(false.B)
-  private val tLayer = RegInit(0.U(12.W)); private val layerOffTap = RegInit(0.U(GpuMemIO.AddrBits.W))
+  private val tLayer = RegInit(0.U(12.W));
+  private val layerOffTap = RegInit(0.U(GpuMemIO.AddrBits.W))
   // Cube corners: three sub-taps (own face, and across each edge), a third each.
   private val subTap = RegInit(0.U(2.W)); private val tCorner = RegInit(false.B)
   private val tWeight = RegInit(0.U(32.W))
-  private val tWeightInt = RegInit(0.U(34.W))             // tWeight before its FP32 conversion, 2^32 = 1
+  private val tWeightInt = RegInit(0.U(34.W))  // tWeight before its FP32 conversion, 2^32 = 1
   private val rowTiles = RegInit(0.U(GpuMemIO.AddrBits.W))
   private val addr = RegInit(0.U(GpuMemIO.AddrBits.W))
   private val raw = Reg(Vec(4, UInt(32.W)))
@@ -339,11 +356,13 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // (gather applied it to its component instead).
   private def oneOf: UInt = Mux(isInt, 1.U(32.W), "h3F800000".U(32.W))
   io.resp.bits.data := Mux(isGather || isSize || isQuery, acc, VecInit((0 until 4).map { i =>
-    MuxLookup(swz(i), acc(i))(Seq(1.U -> 0.U, 2.U -> oneOf, 3.U -> acc(0), 4.U -> acc(1), 5.U -> acc(2), 6.U -> acc(3)))
+    MuxLookup(swz(i), acc(i))(
+        Seq(1.U -> 0.U, 2.U -> oneOf, 3.U -> acc(0), 4.U -> acc(1), 5.U -> acc(2), 6.U -> acc(3)))
   }))
   // The taps' fetches first, then the setup's descriptor and level reads.
   private val memT = Wire(new GpuMemIO); private val memS = Wire(new GpuMemIO)
-  Seq(memT, memS).foreach { m => m.req := false.B; m.addr := 0.U; m.wr := false.B; m.wdata := 0.U; m.wlen := 1.U }
+  Seq(memT, memS).foreach {
+    m => m.req := false.B; m.addr := 0.U; m.wr := false.B; m.wdata := 0.U; m.wlen := 1.U }
   GpuMemIO.arbitrate(Seq(memT, memS), io.gpuMem)
   private def read(m: GpuMemIO, a: UInt)(onData: UInt => Unit): Unit = {
     m.req := true.B; m.addr := a
@@ -397,7 +416,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       when(isFetch || isSize || (sdOk && sdTag === (sAddr >> 4))) { ks := 0.U; state := sLod }
         .otherwise {
           read(memS, sAddr + (ks << 2)) { d =>
-            sd(ks(1, 0)) := Mux(ks === 0.U, d, fpToFixed(d, 8, 24).asUInt)   // LOD bias, min, max as Q.8
+            // LOD bias, min, max as Q.8
+            sd(ks(1, 0)) := Mux(ks === 0.U, d, fpToFixed(d, 8, 24).asUInt)
             when(ks === 3.U) { sdOk := true.B; sdTag := sAddr >> 4; ks := 0.U; state := sLod }
               .otherwise { ks := ks + 1.U }
           }
@@ -407,7 +427,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     // Implicit LOD: lane 1 - lane 0 is d/dx, lane 2 - lane 0 d/dy. rho = max over x and y of
     // |du|*W + |dv|*H + |dw|*D, the sum form Vulkan allows; LOD = log2(rho).
     is(sLod) {
-      val needQuad = !isFetch && !isGather && !isSize && lodMode(ctl) =/= LodExplicit.U && (N >= 3).B && !unnorm
+      val needQuad = !isFetch && !isGather && !isSize && lodMode(ctl) =/= LodExplicit.U &&
+        (N >= 3).B && !unnorm
       // One level and one filter: the LOD changes nothing.
       val matters = levels =/= 1.U || magLin =/= minLin
       val is3D = ttype === T3D.U
@@ -423,17 +444,20 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
           // follow in pairs once their inputs are back: one FMA pipeline, no waits between.
           val coords = (l: Int) => Seq(a(l).u, a(l).v, a(l).w)
           val diffs = for (c <- 0 until 3; l <- Seq(1, 2)) yield (coords(l)(c), neg(coords(0)(c)))
-          val sum = WireDefault(false.B); val j = WireDefault(0.U(2.W)); val y = WireDefault(false.B)
+          val sum = WireDefault(false.B); val j = WireDefault(0.U(2.W));
+          val y = WireDefault(false.B)
           Seq(6, 7, 11, 12, 16, 17).zipWithIndex.foreach { case (s, i) =>
             when(ks === s.U) { sum := true.B; j := (i / 2).U; y := (i % 2 == 1).B } }
           when(ks < 6.U) {
-            fmaA := VecInit(diffs.map(_._1))(ks(2, 0)); fmaB := one; fmaC := VecInit(diffs.map(_._2))(ks(2, 0))
+            fmaA := VecInit(diffs.map(_._1))(ks(2, 0)); fmaB := one;
+            fmaC := VecInit(diffs.map(_._2))(ks(2, 0))
             lodIssue := true.B; lodDst := Mux(ks(0), 3.U, 0.U) +& ks(2, 1)
           }.elsewhen(sum) {
             val src = lodTmp(Mux(y, 3.U, 0.U) +& j)
             // 1D arrays carry the layer in v: only u counts (dt = 0 for 1D).
             fmaA := Mux((j === 2.U && !is3D) || (j === 1.U && ttype === T1D.U), 0.U, abs(src))
-            fmaB := uintToFp32(MuxLookup(j, dimW)(Seq(1.U -> dimH, 2.U -> Mux(is3D, dimD, 0.U))), 0.S)
+            fmaB :=
+              uintToFp32(MuxLookup(j, dimW)(Seq(1.U -> dimH, 2.U -> Mux(is3D, dimD, 0.U))), 0.S)
             fmaC := Mux(j === 0.U, 0.U, lodSum(y))
             lodIssue := true.B; lodDst := Mux(y, 7.U, 6.U)
           }
@@ -542,17 +566,20 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       val c = MuxLookup(ax, a.u)(Seq(1.U -> a.v, 2.U -> a.w))
       val size = MuxLookup(ax, sj.lw)(Seq(1.U -> lh, 2.U -> ld))
       val mode = addrMode(ax)
-      // x = coordinate * size, Q.8: repeat modes wrap the float first, clamp modes clamp to [-4, 4).
+      // x = coordinate * size, Q.8: repeat modes wrap the float
+      // first, clamp modes clamp to [-4, 4).
       val repeatF = fpToFixedMod(c, 0)                    // Q0.24
       val mirrorF = fpToFixedMod(c, 1)                    // Q1.24
       val clampF  = fpToFixed(c, 24, 28)                  // Q3.24
-      mul(Mux(mode === Repeat.U, repeatF.zext, Mux(mode === Mirror.U, mirrorF.zext, clampF)), size, sAxisFix)
+      mul(Mux(mode === Repeat.U, repeatF.zext, Mux(mode === Mirror.U, mirrorF.zext, clampF)),
+          size, sAxisFix)
     }
     is(sAxisFix) {
       val a = args(lane)
       val c = MuxLookup(ax, a.u)(Seq(1.U -> a.v, 2.U -> a.w))
       // Rounded, so a coordinate an FP32 error under a texel edge stays on it (Vulkan allows it):
-      // to the 8 bits of the linear weights, and for nearest to 12, so one truly short of it is not.
+      // to the 8 bits of the linear weights, and for nearest to
+      // 12, so one truly short of it is not.
       val scaled = ((product + (1 << 15).S) >> 16).asSInt // Q.8
       val scaled12 = ((product + (1 << 11).S) >> 12).asSInt // Q.12
       val fixed = fpToFixed(c, 16, 32) // Q.16
@@ -573,8 +600,9 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       val size = MuxLookup(ax, sj.lw)(Seq(1.U -> lh, 2.U -> ld)).zext
       val mode = addrMode(ax)
       val i = Mux(wrapEnd === 0.U, sj.i0(ax), sj.i1(ax))
-      def set(v: SInt, bord: Bool): Unit = when(wrapEnd === 0.U) { sj.i0(ax) := v; sj.b0(ax) := bord }
-                                                .otherwise        { sj.i1(ax) := v; sj.b1(ax) := bord }
+      def set(v: SInt, bord: Bool): Unit =
+        when(wrapEnd === 0.U) { sj.i0(ax) := v; sj.b0(ax) := bord }
+          .otherwise          { sj.i1(ax) := v; sj.b1(ax) := bord }
       val period = Mux(mode === Mirror.U, size << 1, size)
       val done = WireDefault(true.B)
       when(isFetch || (ttype === TCube.U && !sj.linear)) {
@@ -617,7 +645,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         val lvlQ = Mux(mipLin, lamC, (((lamC + 127.S) >> 8) << 8).asSInt)
         when(kind =/= kTaps || lvIdx === 0.U) { acc.foreach(_ := 0.U) }
         when(kind === kSize) {
-          acc(0) := at(dimW); acc(1) := at(dimH); acc(2) := Mux(ttype === T3D.U, at(dimD), dimD); acc(3) := levels
+          acc(0) := at(dimW); acc(1) := at(dimH);
+          acc(2) := Mux(ttype === T3D.U, at(dimD), dimD); acc(3) := levels
         }
         when(kind === kQuery) { acc(0) := q8ToFp32(lvlQ); acc(1) := q8ToFp32(biasedR) }
         tst := Mux(kind === kTaps, sTap, sResp)
@@ -646,7 +675,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       tBorder := (0 until 3).map(a => used(a) && bord(a)).reduce(_ || _)
       tLayer := tj.layerN
       // Weight: the tProduct of each used axis's (1 - f) or f, and the level's.
-      def aw(a: Int) = Mux(!tj.linear || !used(a), 256.U(9.W), Mux(t(a), tj.fr(a).pad(9), 256.U - tj.fr(a)))
+      def aw(a: Int) =
+        Mux(!tj.linear || !used(a), 256.U(9.W), Mux(t(a), tj.fr(a).pad(9), 256.U - tj.fr(a)))
       val wInt = aw(0) * aw(1) * aw(2) * tj.lvlW                 // 36 bits, 2^32 = 1
       tWeightInt := wInt(33, 0)                                       // to FP32 in sTapLayer
       tCorner := false.B
@@ -657,9 +687,11 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         val iOut = x < 0.S || x >= n; val jOut = y < 0.S || y >= n
         def clampC(v: SInt) = Mux(v < 0.S, 0.S, Mux(v >= n, n - 1.S, v))
         def across(e: UInt, k: SInt): Unit = {
-          val tbl = VecInit(CubeEdges.table.map(row => VecInit(row.map(r => (r.face * 16 + r.iSel * 4 + r.jSel).U(7.W)))))
+          val tbl = VecInit(CubeEdges.table.map(
+              row => VecInit(row.map(r => (r.face * 16 + r.iSel * 4 + r.jSel).U(7.W)))))
           val r = tbl(tj.layerN(2, 0))(e)
-          def pos(sel: UInt) = MuxLookup(sel, 0.S)(Seq(1.U -> (n - 1.S), 2.U -> k, 3.U -> (n - 1.S - k)))
+          def pos(sel: UInt) =
+            MuxLookup(sel, 0.S)(Seq(1.U -> (n - 1.S), 2.U -> k, 3.U -> (n - 1.S - k)))
           tLayer := r(6, 4); tx := pos(r(3, 2)); ty := pos(r(1, 0))
         }
         val eI = Mux(x < 0.S, 0.U, 1.U); val eJ = Mux(y < 0.S, 2.U, 3.U)
@@ -678,7 +710,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     }
     is(sTapLayer) {
       tWeight := uintToFp32(tWeightInt, (-32).S)
-      when(tLayer === 0.U) { layerOffTap := 0.U; rowMul() }.otherwise { mulT(tLayer.zext, stride, sTapMul) }
+      when(tLayer === 0.U) { layerOffTap := 0.U; rowMul() }.otherwise {
+        mulT(tLayer.zext, stride, sTapMul) }
     }
     is(sTapMul) {
       layerOffTap := tProduct.asUInt(GpuMemIO.AddrBits - 1, 0)
@@ -686,24 +719,28 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     }
     is(sTapSlice) {
       rowTiles := tProduct.asUInt(GpuMemIO.AddrBits - 1, 0)
-      when(tz === 0.S) { tProduct := 0.S; tst := sTapAddr }.otherwise { mulT(tz, tj.sliceTexels, sTapAddr) }
+      when(tz === 0.S) { tProduct := 0.S; tst := sTapAddr }.otherwise {
+        mulT(tz, tj.sliceTexels, sTapAddr) }
     }
     is(sTapAddr) {
       val x = tx.asUInt; val y = ty.asUInt
       val shift = Log2(fmt.bytes)
-      val texel = ((rowTiles + (x >> 2)) << 4) + (y(1, 0) << 2) + x(1, 0) + tProduct.asUInt(GpuMemIO.AddrBits - 1, 0)
+      val texel = ((rowTiles + (x >> 2)) << 4) + (y(1, 0) << 2) + x(1, 0) +
+        tProduct.asUInt(GpuMemIO.AddrBits - 1, 0)
       val tiled = base + tj.levelOff + layerOffTap + (texel << shift)
       // A 16-byte tiled texel is two 8-byte halves 128 bytes apart in its 256-byte tile, as a
       // RAW128 attachment renders its two slices: word k is at +128*(k >> 1) + 4*(k & 1).
       val tiledSplit = base + tj.levelOff + layerOffTap + ((texel >> 4) << 8) + (texel(3, 0) << 3)
       val lin   = base + rowTiles + (x << shift)
-      addr := Mux(layout === Linear.U, lin, Mux(split16, tiledSplit, tiled))(GpuMemIO.AddrBits - 1, 0)
+      addr := Mux(layout === Linear.U, lin, Mux(split16, tiledSplit, tiled))(
+          GpuMemIO.AddrBits - 1, 0)
       k := 0.U
       tst := Mux(tBorder, sDecode, sFetch)
     }
     is(sFetch) {
       val words = Mux(fmt.bytes >= 4.U, fmt.bytes >> 2, 1.U)
-      val wordOff = Mux(split16, Cat(k(1), 0.U(4.W), k(0), 0.U(2.W)), k << 2)   // 128*(k>>1) + 4*(k&1)
+      // 128*(k>>1) + 4*(k&1)
+      val wordOff = Mux(split16, Cat(k(1), 0.U(4.W), k(0), 0.U(2.W)), k << 2)
       val a = Cat(addr(GpuMemIO.AddrBits - 1, 2), 0.U(2.W)) + wordOff
       val i = tcIdx(a)
       def got(d: UInt): Unit = {
@@ -711,7 +748,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         when(k === words - 1.U) { k := 0.U; tst := sDecode }.otherwise { k := k + 1.U }
       }
       when(tcOk(i) && tcTag(i) === a(GpuMemIO.AddrBits - 1, 2)) { got(tcData(i)) }.otherwise {
-        read(memT, a) { d => got(d); tcData(i) := d; tcTag(i) := a(GpuMemIO.AddrBits - 1, 2); tcOk(i) := true.B }
+        read(memT, a) {
+          d => got(d); tcData(i) := d; tcTag(i) := a(GpuMemIO.AddrBits - 1, 2); tcOk(i) := true.B }
       }
     }
     is(sDecode) {
@@ -750,15 +788,18 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       when(decoding) {
         val c = Mux(w === 0.U, dflt, Mux(tBorder, bv, v))
         vals(decK) := c
-        when(filt) { fmaA := tWeight; fmaB := c; fmaC := acc(decK); accIssue := true.B; accIdx := decK }
-        when(decK === 3.U) { decoding := false.B; k := 0.U; tst := Mux(filt, sTapNext, Mux(doCmp, sCompare, sAcc)) }
+        when(filt) {
+          fmaA := tWeight; fmaB := c; fmaC := acc(decK); accIssue := true.B; accIdx := decK }
+        when(decK === 3.U) {
+          decoding := false.B; k := 0.U; tst := Mux(filt, sTapNext, Mux(doCmp, sCompare, sAcc)) }
       }
     }
     is(sCompare) {
       // Depth compare per tap before filtering; UNORM formats clamp dref to [0, 1] first.
       val d0 = args(tj.lane).dref
       val dClamped = Mux(d0(31), 0.U, Mux(d0 > "h3F800000".U, "h3F800000".U, d0))
-      val dref = ordered(Mux(fmt.kind === TexFormat.UNORM.U, dClamped, d0)); val dtex = ordered(vals(0))
+      val dref = ordered(Mux(fmt.kind === TexFormat.UNORM.U, dClamped, d0));
+      val dtex = ordered(vals(0))
       val pass = MuxLookup(cmpOp, false.B)(Seq(
         1.U -> (dref < dtex), 2.U -> (dref === dtex), 3.U -> (dref <= dtex),
         4.U -> (dref > dtex), 5.U -> (dref =/= dtex), 6.U -> (dref >= dtex), 7.U -> true.B))
@@ -809,7 +850,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     is(sResp) {
       if (BorgDebug.trace) when(io.respReady && io.resp.valid) {
         printf("[TEX] lane %d u=0x%x v=0x%x lod=0x%x levels=%d taps i0=(%d,%d) addr=0x%x -> %x %x %x %x\n", tj.lane,
-          args(tj.lane).u, args(tj.lane).v, args(tj.lane).lod, levels, tj.i0(0), tj.i0(1), addr, acc(0), acc(1), acc(2), acc(3))
+          args(tj.lane).u, args(tj.lane).v, args(tj.lane).lod, levels, tj.i0(0), tj.i0(1), addr,
+          acc(0), acc(1), acc(2), acc(3))
       }
       when(io.respReady && io.resp.valid) {
         io.done := tj.lane === lastLane

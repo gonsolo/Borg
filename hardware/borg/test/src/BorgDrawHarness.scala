@@ -11,7 +11,7 @@ import chisel3.simulator.EphemeralSimulator._
 class HarnessBackdoor extends Bundle {
   val addr    = Input(UInt(20.W))     // byte address, even
   val wdata   = Input(UInt(32.W))
-  val we      = Input(Bool())         // write the 32-bit word at addr (the "ROM": what the test put there)
+  val we      = Input(Bool())  // write the 32-bit word at addr (the "ROM": what the test put there)
   val gen     = Input(UInt(32.W))     // GPU writes of another generation are forgotten
   val rom     = Output(UInt(32.W))
   val half    = Output(UInt(16.W))    // the halfword the GPU wrote at addr ...
@@ -47,7 +47,8 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   val bd = IO(new HarnessBackdoor)
 
   private val Halves = 1 << 19                       // 1 MiB
-  private val romMem  = Mem(Halves, UInt(32.W))      // keyed by the even byte address, as the tests' map was
+  // keyed by the even byte address, as the tests' map was
+  private val romMem  = Mem(Halves, UInt(32.W))
   private val halfMem = Mem(Halves, UInt(16.W))
   private val tagMem  = Mem(Halves, UInt(32.W))
   // A word the test never wrote reads 0, as it did from the tests' map: the simulator starts
@@ -91,18 +92,22 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
         watched := g.addr === bd.watch && g.wlen === 2.U
         lowHalf := g.wdata(15, 0)
         store(ra)                                   // the first halfword
-        when(g.wlen > 1.U) { grem := g.wlen - 1.U; gaddr := ra + 1.U; g.waccept := true.B; state := sSample }
+        when(g.wlen > 1.U) {
+          grem := g.wlen - 1.U; gaddr := ra + 1.U; g.waccept := true.B; state := sSample }
           .otherwise { state := sDelay }
       }.elsewhen(g.req) {
-        // The halfwords the GPU wrote at addr and addr + 2 if it wrote either, else the test's word.
-        gdata := Mux(w0 || w1, Cat(Mux(w1, halfMem(ra + 1.U), 0.U(16.W)), Mux(w0, halfMem(ra), 0.U(16.W))), romAt(ra))
+        // The halfwords the GPU wrote at addr and addr + 2 if it
+        // wrote either, else the test's word.
+        gdata := Mux(w0 || w1,
+            Cat(Mux(w1, halfMem(ra + 1.U), 0.U(16.W)), Mux(w0, halfMem(ra), 0.U(16.W))), romAt(ra))
         gread := true.B; gfull := g.addr
         state := sDelay
       }
     }
-    is(sSample) {                                   // wdata now holds the beat the master advanced to
+    is(sSample) {  // wdata now holds the beat the master advanced to
       store(gaddr)
-      when(watched && !logCount(6)) { logMem.write(logCount(5, 0), Cat(g.wdata(15, 0), lowHalf)); logCount := logCount + 1.U }
+      when(watched && !logCount(6)) {
+        logMem.write(logCount(5, 0), Cat(g.wdata(15, 0), lowHalf)); logCount := logCount + 1.U }
       gaddr := gaddr + 1.U
       grem  := grem - 1.U
       when(grem > 1.U) { g.waccept := true.B }.otherwise { state := sDelay }
@@ -132,7 +137,8 @@ object BorgDrawSim {
     var gen = BigInt(0x5EED0000L)
   }
   private class Worker(cfg: BorgConfig) {
-    private val jobs = new java.util.concurrent.LinkedBlockingQueue[Option[(BorgDrawHarness, Mirror) => Unit]]()
+    private val jobs =
+      new java.util.concurrent.LinkedBlockingQueue[Option[(BorgDrawHarness, Mirror) => Unit]]()
     private val done = new java.util.concurrent.SynchronousQueue[Option[Throwable]]()
     private val thread = new Thread(() => {
       try simulate(new BorgDrawHarness(cfg)) { h =>
@@ -140,7 +146,8 @@ object BorgDrawSim {
         var go = true
         while (go) jobs.take() match {
           case None => go = false
-          case Some(job) => done.put(try { job(h, mirror); None } catch { case t: Throwable => Some(t) })
+          case Some(job) =>
+            done.put(try { job(h, mirror); None } catch { case t: Throwable => Some(t) })
         }
       } catch { case t: Throwable => done.put(Some(t)) }
     }, "borg-draw-sim")
@@ -153,11 +160,13 @@ object BorgDrawSim {
     def stop(): Unit = { jobs.put(None); thread.join(10000) }
   }
   private val workers = scala.collection.mutable.Map[BorgConfig, Worker]()
-  Runtime.getRuntime.addShutdownHook(new Thread(() => workers.synchronized { workers.values.foreach(_.stop()) }))
+  Runtime.getRuntime.addShutdownHook(
+      new Thread(() => workers.synchronized { workers.values.foreach(_.stop()) }))
 
   /** The test's word at byte address `a`. */
   def put(h: BorgDrawHarness, m: Mirror, a: Int, v: BigInt): Unit = if (!m.rom.get(a).contains(v)) {
-    Predef.assert((a & 1) == 0 && a >= 0 && a < (1 << 20), f"address 0x$a%x is outside the harness memory")
+    Predef.assert((a & 1) == 0 && a >= 0 && a < (1 << 20),
+                  f"address 0x$a%x is outside the harness memory")
     h.bd.addr.poke(a.U); h.bd.wdata.poke((v & BigInt(0xFFFFFFFFL)).U); h.bd.we.poke(true.B)
     h.clock.step(1)
     h.bd.we.poke(false.B)
@@ -173,7 +182,8 @@ object BorgDrawSim {
   }
   /** The 32-bit values written to the watched address since the last reset. */
   def stores(h: BorgDrawHarness): Seq[BigInt] =
-    (0 until h.bd.logCount.peek().litValue.toInt).map { i => h.bd.logIndex.poke(i.U); h.bd.logData.peek().litValue }
+    (0 until h.bd.logCount.peek().litValue.toInt).map {
+      i => h.bd.logIndex.poke(i.U); h.bd.logData.peek().litValue }
 
   def run(cfg: BorgConfig)(job: (BorgDrawHarness, Mirror) => Unit): Unit =
     workers.synchronized { workers.getOrElseUpdate(cfg, new Worker(cfg)) }.run(job)

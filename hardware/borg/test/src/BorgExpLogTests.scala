@@ -34,8 +34,10 @@ object BorgExpLogTests extends TestSuite {
 
   val tests = Tests {
     utest.test("flog2_meets_vulkan_precision") {
-      val xs = Seq(1f, 2f, 0.5f, 4f, 1024f, 3f, 0.75f, 1.0000001f, 0.99999994f, Float.MaxValue, java.lang.Float.MIN_NORMAL) ++
-        Seq.fill(4000)(math.pow(2, rnd.nextDouble() * 250 - 125).toFloat) ++ Seq.fill(4000)((0.5 + rnd.nextDouble() * 1.5).toFloat)
+      val xs = Seq(1f, 2f, 0.5f, 4f, 1024f, 3f, 0.75f, 1.0000001f, 0.99999994f, Float.MaxValue,
+                   java.lang.Float.MIN_NORMAL) ++
+        Seq.fill(4000)(math.pow(2, rnd.nextDouble() * 250 - 125).toFloat) ++
+        Seq.fill(4000)((0.5 + rnd.nextDouble() * 1.5).toFloat)
       val got = run(log = true, xs)
       var worst = 0.0
       for ((x, g) <- xs.zip(got)) {
@@ -52,7 +54,8 @@ object BorgExpLogTests extends TestSuite {
 
     utest.test("fexp2_meets_vulkan_precision") {
       val xs = Seq(0f, 1f, -1f, 10f, 0.5f, -0.5f, 127f, -126f, 1e-8f, -1e-8f) ++
-        Seq.fill(4000)((rnd.nextDouble() * 252 - 126).toFloat) ++ Seq.fill(4000)((rnd.nextDouble() * 2 - 1).toFloat)
+        Seq.fill(4000)((rnd.nextDouble() * 252 - 126).toFloat) ++
+        Seq.fill(4000)((rnd.nextDouble() * 2 - 1).toFloat)
       val got = run(log = false, xs)
       var worst = 0.0
       for ((x, g) <- xs.zip(got)) {
@@ -70,9 +73,11 @@ object BorgExpLogTests extends TestSuite {
     utest.test("special_values") {
       val (inf, ninf, nan) = (Float.PositiveInfinity, Float.NegativeInfinity, Float.NaN)
       val l = run(log = true, Seq(0f, -0f, -1f, inf, ninf, nan, 1e-40f))
-      utest.assert(l(0) == ninf && l(1) == ninf && l(2).isNaN && l(3) == inf && l(4).isNaN && l(5).isNaN && l(6) == ninf)
+      utest.assert(l(0) == ninf && l(1) == ninf && l(2).isNaN && l(3) == inf && l(4).isNaN &&
+                   l(5).isNaN && l(6) == ninf)
       val e = run(log = false, Seq(inf, ninf, nan, 128f, -150f, 200f))
-      utest.assert(e(0) == inf && e(1) == 0f && e(2).isNaN && e(3) == inf && e(4) == 0f && e(5) == inf)
+      utest.assert(e(0) == inf && e(1) == 0f && e(2).isNaN && e(3) == inf &&
+                   e(4) == 0f && e(5) == inf)
     }
   }
 }

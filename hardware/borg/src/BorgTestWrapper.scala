@@ -33,7 +33,8 @@ trait HasLegacyBorgMmio {
   def io: BorgTestWrapperIO
 }
 
-class BorgTestWrapper(val cfg: BorgConfig = BorgConfig.Default) extends Module with HasLegacyBorgMmio {
+class BorgTestWrapper(
+    val cfg: BorgConfig = BorgConfig.Default) extends Module with HasLegacyBorgMmio {
   val io = IO(new BorgTestWrapperIO(cfg))
 
   val borg = Module(new Borg(cfg))

@@ -24,7 +24,8 @@ import svsim.{Simulation, Workspace}
   * Switch a test file over by importing `chisel3.simulator.SharedSim._` in place of
   * `chisel3.simulator.EphemeralSimulator._`.
   */
-class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean) extends PeekPokeAPI {
+class SharedSimulator(base: svsim.CommonCompilationSettings,
+                      resetFirst: Boolean) extends PeekPokeAPI {
 
   private val backend = svsim.verilator.Backend.initializeFromProcessEnvironment()
   private val tag = "verilator"
@@ -45,7 +46,8 @@ class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean
   private def deleteTree(p: Path): Unit =
     if (Files.exists(p)) {
       val s = Files.walk(p)
-      try s.sorted(java.util.Comparator.reverseOrder[Path]()).iterator().asScala.foreach(Files.delete)
+      try s.sorted(java.util.Comparator.reverseOrder[Path]()).iterator().asScala.foreach(
+          Files.delete)
       finally s.close()
     }
 
@@ -55,7 +57,8 @@ class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean
     val base = Paths.get(dir)
     val s = Files.walk(base)
     val files =
-      try s.iterator().asScala.filter(Files.isRegularFile(_)).toSeq.sortBy(base.relativize(_).toString)
+      try s.iterator().asScala.filter(Files.isRegularFile(_)).toSeq.sortBy(
+          base.relativize(_).toString)
       finally s.close()
     files.foreach { f =>
       md.update(base.relativize(f).toString.getBytes("UTF-8"))
@@ -66,7 +69,8 @@ class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean
 
   private def assertionFailures(w: Workspace): Option[Throwable] = {
     val log = Paths.get(w.absolutePath, s"$workdir-$tag", "simulation-log.txt").toFile
-    val lines = scala.io.Source.fromFile(log).getLines().filter(backend.assertionFailed.matches(_)).toSeq
+    val lines =
+      scala.io.Source.fromFile(log).getLines().filter(backend.assertionFailed.matches(_)).toSeq
     Option.when(lines.nonEmpty)(
       new Exception(s"Assertion failed in ${log}:\n${lines.mkString("\n")}")
     )
@@ -81,10 +85,12 @@ class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean
     val dir = Files.createDirectories(root.resolve(s"w$counter"))
     val workspace = new Workspace(path = dir.toString, workingDirectoryPrefix = workdir)
     workspace.reset()
-    // `SimulatorAPI.simulate`'s flavour (what the -O1 suites used): reset gates asserts and printfs, and
-    // the reset procedure runs before the test body. The cast is safe, T only reaches the lambdas.
+    // `SimulatorAPI.simulate`'s flavour (what the -O1 suites used): reset gates asserts
+    // and printfs, and the reset procedure runs before the test body. The cast is safe,
+    // T only reaches the lambdas.
     val settings =
-      (if (resetFirst) Settings.default[chisel3.Module].asInstanceOf[Settings[T]] else Settings.defaultRaw[T])
+      (if (resetFirst) Settings.default[chisel3.Module].asInstanceOf[Settings[T]] else
+       Settings.defaultRaw[T])
         .copy(verilogLayers = layerControl)
     val elaborated = workspace.elaborateGeneratedModule(() => module)
     val key = digestOf(workspace.primarySourcesPath, layerControl.toString)
@@ -106,14 +112,16 @@ class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean
           includeDirs = Some(common.includeDirs.getOrElse(Seq.empty) ++ primaryDirs),
           verilogPreprocessorDefines =
             common.verilogPreprocessorDefines ++ settings.preprocessorDefines(elaborated),
-          fileFilter = common.fileFilter.orElse(settings.verilogLayers.shouldIncludeFile(elaborated)),
+          fileFilter = common.fileFilter.orElse(
+              settings.verilogLayers.shouldIncludeFile(elaborated)),
           directoryFilter = common.directoryFilter.orElse(
             settings.verilogLayers.shouldIncludeDirectory(elaborated, workspace.primarySourcesPath)
           ),
           linkLibraryPaths = common.linkLibraryPaths ++ settings.libraryPaths,
           simulationSettings = common.simulationSettings.copy(
             plusArgs = common.simulationSettings.plusArgs ++ settings.plusArgs,
-            enableWavesAtTimeZero = common.simulationSettings.enableWavesAtTimeZero || settings.enableWavesAtTimeZero
+            enableWavesAtTimeZero = common.simulationSettings.enableWavesAtTimeZero ||
+              settings.enableWavesAtTimeZero
           )
         )
         workspace.generateAdditionalSources(timescale = updated.defaultTimescale)
@@ -150,15 +158,16 @@ class SharedSimulator(base: svsim.CommonCompilationSettings, resetFirst: Boolean
 /** The default Verilator build (-O3). */
 object SharedSim extends SharedSimulator(svsim.CommonCompilationSettings(), resetFirst = false)
 
-/** For full-`Borg` and `BorgTestWrapper` designs: Verilator's -O1 build (OptimizeForCompilationSpeed)
-  * and `SimulatorAPI.simulate`'s reset procedure. At this scale the default -O3 costs ~900 s per
-  * build, most of it Verilator's own translation pass, and correctness tests that run a few hundred
-  * cycles gain nothing from -O3's faster steady state.
+/** For full-`Borg` and `BorgTestWrapper` designs: Verilator's -O1 build
+  * (OptimizeForCompilationSpeed) and `SimulatorAPI.simulate`'s reset procedure. At this scale the
+  * default -O3 costs ~900 s per build, most of it Verilator's own translation pass, and correctness
+  * tests that run a few hundred cycles gain nothing from -O3's faster steady state.
   */
 object SharedSimFast
     extends SharedSimulator(
       svsim.CommonCompilationSettings.default.copy(
-        optimizationStyle = svsim.CommonCompilationSettings.OptimizationStyle.OptimizeForCompilationSpeed
+        optimizationStyle =
+          svsim.CommonCompilationSettings.OptimizationStyle.OptimizeForCompilationSpeed
       ),
       resetFirst = true
     )

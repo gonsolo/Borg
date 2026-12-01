@@ -179,7 +179,8 @@ object BorgGpuMemWordTests extends TestSuite {
     mmioWrite(d, dram, BorgGpuRegs.control_offset.litValue.toInt, 2) // reset pipeline
 
     val gpr = BorgGpuRegs.gpr_offset.litValue.toInt
-    val bindingABase = 200 // "binding 0"'s base word index -- a pinned const, same shape as borgc's push_const_reg
+    // "binding 0"'s base word index -- a pinned const, same shape as borgc's push_const_reg
+    val bindingABase = 200
     val bindingBBase = 300 // "binding 1"'s base word index
     val offsetA = 5        // dynamically-computed local index into binding 0
     val offsetB = 7        // dynamically-computed local index into binding 1

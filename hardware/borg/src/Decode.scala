@@ -65,7 +65,8 @@ object Decode {
     flags.rvxOp := rv.rvxOp
     flags.csr  := rv.csr
     flags.explog := rv.fexp2 || rv.flog2
-    flags.unit := flags.load || flags.store || flags.sout || flags.fattr || flags.tex || flags.texa ||
+    flags.unit := flags.load || flags.store || flags.sout || flags.fattr ||
+      flags.tex || flags.texa ||
       flags.texs || flags.rast || flags.explog || flags.ztest
 
     (regs, flags)

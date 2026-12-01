@@ -22,9 +22,11 @@ object TexFormat {
     require(ch.size == 4)
     def isInt: Boolean = kind == UINT || kind == SINT
   }
-  private val kinds = Map("UNORM" -> UNORM, "SNORM" -> SNORM, "UINT" -> UINT, "SINT" -> SINT, "SFLOAT" -> SFLOAT,
+  private val kinds = Map("UNORM" -> UNORM, "SNORM" -> SNORM, "UINT" -> UINT, "SINT" -> SINT,
+                          "SFLOAT" -> SFLOAT,
     "SRGB" -> SRGB, "UFLOAT" -> UFLOAT, "SHAREDEXP" -> SHAREDEXP)
-  val all: Seq[Fmt] = TexFormatTable.rows.map { case (code, name, bytes, kind, ch) => Fmt(code, name, bytes, ch, kinds(kind)) }
+  val all: Seq[Fmt] = TexFormatTable.rows.map {
+    case (code, name, bytes, kind, ch) => Fmt(code, name, bytes, ch, kinds(kind)) }
   def byName(n: String): Fmt = all.find(_.name == n).getOrElse(throw new NoSuchElementException(n))
   val Bits = 6                                    // format code width
   require(all.size < (1 << Bits))
@@ -47,7 +49,8 @@ object TexFormat {
   }
 
   /** The channel widths of the formats of these kinds. */
-  def widthsOf(kinds: Int*): Seq[Int] = all.filter(f => kinds.contains(f.kind)).flatMap(_.ch.map(_._2)).filter(_ > 0).distinct.sorted
+  def widthsOf(kinds: Int*): Seq[Int] =
+    all.filter(f => kinds.contains(f.kind)).flatMap(_.ch.map(_._2)).filter(_ > 0).distinct.sorted
 
   /** v / (2^b - 1) as FP32, b one of `widths` (at most 24): 0.vvvv... in binary, so the mantissa
     * is v's bits repeated, no division. Truncated, within half an FP32 ULP. */

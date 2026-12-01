@@ -174,7 +174,8 @@ object BorgShaderDispatcherTestsD extends TestSuite {
         val masked = runPixelFull(d, fragZ = 0x3000, oldZ = 0x4000,
           compareOp = CMP_LESS, writeEn = true,
           fragA = Some(FP16_HALF), dstAlpha = 128)
-        println(f"  mask A cleared -> alphaMask=${masked.alphaMask}, colour still written=${masked.en}")
+        println(
+            f"  mask A cleared -> alphaMask=${masked.alphaMask}, colour still written=${masked.en}")
         utest.assert(!masked.alphaMask)
         utest.assert(masked.en)
         println("  PASSED")

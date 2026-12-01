@@ -36,8 +36,10 @@ object BorgSetupCacheTests extends TestSuite {
     // No sample lies on the shared diagonal, so the tie rule never decides.
     val expectA = samples.count(_ < 1.0)
     val expectB = samples.count(_ > 1.0)
-    occRange = (0, 1); val gotA = render((1.0f, 0.0f), load = 0, DEPTH_ALWAYS, 0, bindStencil = false)
-    occRange = (1, 2); val gotB = render((1.0f, 0.0f), load = 0, DEPTH_ALWAYS, 0, bindStencil = false)
+    occRange = (0, 1);
+    val gotA = render((1.0f, 0.0f), load = 0, DEPTH_ALWAYS, 0, bindStencil = false)
+    occRange = (1, 2);
+    val gotB = render((1.0f, 0.0f), load = 0, DEPTH_ALWAYS, 0, bindStencil = false)
     println(s"  [$name] A: $gotA samples (expect $expectA), B: $gotB (expect $expectB)")
     utest.assert(gotA == expectA)
     utest.assert(gotB == expectB)

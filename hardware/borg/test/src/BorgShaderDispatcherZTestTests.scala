@@ -290,7 +290,8 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
         println(s"  early writes per sample: $earlyEn, late: $lateEn (expect F,F,T,T both)")
         utest.assert(earlyEn == Seq(false, false, true, true))
         utest.assert(lateEn == Seq(false, false, true, true))
-        println(s"  occlusion samples counted: early $earlyOcc (expect 2), late $lateOcc (expect 0)")
+        println(
+            s"  occlusion samples counted: early $earlyOcc (expect 2), late $lateOcc (expect 0)")
         utest.assert(earlyOcc == 2 && lateOcc == 0)
         finishQuad(d)
         println("  PASSED")

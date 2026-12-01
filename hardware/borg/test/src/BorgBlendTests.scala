@@ -218,11 +218,13 @@ object BorgBlendTests extends TestSuite {
         val dst = C(30, 200, 90, 120)
 
         val gotMin = doBlend(d, enable = true, ZERO, ZERO, OP_MIN, ZERO, ZERO, OP_MIN, src, dst)
-        println(f"  MIN with both factors ZERO -> (${gotMin.r},${gotMin.g},${gotMin.b},${gotMin.a})")
+        println(
+            f"  MIN with both factors ZERO -> (${gotMin.r},${gotMin.g},${gotMin.b},${gotMin.a})")
         utest.assert(gotMin == C(30, 100, 50, 120))
 
         val gotMax = doBlend(d, enable = true, ZERO, ZERO, OP_MAX, ZERO, ZERO, OP_MAX, src, dst)
-        println(f"  MAX with both factors ZERO -> (${gotMax.r},${gotMax.g},${gotMax.b},${gotMax.a})")
+        println(
+            f"  MAX with both factors ZERO -> (${gotMax.r},${gotMax.g},${gotMax.b},${gotMax.a})")
         utest.assert(gotMax == C(200, 200, 90, 180))
         println("  PASSED")
       }
@@ -238,7 +240,8 @@ object BorgBlendTests extends TestSuite {
         println(f"  200 + 200 -> ${add.r} (expect 255, wrap would give 145)")
         utest.assert(add == C(255, 255, 255, 255))
 
-        val sub = doBlend(d, enable = true, ZERO, ONE, OP_SUBTRACT, ZERO, ONE, OP_SUBTRACT, src, dst)
+        val sub = doBlend(d, enable = true, ZERO, ONE, OP_SUBTRACT, ZERO, ONE,
+                          OP_SUBTRACT, src, dst)
         println(f"  0 - 200 -> ${sub.r} (expect 0, wrap would give 56)")
         utest.assert(sub == C(0, 0, 0, 0))
         println("  PASSED")

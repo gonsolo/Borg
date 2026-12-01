@@ -60,7 +60,8 @@ class BorgIterator(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     tile_max_reg.y      := io.cmdPop.bits.tileOrigin.y +& 4.U
     iter_reg            := io.cmdPop.bits.tileOrigin
     iter_valid          := true.B
-    if (BorgDebug.trace) printf("[ITER] cmdPop origin=(%d,%d) phaseIdle=%d iterValid=%d shaderIdx=%d\n",
+    if (BorgDebug.trace)
+      printf("[ITER] cmdPop origin=(%d,%d) phaseIdle=%d iterValid=%d shaderIdx=%d\n",
       io.cmdPop.bits.tileOrigin.x, io.cmdPop.bits.tileOrigin.y,
       io.phaseIdle, iter_valid, tileIndex(shader_iter_reg))
   }

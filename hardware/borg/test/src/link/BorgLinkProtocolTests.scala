@@ -156,7 +156,8 @@ object BorgLinkProtocolTests extends TestSuite {
           dut.io.socMmio.req.bits.write.poke(true.B)
           dut.io.socMmio.req.bits.size.poke(2.U)
           var c = 0
-          while (c < TIMEOUT && !dut.io.socMmio.req.ready.peek().litToBoolean) { dut.clock.step(1); c += 1 }
+          while (c < TIMEOUT && !dut.io.socMmio.req.ready.peek().litToBoolean) {
+            dut.clock.step(1); c += 1 }
           dut.clock.step(1)
           dut.io.socMmio.req.valid.poke(false.B)
 

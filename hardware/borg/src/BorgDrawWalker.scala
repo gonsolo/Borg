@@ -74,9 +74,11 @@ class BorgDrawWalkerIO(val cfg: BorgConfig) extends Bundle {
 class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val io = IO(new BorgDrawWalkerIO(cfg))
 
-  private val (sIdle :: sLoadVS :: sLoadConst :: sWaitDMA :: sAssemble :: sFetchIdx :: sIdxDone :: sRunVS ::
-               sWaitVS :: sStage :: sRunSetup :: sNext :: sHold :: sCache :: sCacheDone :: Nil) = Enum(15)
-  private val (bIdle :: bWaitSetup :: bBin :: bWaitBin :: bStore :: bPaused :: bCache :: Nil) = Enum(7)
+  private val (sIdle :: sLoadVS :: sLoadConst :: sWaitDMA :: sAssemble :: sFetchIdx :: sIdxDone ::
+               sRunVS :: sWaitVS :: sStage :: sRunSetup :: sNext :: sHold :: sCache :: sCacheDone ::
+               Nil) = Enum(15)
+  private val (bIdle :: bWaitSetup :: bBin :: bWaitBin :: bStore :: bPaused :: bCache :: Nil) =
+    Enum(7)
   private val state = RegInit(sIdle)
   private val bState = RegInit(bIdle)
   io.fsm := Cat(bState, state)
@@ -108,8 +110,9 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val eClipW = Reg(Vec(ctxs, Vec(3, UInt(32.W))))
   private val eScreen = Reg(Vec(ctxs, Vec(6, UInt(32.W))))
   private val eDet   = Reg(Vec(ctxs, UInt(32.W)))
-  private val eClipped = Reg(Vec(ctxs, Bool()))   // setup_clipped: the box bounds a triangle with W <= 0
-  private val head   = RegInit(0.U(1.W))           // the context the back finishes next: triangle order
+  // setup_clipped: the box bounds a triangle with W <= 0
+  private val eClipped = Reg(Vec(ctxs, Bool()))
+  private val head   = RegInit(0.U(1.W))  // the context the back finishes next: triangle order
   private val bTri   = eTri(head)
   private val isBack = RegInit(false.B)
   private val stageIdx = RegInit(0.U(5.W))
@@ -135,10 +138,14 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val slotWasBusy = RegNext(io.slotBusy, VecInit(Seq.fill(cfg.quadSlots)(false.B)))
   private def finished(s: UInt): Bool = slotWasBusy(s) && !io.slotBusy(s)
   private def slotFree(c: UInt): Bool = !eValid(c) || eDone(c)
-  // The front's DMAs and the back's bins and store never overlap (a snoop read beside them returns 0).
-  private val frontDma = state === sWaitDMA || state === sLoadVS || state === sLoadConst || state === sFetchIdx || state === sCache
-  private val backMem  = bState === bBin || bState === bWaitBin || bState === bStore || bState === bCache
-  private def retire(): Unit = { eValid(head) := false.B; if (ctxs > 1) head := ~head; bState := bIdle }
+  // The front's DMAs and the back's bins and store never overlap
+  // (a snoop read beside them returns 0).
+  private val frontDma = state === sWaitDMA || state === sLoadVS || state === sLoadConst ||
+    state === sFetchIdx || state === sCache
+  private val backMem  = bState === bBin || bState === bWaitBin ||
+    bState === bStore || bState === bCache
+  private def retire(): Unit = {
+    eValid(head) := false.B; if (ctxs > 1) head := ~head; bState := bIdle }
   private val hold = bState === bPaused && !bResume   // a full bin: the front stops where it can
 
   io.busy := state =/= sIdle
@@ -170,10 +177,12 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.binner.countReadEn   := false.B
   io.store.active := bState === bStore || bState === bCache
   io.store.req    := false.B
-  io.store.addr   := Mux(bState === bCache, cacheAddr(bTri), bRecordBase + (BorgSetupRom.Record.Meta * 4).U)
+  io.store.addr   :=
+    Mux(bState === bCache, cacheAddr(bTri), bRecordBase + (BorgSetupRom.Record.Meta * 4).U)
   // Meta word: bits 31:2 the draw's state block (a word address, 0 outside a
   // render list), bit 1 = back-facing; bit 0 is unused.
-  io.store.wdata  := Mux(bState === bCache, bCacheWord, Cat(io.stateAddr(GpuMemIO.AddrBits - 1, 2), isBack, 0.U(1.W)))
+  io.store.wdata  := Mux(bState === bCache, bCacheWord,
+                         Cat(io.stateAddr(GpuMemIO.AddrBits - 1, 2), isBack, 0.U(1.W)))
 
   // Vertex shader: VertexIndex/InstanceIndex, one corner per lane; setup ROM: none.
   private val inVS = state === sRunVS || state === sWaitVS
@@ -294,9 +303,11 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       // A triangle whose box misses the window takes no vertex shader and no setup here.
       val ox = Cat(io.mmio.fbOriginX, 0.U(2.W)); val oy = Cat(io.mmio.fbOriginY, 0.U(2.W))
       val wx = Cat(io.mmio.fbWidthTiles, 0.U(2.W)); val wy = Cat(io.mmio.fbHeightTiles, 0.U(2.W))
-      val (lx, hx, ly, hy) = (cacheWord(7, 0), cacheWord(15, 8), cacheWord(23, 16), cacheWord(31, 24))
+      val (lx, hx, ly, hy) =
+        (cacheWord(7, 0), cacheWord(15, 8), cacheWord(23, 16), cacheWord(31, 24))
       def px(v: UInt) = Cat(v, 0.U(4.W))
-      val miss = lx > hx || ly > hy || px(hx) +& 15.U < ox || px(hy) +& 15.U < oy || px(lx) >= ox +& wx || px(ly) >= oy +& wy
+      val miss = lx > hx || ly > hy || px(hx) +& 15.U < ox || px(hy) +& 15.U < oy ||
+        px(lx) >= ox +& wx || px(ly) >= oy +& wy
       state := Mux(miss, sNext, Mux(indexed, sFetchIdx, sIdxDone))
     }
     is(sFetchIdx) {
@@ -345,8 +356,8 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
         io.uniformWrite.addr := Cat(fc, stageIdx)   // the front's page
         io.uniformWrite.data := MuxLookup(stageIdx, 0.U)(
           (for (c <- 0 until 3; j <- 0 until 4) yield (4 * c + j).U -> clip(c)(j)) ++ Seq(
-            12.U -> d.viewport(0), 13.U -> d.viewport(1), 14.U -> d.viewport(2), 15.U -> d.viewport(3),
-            16.U -> d.depthScale, 17.U -> d.depthOffset,
+            12.U -> d.viewport(0), 13.U -> d.viewport(1), 14.U -> d.viewport(2),
+            15.U -> d.viewport(3), 16.U -> d.depthScale, 17.U -> d.depthOffset,
             18.U -> "h3F800000".U,       //  1.0
             // 4x sample offsets, or all at the centre for single-sample so samples resolve exactly.
             19.U -> Mux(d.singleSample, 0.U, "hBE000000".U),   // -0.125
@@ -409,12 +420,15 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
         val xs = Seq(screen(0), screen(2), screen(4)); val ys = Seq(screen(1), screen(3), screen(5))
         // Framebuffer pixels (up to 8191), then relative to the render window.
         val G = 13
-        val loX = PixelBox.toPixel(cfg, xs.reduce(minOf), G); val hiX = PixelBox.toPixel(cfg, xs.reduce(maxOf), G)
-        val loY = PixelBox.toPixel(cfg, ys.reduce(minOf), G); val hiY = PixelBox.toPixel(cfg, ys.reduce(maxOf), G)
+        val loX = PixelBox.toPixel(cfg, xs.reduce(minOf), G);
+        val hiX = PixelBox.toPixel(cfg, xs.reduce(maxOf), G)
+        val loY = PixelBox.toPixel(cfg, ys.reduce(minOf), G);
+        val hiY = PixelBox.toPixel(cfg, ys.reduce(maxOf), G)
         val ox = Cat(io.mmio.fbOriginX, 0.U(2.W)); val oy = Cat(io.mmio.fbOriginY, 0.U(2.W))
         val wx = Cat(io.mmio.fbWidthTiles, 0.U(2.W)); val wy = Cat(io.mmio.fbHeightTiles, 0.U(2.W))
         // One pixel of slack on the far side for the ~22-bit reciprocal corners.
-        val outside = boxed && (hiX +& 1.U < ox || hiY +& 1.U < oy || loX >= ox +& wx || loY >= oy +& wy)
+        val outside = boxed &&
+          (hiX +& 1.U < ox || hiY +& 1.U < oy || loX >= ox +& wx || loY >= oy +& wy)
         def local(v: UInt, o: UInt, w: UInt) = Mux(v < o, 0.U, Mux(v - o >= w, w - 1.U, v - o))
         val full = ((1 << cfg.coordWidth) - 1).U
         val lx = local(loX, ox, wx); val ly = local(loY, oy, wy)
@@ -461,7 +475,8 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
     when(bState === bWaitSetup && eDone(head)) {
       printf("[DRAW] setup tri=%d det=0x%x screen=(0x%x,0x%x) (0x%x,0x%x) (0x%x,0x%x)\n",
-        bTri, eDet(head), eScreen(head)(0), eScreen(head)(1), eScreen(head)(2), eScreen(head)(3), eScreen(head)(4), eScreen(head)(5))
+        bTri, eDet(head), eScreen(head)(0), eScreen(head)(1), eScreen(head)(2), eScreen(head)(3),
+        eScreen(head)(4), eScreen(head)(5))
     }
   }
 
@@ -469,8 +484,10 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private def ordered(x: UInt): UInt = Mux(x(31), ~x, x | (1.U << 31))
 
   // Index buffer words (snoop-only DMA of the aligned word holding pos(k)).
-  when(io.dma.snoop.valid && state === sWaitDMA && nextAfterDMA === sCacheDone) { cacheWord := io.dma.snoop.bits }
-  when(io.dma.snoop.valid && state === sWaitDMA && (nextAfterDMA === sFetchIdx || nextAfterDMA === sIdxDone)) {
+  when(io.dma.snoop.valid && state === sWaitDMA && nextAfterDMA === sCacheDone) {
+    cacheWord := io.dma.snoop.bits }
+  when(io.dma.snoop.valid && state === sWaitDMA &&
+       (nextAfterDMA === sFetchIdx || nextAfterDMA === sIdxDone)) {
     val c = k - 1.U                                  // k already advanced
     val byteAddr = d.indexBase +& Mux(idx16, pos(c) << 1, pos(c) << 2)
     val word = io.dma.snoop.bits
@@ -494,7 +511,8 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   }
   // Setup ROM: screen corners and det M.
   for (c <- 0 until ctxs) when(eValid(c) && !eDone(c) && io.csrSlot === c.U && io.csrWrite(0).en) {
-    for (r <- 0 until 6) when(io.csrWrite(0).addr === (Csr.SetupScreen0 + r).U) { eScreen(c)(r) := io.csrWrite(0).data(31, 0) }
+    for (r <- 0 until 6) when(io.csrWrite(0).addr === (Csr.SetupScreen0 + r).U) {
+      eScreen(c)(r) := io.csrWrite(0).data(31, 0) }
     when(io.csrWrite(0).addr === Csr.SetupDet.U) { eDet(c) := io.csrWrite(0).data(31, 0) }
     when(io.csrWrite(0).addr === Csr.SetupClipped.U) { eClipped(c) := io.csrWrite(0).data(0) }
   }

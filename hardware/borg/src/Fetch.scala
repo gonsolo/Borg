@@ -53,13 +53,17 @@ class Fetch(cfg: BorgConfig) extends Module {
   private val fetchRast = io.fromRast; private val fetchSetup = io.fromSetup
   private val rasterShort = io.drawSingle && rasterRomAddrReg === BorgRasterRom.drawSampleDepthPc.U
   private val rasterWord =
-    Mux(io.drawMode, Mux(rasterShort, 0.U, drawRasterRom(rasterRomAddrReg)), rasterRom(rasterRomAddrReg))
+    Mux(io.drawMode, Mux(rasterShort, 0.U, drawRasterRom(rasterRomAddrReg)),
+        rasterRom(rasterRomAddrReg))
   private val setupStop = io.setupShort && rasterRomAddrReg === BorgSetupRom.shortPc.U ||
-    io.setupBox && (rasterRomAddrReg === BorgSetupRom.boxPc.U || rasterRomAddrReg === BorgSetupRom.pointBoxPc.U)
+    io.setupBox && (rasterRomAddrReg === BorgSetupRom.boxPc.U ||
+                    rasterRomAddrReg === BorgSetupRom.pointBoxPc.U)
   io.word := Mux(fetchRast, rasterWord,
-    Mux(fetchSetup, Mux(setupStop, 0.U, setupRom(rasterRomAddrReg)), instructionMemory.read(imemIndex(nextPC))))
+    Mux(fetchSetup, Mux(setupStop, 0.U, setupRom(rasterRomAddrReg)),
+        instructionMemory.read(imemIndex(nextPC))))
 
-  io.mem.req := false.B; io.mem.addr := 0.U; io.mem.wr := false.B; io.mem.wdata := 0.U; io.mem.wlen := 1.U
+  io.mem.req := false.B; io.mem.addr := 0.U; io.mem.wr := false.B;
+  io.mem.wdata := 0.U; io.mem.wlen := 1.U
 
   // One write port for the cache fill and DMA/MMIO loads, which never run at the same time. A load
   // past IMEM is dropped: the cache fetches the rest of the program.
@@ -69,7 +73,8 @@ class Fetch(cfg: BorgConfig) extends Module {
   private val extWriteEn  = io.load.valid && io.load.bits.addr < cfg.maxInstructions.U
   private val extWriteIdx = io.load.bits.addr(log2Ceil(cfg.maxInstructions) - 1, 0)
   when(extWriteEn || fillWriteEn) {
-    instructionMemory.write(Mux(fillWriteEn, fillWriteIdx, extWriteIdx), Mux(fillWriteEn, fillWriteData, io.load.bits.data))
+    instructionMemory.write(Mux(fillWriteEn, fillWriteIdx, extWriteIdx),
+                            Mux(fillWriteEn, fillWriteData, io.load.bits.data))
   }
   wireICache()
 
@@ -174,7 +179,8 @@ class Fetch(cfg: BorgConfig) extends Module {
     val unswept = RegNext(sweeping && imemIndex(nextPC) >= sweepIdx)
     val unsweptValid = RegNext(sweepValid && !flush)
     val hit = Mux(unswept, unsweptValid && inImem,
-      cur.valid && cur.epoch === epoch && Mux(inImem, !cur.far, cur.far && cur.tag === pc(cfg.pcBits - 1, lb)))
+      cur.valid && cur.epoch === epoch &&
+        Mux(inImem, !cur.far, cur.far && cur.tag === pc(cfg.pcBits - 1, lb)))
 
     val w = Wire(new ICacheLine(cfg.pcBits - lb))
     w.valid := true.B
