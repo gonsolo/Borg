@@ -6,5 +6,36 @@
 music     sound/alte_kaserne_24m40.m4a  13.7  0.35  440-478,0-440,532-
 coldopen  build/coldopen.mp4  13.7
 title     -  5
-stack     build/anim/videos/part1/1080p30/Stack.mp4  34.800000
-vimborg   build/vim/01_borg.mp4  8
+# 1. What Borg is
+3         -  4
+anim      build/anim/videos/part1/1080p30/Stack.mp4  34.800000
+shot      footage/vim/01_borg.png  6
+anim      build/anim/videos/part1b/1080p30/Backends.mp4  32.928776
+# 2. What Vulkan 1.0 asks of hardware
+6         -  4
+anim      build/anim/videos/part2/1080p30/Requirements.mp4  29.600000
+anim      build/anim/videos/part2/1080p30/Compute.mp4  33.033333
+anim      build/anim/videos/part2/1080p30/Quads.mp4  27.000000
+shot      footage/vim/07_quads.png  6
+anim      build/anim/videos/part2/1080p30/Descriptors.mp4  28.391536
+anim      build/anim/videos/part2/1080p30/DrawFrontEnd.mp4  44.498698
+# 3. A driver and compiler for 32 registers
+12        -  5
+anim      build/anim/videos/part3/1080p30/DriverCompiler.mp4  46.433333
+anim      build/anim/videos/part3/1080p30/IsaSource.mp4  36.533333
+shot      footage/vim/10_isa.png  6
+anim      build/anim/videos/part3/1080p30/Hoist.mp4  44.666667
+anim      build/anim/videos/part3/1080p30/OneHeap.mp4  37.333333
+# 4. Running the CTS against the hardware
+17        -  4
+anim      build/anim/videos/part4/1080p30/Simulator.mp4  28.033333
+anim      build/anim/videos/part4/1080p30/Board.mp4  49.300000
+shot      footage/vim/15_cts.png  6
+anim      build/anim/videos/part4/1080p30/Throughput.mp4  39.665365
+anim      build/anim/videos/part4/1080p30/Bugs.mp4  71.066667
+# 5. Lessons and what is next
+24        -  4
+anim      build/anim/videos/part5/1080p30/Lessons.mp4  63.464063
+anim      build/anim/videos/part5/1080p30/Next.mp4  22.700000
+# 6. Links
+anim      build/anim/videos/part6/1080p30/Links.mp4  10.800000
