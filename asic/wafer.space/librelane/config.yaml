@@ -561,15 +561,8 @@ PNR_EXCLUDED_CELL_FILE: dir::pnr_exclude.cells
 # run: 2,468 uses of dlyc_1 specifically, OpenSTA's own preferred hold-fix
 # cell (4.77 ns/cell, so few are needed per path).
 #
-# PL_RESIZER_HOLD_ONLY_CELLS (added to the pinned LibreLane fork,
-# feat/concurrent-signoff-steps, commit dc0feb4 -- not yet pushed/repinned)
-# relaxes named cells back in around ONLY the hold repair_timing call in
-# ResizerTimingPostCTS, restoring dlyc_1 to the one pass it's actually meant
-# for while every setup/buffering pass -- in this step and every other --
-# still excludes it via PNR_EXCLUDED_CELL_FILE. Needs the flake.nix librelane
-# pin updated to the pushed commit before this variable does anything.
-PL_RESIZER_HOLD_ONLY_CELLS:
-  - gf180mcu_fd_sc_mcu7t5v0__dlyc_1
+# Hold repair has no dly exception: plain LibreLane has no hold-only cell list, so
+# OpenROAD repairs hold with ordinary cells (the fork key went 2026-12-01).
 
 # 2026-09-22, SUPERSEDED by measurement on the run described above. Jumper-only
 # is NOT sufficient on its own: that run left 70 violating nets after detailed
