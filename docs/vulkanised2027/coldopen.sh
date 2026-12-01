@@ -21,7 +21,7 @@ m $o/last.png -modulate 38,55 $o/dark.png
 # The word: wide capitals, narrowed, with rough edges, pits, scratches and a light chisel shading.
 m -size $S xc:none -font $o/cinzel-black.ttf -pointsize 360 -kerning 70 -fill white \
   -gravity center -annotate +0-20 BORG -resize 84x100% -background none -extent $S $o/text.png
-m $o/text.png -alpha extract -spread 5 -blur 0x1.5 -threshold 52% $o/edge.png
+m $o/text.png -alpha extract -seed 2 -spread 5 -blur 0x1.5 -threshold 52% $o/edge.png
 m -size $S xc: -seed 11 +noise Random -blur 0x3.5 \
   -colorspace gray -auto-level -threshold 33% $o/pits.png
 m -size $S xc: -seed 5 +noise Random -motion-blur 0x40+20 \
