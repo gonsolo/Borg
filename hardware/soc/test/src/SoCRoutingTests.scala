@@ -60,7 +60,8 @@ object SoCRoutingTests extends TestSuite {
         dut.clock.step(1)
         Predef.assert(!dut.io.isMem.peek().litToBoolean,        "isMem must be false")
         Predef.assert( dut.io.isSoc.peek().litToBoolean,         "isSoc must be true")
-        Predef.assert( dut.io.isUserBuggy.peek().litToBoolean,   "bug: isUserBuggy is true too — region overlap")
+        Predef.assert( dut.io.isUserBuggy.peek().litToBoolean,
+                      "bug: isUserBuggy is true too — region overlap")
         Predef.assert(!dut.io.isUserFixed.peek().litToBoolean,   "fix: isUserFixed must be false")
       }
     }
@@ -72,7 +73,8 @@ object SoCRoutingTests extends TestSuite {
         Predef.assert(!dut.io.isMem.peek().litToBoolean)
         Predef.assert(!dut.io.isSoc.peek().litToBoolean,       "isSoc must be false here")
         Predef.assert( dut.io.isUserBuggy.peek().litToBoolean, "isUser must be true")
-        Predef.assert( dut.io.isUserFixed.peek().litToBoolean, "fix must not regress true-user matches")
+        Predef.assert( dut.io.isUserFixed.peek().litToBoolean,
+                      "fix must not regress true-user matches")
       }
     }
 

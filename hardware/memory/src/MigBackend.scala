@@ -29,7 +29,8 @@ class MigUiIO extends Bundle {
     val app_cmd = Output(UInt(3.W)) // 0 = write, 1 = read
     val app_en = Output(Bool()) //  read/write command is valid
     val app_wdf_data = Output(UInt(128.W)) // 128-bit block of write data
-    val app_wdf_mask = Output(UInt(16.W)) // mask for the 16 bytes, mask bit = 0: write, mask bit = 1: leave byte in memory as it was
+    // mask for the 16 bytes, mask bit = 0: write, mask bit = 1: leave byte in memory as it was
+    val app_wdf_mask = Output(UInt(16.W))
     val app_wdf_wren = Output(Bool()) // write data is valid
     val app_wdf_end = Output(Bool()) // last piece of write data
 

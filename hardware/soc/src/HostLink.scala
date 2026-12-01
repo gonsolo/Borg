@@ -17,7 +17,7 @@ import hutt.HuttBus
   *   'M' off len data    memory write         'm' off len -> data
   *   'F' off len val     memory fill: `val` in every word
   *   'P' off mask val    -> val once (reg & mask) == val, or after 200M cycles
-  *   'S' -> 1            'D' -> 2048 words: the 4 KB pages of the 256 MB window Borg wrote since the
+  * 'S' -> 1 'D' -> 2048 words: the 4 KB pages of the 256 MB window Borg wrote since the
   *                                  last 'D', a bit each (page p: word p / 32, bit p % 32), cleared
   * }}}
   */
@@ -38,8 +38,8 @@ class HostLinkIO(mmioBits: Int) extends Bundle {
 class HostLink(mmioBits: Int = 10) extends Module {
   val io = IO(new HostLinkIO(mmioBits))
 
-  val (sCmd :: sArgs :: sExec :: sMmio :: sMmioResp :: sSend :: sData :: sBurstGo :: sBurst :: sRead :: sDirty :: sDirtyGot ::
-      sFillGo :: sFill :: Nil) = Enum(14)
+  val (sCmd :: sArgs :: sExec :: sMmio :: sMmioResp :: sSend :: sData :: sBurstGo :: sBurst ::
+       sRead :: sDirty :: sDirtyGot :: sFillGo :: sFill :: Nil) = Enum(14)
   val state = RegInit(sCmd)
   val cmd   = Reg(UInt(8.W))
   val args  = Reg(Vec(3, UInt(32.W)))
@@ -111,7 +111,8 @@ class HostLink(mmioBits: Int = 10) extends Module {
   def cmdIs(c: Char) = cmd === c.toInt.U
   def send(v: UInt, n: Int, next: UInt) = { tx := v; ntx := n.U; after := next; state := sSend }
 
-  io.in.ready := state === sCmd || state === sArgs || (state === sData && (nbyte =/= 3.U || q.io.enq.ready))
+  io.in.ready := state === sCmd || state === sArgs ||
+    (state === sData && (nbyte =/= 3.U || q.io.enq.ready))
   io.out.valid := state === sSend
   io.out.bits := tx(7, 0)
   io.outEnd := ntx === 1.U && after === sCmd
@@ -138,10 +139,11 @@ class HostLink(mmioBits: Int = 10) extends Module {
       when(io.in.fire) {
         cmd := io.in.bits
         arg := 0.U
-        nargs := MuxLookup(io.in.bits, 0.U)(Seq('W'.toInt.U -> 1.U, 'R'.toInt.U -> 1.U, 'M'.toInt.U -> 2.U,
-          'm'.toInt.U -> 2.U, 'P'.toInt.U -> 3.U, 'F'.toInt.U -> 3.U))
-        state := MuxLookup(io.in.bits, sCmd)(Seq('W'.toInt.U -> sArgs, 'R'.toInt.U -> sArgs, 'M'.toInt.U -> sArgs,
-          'm'.toInt.U -> sArgs, 'P'.toInt.U -> sArgs, 'F'.toInt.U -> sArgs, 'S'.toInt.U -> sExec, 'D'.toInt.U -> sExec))
+        nargs := MuxLookup(io.in.bits, 0.U)(Seq('W'.toInt.U -> 1.U, 'R'.toInt.U -> 1.U,
+          'M'.toInt.U -> 2.U, 'm'.toInt.U -> 2.U, 'P'.toInt.U -> 3.U, 'F'.toInt.U -> 3.U))
+        state := MuxLookup(io.in.bits, sCmd)(Seq('W'.toInt.U -> sArgs, 'R'.toInt.U -> sArgs,
+          'M'.toInt.U -> sArgs, 'm'.toInt.U -> sArgs, 'P'.toInt.U -> sArgs, 'F'.toInt.U -> sArgs,
+          'S'.toInt.U -> sExec, 'D'.toInt.U -> sExec))
         ridx := 0.U
       }
     }

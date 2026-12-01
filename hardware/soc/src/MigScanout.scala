@@ -17,7 +17,8 @@ class MigScanoutIO extends Bundle {
 }
 
 /** A video timing: active pixels, front porch, sync and back porch per axis. */
-case class VideoMode(w: Int, h: Int, hFront: Int, hSync: Int, hBack: Int, vFront: Int, vSync: Int, vBack: Int, negSync: Boolean) {
+case class VideoMode(w: Int, h: Int, hFront: Int, hSync: Int, hBack: Int, vFront: Int, vSync: Int,
+                     vBack: Int, negSync: Boolean) {
   val hTotal = w + hFront + hSync + hBack
   val vTotal = h + vFront + vSync + vBack
 }
@@ -33,12 +34,12 @@ class MigUiArbiterIO extends Bundle {
   val mig = new MigUi
 }
 
-/** HDMI in `mode` from a picture in the MIG's DDR3. Each frame starts with the 16-byte descriptor at
-  * `descAddr`: base, pitch (bytes, both multiples of 16), width | height << 16, format (0 off,
-  * 1 BGRA8, 2 RGBA8; bit 2: in Borg's 4x4 tiles, pitch then a row of tiles). The picture is centred and
-  * shown at the largest integer scale up to 8 that fits; a source line is fetched into a two-line buffer
-  * during the line before it is first shown. The MIG side runs in this module's clock, the pixels in `pixClock`
-  * (125 MHz, a pixel every fifth cycle, as [[HdmiColourBars]]).
+/** HDMI in `mode` from a picture in the MIG's DDR3. Each frame starts with the 16-byte descriptor
+  * at `descAddr`: base, pitch (bytes, both multiples of 16), width | height << 16, format (0 off,
+  * 1 BGRA8, 2 RGBA8; bit 2: in Borg's 4x4 tiles, pitch then a row of tiles). The picture is centred
+  * and shown at the largest integer scale up to 8 that fits; a source line is fetched into a
+  * two-line buffer during the line before it is first shown. The MIG side runs in this module's
+  * clock, the pixels in `pixClock` (125 MHz, a pixel every fifth cycle, as [[HdmiColourBars]]).
   */
 class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Module {
   val io = IO(new MigScanoutIO)
@@ -77,17 +78,21 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
   val lineBase = Reg(UInt(32.W))
 
   // A tiled picture's 16-byte word is one row of a 4x4 tile: the next one is a tile further.
-  val byteAddr = Mux(state === sLine, lineBase + Mux(tiled, Cat(issued, 0.U(6.W)), Cat(issued, 0.U(4.W))), descAddr.U(32.W))
+  val byteAddr = Mux(state === sLine,
+                     lineBase + Mux(tiled, Cat(issued, 0.U(6.W)), Cat(issued, 0.U(4.W))),
+                     descAddr.U(32.W))
   m.app_addr := Cat(byteAddr(28, 4), 0.U(3.W))
   m.app_en   := (state === sDesc) ||
-                (state === sLine && issued =/= words && issued - received < 16.U && m.init_calib_complete)
+                (state === sLine && issued =/= words && issued - received < 16.U &&
+                 m.init_calib_complete)
 
   switch(state) {
     is(sIdle) {
       when(frameS =/= frameSeen && m.init_calib_complete) { frameSeen := frameS; state := sDesc }
         .elsewhen(lineS =/= lineSeen) {
           lineSeen := lineS
-          lineBase := Mux(tiled, base + (row >> 2) * pitch + Cat(row(1, 0), 0.U(4.W)), base + row * pitch)
+          lineBase :=
+            Mux(tiled, base + (row >> 2) * pitch + Cat(row(1, 0), 0.U(4.W)), base + row * pitch)
           half     := row(0)
           issued   := 0.U
           received := 0.U
@@ -100,7 +105,8 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
         val d  = m.app_rd_data
         val w  = d(79, 64)
         val h  = d(95, 80)
-        val ok = d(3, 0) === 0.U && d(35, 32) === 0.U && w <= mode.w.U && h <= mode.h.U && d(127, 99) === 0.U
+        val ok = d(3, 0) === 0.U && d(35, 32) === 0.U && w <= mode.w.U &&
+          h <= mode.h.U && d(127, 99) === 0.U
         base   := d(31, 0)
         pitch  := d(63, 32)
         width  := w
@@ -108,7 +114,8 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
         height := h
         format := Mux(ok, d(97, 96), 0.U)
         tiled  := d(98)
-        scale  := (1 to 8).map(k => Mux(w * k.U <= mode.w.U && h * k.U <= mode.h.U, k.U, 1.U)).reduce((a, b) => Mux(b > a, b, a))
+        scale  := (1 to 8).map(k => Mux(w * k.U <= mode.w.U && h * k.U <= mode.h.U, k.U, 1.U))
+                    .reduce((a, b) => Mux(b > a, b, a))
         descT  := !descT
         state  := sIdle
       }
@@ -136,8 +143,10 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
       when(h === (mode.hTotal - 1).U) { v := next }
     }
     val de    = h < mode.w.U && v < mode.h.U
-    val hsync = (h >= (mode.w + mode.hFront).U && h < (mode.w + mode.hFront + mode.hSync).U) ^ mode.negSync.B
-    val vsync = (v >= (mode.h + mode.vFront).U && v < (mode.h + mode.vFront + mode.vSync).U) ^ mode.negSync.B
+    val hsync = (h >= (mode.w + mode.hFront).U && h < (mode.w + mode.hFront + mode.hSync).U) ^
+      mode.negSync.B
+    val vsync = (v >= (mode.h + mode.vFront).U && v < (mode.h + mode.vFront + mode.vSync).U) ^
+      mode.negSync.B
     // The descriptor, taken when its toggle arrives (in the blanking after the frame request), and
     // the picture's place on the screen, registered: they change once a frame.
     val dS    = ShiftRegister(descT, 2, false.B, true.B)
@@ -158,7 +167,8 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
     frameT := fT
     lineT  := lT
     row    := r
-    // The next line's source row and repeat count, decided at its line's start, shown from the next.
+    // The next line's source row and repeat count, decided at
+    // its line's start, shown from the next.
     val nOn = RegInit(false.B); val nSy = RegInit(0.U(9.W)); val nCy = RegInit(0.U(4.W))
     val cOn = RegInit(false.B); val cSy = RegInit(0.U(9.W))
     // Decided a cycle early: they change once a line.

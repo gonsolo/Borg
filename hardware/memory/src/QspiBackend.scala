@@ -20,7 +20,8 @@ class QspiBackend extends Module {
 
   // sRdReq/sWrReq hold start until the controller goes busy: it refuses a
   // start in the PSRAM CS-high gap (ram_a_block), which dropped one-cycle pulses.
-  val sIdle :: sRdReq :: sRdB0 :: sRdB1 :: sRdDone :: sWrReq :: sWrB0 :: sWrB1 :: sWrDone :: Nil = Enum(9)
+  val sIdle :: sRdReq :: sRdB0 :: sRdB1 :: sRdDone :: sWrReq :: sWrB0 :: sWrB1 :: sWrDone :: Nil =
+    Enum(9)
   val state = RegInit(sIdle)
 
   val byteLo = RegInit(0.U(8.W))

@@ -56,7 +56,8 @@ class QspiSocTop(val CLOCK_MHZ: Int) extends RawModule with SoCLogic {
   )
   uio_oe := Mux(
     rst_n,
-    Cat(3.U(2.W), qspiBackend.io.qspiPins.dataOe(3, 2), 1.U(1.W), qspiBackend.io.qspiPins.dataOe(1, 0), 1.U(1.W)),
+    Cat(3.U(2.W), qspiBackend.io.qspiPins.dataOe(3, 2), 1.U(1.W),
+        qspiBackend.io.qspiPins.dataOe(1, 0), 1.U(1.W)),
     0.U(8.W)
   )
 

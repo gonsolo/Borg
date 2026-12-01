@@ -44,7 +44,8 @@ object Emit {
     if (new java.io.File(filelistPath).exists()) {
       val lines = scala.io.Source.fromFile(filelistPath).getLines().toList
       allFiles ++= lines
-        .filterNot(_.startsWith("verification/"))  // probe/layer files: yosys cannot parse _layerCapture
+        // probe/layer files: yosys cannot parse _layerCapture
+        .filterNot(_.startsWith("verification/"))
         .map(f => s"../$targetDir/$f")
     }
   }

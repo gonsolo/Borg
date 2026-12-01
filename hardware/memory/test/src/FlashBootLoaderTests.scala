@@ -29,7 +29,8 @@ object FlashBootLoaderTests extends TestSuite {
         // After reset: boot_done=false, CS high (deasserted), SPI clock low
         dut.clock.step(1)
         Predef.assert(dut.io.boot_done.peek().litValue == 0,    "boot_done must be false on reset")
-        Predef.assert(dut.io.flash_csn.peek().litValue == 1,    "CS must be deasserted (high) on reset")
+        Predef.assert(dut.io.flash_csn.peek().litValue == 1,
+                      "CS must be deasserted (high) on reset")
         Predef.assert(dut.io.spi_clk.peek().litValue == 0,      "SPI clock must be low on reset")
         Predef.assert(dut.io.backend.startWrite.peek().litValue == 0, "no write on reset")
 

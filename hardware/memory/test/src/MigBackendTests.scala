@@ -10,9 +10,11 @@ import utest._
 // MigBackend tests: the whole adapter, with both clocks running
 // The test acts as MemoryController on one side and the MIG on the other.
 
-// busy_until_calibrated: busy stays 1 until the MIG's calibration signal has passed through the two flip-flops
+// busy_until_calibrated: busy stays 1 until the MIG's calibration signal
+// has passed through the two flip-flops
 
-// write_reaches_mig: a write from Borg reaches the MIG with the right data, mask, command and address, Borg then gets done
+// write_reaches_mig: a write from Borg reaches the MIG with the right data, mask,
+// command and address, Borg then gets done
 
 // read_returns_word: a read of word 5 returns 0xA005 from the 128-bit block the MIG hands back
 

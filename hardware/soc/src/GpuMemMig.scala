@@ -136,7 +136,8 @@ class GpuMemMig extends Module {
     uiLine := rd
 
     val lineData = VecInit((0 until 9).map(i => Cat((7 to 0 by -1).map(j => buf(8 * i + j)))))
-    val lineMask = VecInit((0 until 9).map(i => ~Cat((7 to 0 by -1).map(j => Fill(2, en(8 * i + j))))))
+    val lineMask =
+      VecInit((0 until 9).map(i => ~Cat((7 to 0 by -1).map(j => Fill(2, en(8 * i + j))))))
     val m = io.mig
     m.app_addr     := Cat(Mux(write, addr(31, 4) + k, fetch)(24, 0), 0.U(3.W))
     m.app_cmd      := Mux(write, 0.U, 1.U)

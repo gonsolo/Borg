@@ -35,7 +35,8 @@ object HuttBusSplitTests extends TestSuite {
             if (s.req.valid.peek().litToBoolean && s.req.ready.peek().litToBoolean) {
               val a = s.req.bits.addr.peek().litValue.toLong
               assert(((sent >> 9) & 1) == i && a == (sent & 0x1ff))
-              if (s.req.bits.write.peek().litToBoolean) { mems(i)(a) = s.req.bits.data.peek().litValue.toLong; pend(i) = Some(0L) }
+              if (s.req.bits.write.peek().litToBoolean) {
+                mems(i)(a) = s.req.bits.data.peek().litValue.toLong; pend(i) = Some(0L) }
               else pend(i) = Some(mems(i)(a))
             }
           }
@@ -56,7 +57,8 @@ object HuttBusSplitTests extends TestSuite {
           while (!c.req.ready.peek().litToBoolean) { step(); t += 1; assert(t < 100) }
           step(); c.req.valid.poke(false.B); c.resp.ready.poke(true.B)
           while (!c.resp.valid.peek().litToBoolean) { step(); t += 1; assert(t < 100) }
-          if (write) ref(a) = v else { assert(c.resp.bits.peek().litValue.toLong == ref(a)); checked += 1 }
+          if (write) ref(a) = v else {
+            assert(c.resp.bits.peek().litValue.toLong == ref(a)); checked += 1 }
           step(); c.resp.ready.poke(false.B)
         }
         assert(checked > 150)

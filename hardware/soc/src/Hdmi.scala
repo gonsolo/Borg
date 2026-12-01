@@ -90,7 +90,8 @@ class HdmiColourBarsIO extends Bundle {
   val vsync = Output(Bool())
 }
 
-/** 640x480 colour bars in a 125 MHz domain, a pixel every fifth cycle (`tick`): TMDS words for B, G, R and the clock. */
+/** 640x480 colour bars in a 125 MHz domain, a pixel every fifth cycle (`tick`): TMDS
+  * words for B, G, R and the clock. */
 class HdmiColourBars extends Module {
   val io = IO(new HdmiColourBarsIO)
 
@@ -130,9 +131,12 @@ class HdmiColourBars extends Module {
 
   // Colour bars: 8 vertical bars, White/Yellow/Cyan/Green/Magenta/Red/Blue/Black.
   val barIdx = hCount / 80.U
-  val red   = Mux(de && (barIdx === 0.U || barIdx === 1.U || barIdx === 4.U || barIdx === 5.U), 255.U(8.W), 0.U(8.W))
-  val green = Mux(de && (barIdx === 0.U || barIdx === 1.U || barIdx === 2.U || barIdx === 3.U), 255.U(8.W), 0.U(8.W))
-  val blue  = Mux(de && (barIdx === 0.U || barIdx === 2.U || barIdx === 4.U || barIdx === 6.U), 255.U(8.W), 0.U(8.W))
+  val red   = Mux(de && (barIdx === 0.U || barIdx === 1.U || barIdx === 4.U || barIdx === 5.U),
+                  255.U(8.W), 0.U(8.W))
+  val green = Mux(de && (barIdx === 0.U || barIdx === 1.U || barIdx === 2.U || barIdx === 3.U),
+                  255.U(8.W), 0.U(8.W))
+  val blue  = Mux(de && (barIdx === 0.U || barIdx === 2.U || barIdx === 4.U || barIdx === 6.U),
+                  255.U(8.W), 0.U(8.W))
 
   val enc = Seq((blue, Cat(vsync, hsync)), (green, 0.U), (red, 0.U)).map { case (data, c) =>
     val e = Module(new TmdsEncoder)

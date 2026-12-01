@@ -168,8 +168,10 @@ object SdramBackendTests extends TestSuite {
         Predef.assert(accepts == n - 1, s"expected ${n - 1} accept pulses, got $accepts")
         Predef.assert(cols.length == n, s"expected $n WRITE commands, got ${cols.length}")
         for (i <- 0 until n) {
-          Predef.assert(cols(i) == base + i, s"write $i col: got 0x${cols(i).toHexString} exp 0x${(base+i).toHexString}")
-          Predef.assert(data(i) == word(i),  s"write $i data: got 0x${data(i).toHexString} exp 0x${word(i).toHexString}")
+          Predef.assert(cols(i) == base + i,
+                        s"write $i col: got 0x${cols(i).toHexString} exp 0x${(base+i).toHexString}")
+          Predef.assert(data(i) == word(i),
+                        s"write $i data: got 0x${data(i).toHexString} exp 0x${word(i).toHexString}")
         }
         dut.clock.step(2)
         assert(dut.io.backend.busy.peek().litValue == 0)

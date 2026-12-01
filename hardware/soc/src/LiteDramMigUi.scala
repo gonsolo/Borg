@@ -16,7 +16,8 @@ class LiteDramWdata extends Bundle {
   val we   = UInt(16.W)
 }
 
-/** LiteDRAM's native user port as litedram_gen emits it: 16-byte lines, `addr` in lines, `we` per byte. */
+/** LiteDRAM's native user port as litedram_gen emits it: 16-byte
+  * lines, `addr` in lines, `we` per byte. */
 class LiteDramNative extends Bundle {
   val cmd   = Decoupled(new LiteDramCmd)
   val wdata = Decoupled(new LiteDramWdata)

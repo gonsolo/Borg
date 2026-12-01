@@ -41,7 +41,7 @@ private[soc] object SoCDecode {
   val PERI_SCANOUT_FB1       = 0xA
   val PERI_TIME_LIMIT        = 0xB
   val PERI_DEBUG             = 0xC
-  val PERI_WARM_RESET        = 0x5   // write WARM_RESET_MAGIC: warm reset for serial firmware reload
+  val PERI_WARM_RESET        = 0x5  // write WARM_RESET_MAGIC: warm reset for serial firmware reload
   val PERI_LINK_STATUS       = 0xD   // read-only: bit0 link_up, bit1 link_err
   val PERI_USER              = 0xF
 
@@ -265,7 +265,8 @@ trait SoCLogic { self: RawModule =>
         is(socPeriU(PERI_SCANOUT_FB0))     { scanout_fb_base0   := cpuData.req.bits.data(24, 0) }
         is(socPeriU(PERI_SCANOUT_FB1))     { scanout_fb_base1   := cpuData.req.bits.data(24, 0) }
         is(socPeriU(PERI_DEBUG))           { debug_register_data := cpuData.req.bits.data(0) }
-        is(socPeriU(PERI_WARM_RESET))      { warm_reset_pulse   := (cpuData.req.bits.data === WARM_RESET_MAGIC.U) }
+        is(socPeriU(PERI_WARM_RESET)) {
+          warm_reset_pulse   := (cpuData.req.bits.data === WARM_RESET_MAGIC.U) }
       }
     }
 

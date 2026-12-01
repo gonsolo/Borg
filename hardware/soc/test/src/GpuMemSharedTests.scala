@@ -3,7 +3,8 @@
 
 package soc
 
-import chisel3.{Bundle, Flipped, IO, Module, Vec, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth, fromLongToLiteral, fromBigIntToLiteral}
+import chisel3.{Bundle, Flipped, IO, Module, Vec, fromBooleanToLiteral, fromIntToLiteral,
+  fromIntToWidth, fromLongToLiteral, fromBigIntToLiteral}
 import chisel3.simulator.EphemeralSimulator._
 import borg.GpuMemIO
 import utest._
@@ -45,13 +46,15 @@ object GpuMemSharedTests extends TestSuite {
         dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
         m.init_calib_complete.poke(true.B)
         // A master's request: write (address, beats) or read (address); None while idle.
-        case class Op(write: Boolean, addr: Long, beats: Seq[Int], var beat: Int = 0, var delay: Int)
+        case class Op(write: Boolean, addr: Long, beats: Seq[Int],
+                      var beat: Int = 0, var delay: Int)
         val ops = Array.fill[Option[Op]](2)(None)
         var cycle = 0
         var checked = 0
         def newOp(): Op = {
           val a = 0x2000L + 2 * rnd.nextInt(48)
-          if (rnd.nextInt(3) == 0) Op(true, a, Seq.fill(1 + rnd.nextInt(8))(rnd.nextInt(1 << 16)), delay = rnd.nextInt(4))
+          if (rnd.nextInt(3) == 0)
+            Op(true, a, Seq.fill(1 + rnd.nextInt(8))(rnd.nextInt(1 << 16)), delay = rnd.nextInt(4))
           else Op(false, a & ~1L, Nil, delay = rnd.nextInt(4))
         }
         // The scan-out's reads: a line now and then, answered only to it.
@@ -104,11 +107,13 @@ object GpuMemSharedTests extends TestSuite {
               if (g.waccept.peek().litToBoolean) o.beat += 1
               if (g.ready.peek().litToBoolean) {
                 if (o.write) {
-                  for ((h, k) <- o.beats.zipWithIndex) { ref(o.addr + 2 * k) = h & 0xff; ref(o.addr + 2 * k + 1) = h >> 8 }
+                  for ((h, k) <- o.beats.zipWithIndex) {
+                    ref(o.addr + 2 * k) = h & 0xff; ref(o.addr + 2 * k + 1) = h >> 8 }
                 } else {
                   val want = (0 until 4).map(b => ref(o.addr + b).toLong << (8 * b)).sum
                   val got = g.data.peek().litValue.toLong
-                  if (got != want) println(f"cycle $cycle master $i read ${o.addr}%#x: $got%08x, memory $want%08x")
+                  if (got != want)
+                    println(f"cycle $cycle master $i read ${o.addr}%#x: $got%08x, memory $want%08x")
                   assert(got == want)
                   checked += 1
                 }

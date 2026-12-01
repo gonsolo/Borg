@@ -30,7 +30,8 @@ trait MinimalSoCLogic { self: RawModule =>
   def soc_ui_in: UInt
 
   lazy val cpu = withClockAndReset(soc_clk, !soc_rst_reg_n) {
-    Module(new Hutt(instrAddrWidth = instrAddrBits, dataAddrWidth = dataAddrBits, resetVector = ramBase, xlen = xlen))
+    Module(new Hutt(instrAddrWidth = instrAddrBits, dataAddrWidth = dataAddrBits,
+                    resetVector = ramBase, xlen = xlen))
   }
   lazy val mem = withClockAndReset(soc_clk, !soc_rst_reg_n) {
     // SDRAM: no flash/PSRAM bit, except that a Borg sees SDRAM 16 MB up
@@ -45,7 +46,8 @@ trait MinimalSoCLogic { self: RawModule =>
   }
   lazy val borg = withClockAndReset(soc_clk, !soc_rst_reg_n) { Module(new Borg(borgCfg.get)) }
   lazy val clint = withClockAndReset(soc_clk, !soc_rst_reg_n) { Module(new Clint) }
-  lazy val iCache = withClockAndReset(soc_clk, !soc_rst_reg_n) { Module(new hutt.InstrCache(instrAddrBits, 4096)) }
+  lazy val iCache = withClockAndReset(soc_clk, !soc_rst_reg_n) {
+    Module(new hutt.InstrCache(instrAddrBits, 4096)) }
   lazy val dCache = withClockAndReset(soc_clk, !soc_rst_reg_n) {
     Module(new hutt.DataCache(dataAddrBits, cacheable = isRam))
   }
@@ -150,14 +152,16 @@ trait MinimalSoCLogic { self: RawModule =>
     rxq.io.enq.valid       := uartRx.io.uart_rx_valid
     rxq.io.enq.bits        := uartRx.io.uart_rx_data
     uartRx.io.uart_rx_read := rxq.io.enq.ready
-    rxq.io.deq.ready       := socFire && !cpuData.req.bits.write && (socPeri === socPeriU(PERI_DEBUG_UART))
+    rxq.io.deq.ready       := socFire && !cpuData.req.bits.write &&
+      (socPeri === socPeriU(PERI_DEBUG_UART))
     val debug_uart_tx_busy = uartTx.io.uart_tx_busy
     val socReadData = WireDefault("hffffffff".U(32.W))
     switch(socPeri) {
       is(socPeriU(PERI_ID))                { socReadData := 0x41.U(32.W) }
       is(socPeriU(PERI_GPIO_OUT_SEL))      { socReadData := Cat(0.U(24.W), gpio_out_sel, 0.U(6.W)) }
       is(socPeriU(PERI_DEBUG_UART))        { socReadData := Cat(0.U(24.W), rxq.io.deq.bits) }
-      is(socPeriU(PERI_DEBUG_UART_STATUS)) { socReadData := Cat(0.U(30.W), rxq.io.deq.valid, debug_uart_tx_busy) }
+      is(socPeriU(PERI_DEBUG_UART_STATUS)) {
+        socReadData := Cat(0.U(30.W), rxq.io.deq.valid, debug_uart_tx_busy) }
       is(socPeriU(PERI_DEBUG_UART_BAUD))   { socReadData := Cat(0.U(19.W), debug_baud_divider) }
       is(socPeriU(PERI_TIME_LIMIT))        { socReadData := Cat(0.U(25.W), time_limit, 3.U(2.W)) }
     }

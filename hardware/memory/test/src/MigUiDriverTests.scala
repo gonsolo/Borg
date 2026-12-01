@@ -10,9 +10,10 @@ import utest._
 // W1, R1, R2: MigUiDriver tests (the test acts as the MIG).
 //
 // These tests drive MigUiDriver's request side and verify that:
-//   W1: a write to word 3 sends the right data, mask (0xFF3F), command and address, then pulses done
+// W1: a write to word 3 sends the right data, mask (0xFF3F), command and address, then pulses done
 //   R1: a read of word 5 returns slot 5 of the 128-bit block on rdata
-//   R2: while the MIG is not ready, the driver holds app_en and waits, then finishes once app_rdy goes high
+// R2: while the MIG is not ready, the driver holds app_en and waits,
+// then finishes once app_rdy goes high
 
 object MigUiDriverTests extends TestSuite {
 

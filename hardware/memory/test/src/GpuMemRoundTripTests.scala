@@ -79,7 +79,8 @@ object GpuMemRoundTripTests extends TestSuite {
           }
 
           if (i < 3 || i == numPixels - 1) {
-            println(s"[$cycle] GPU write $i: addr=0x${addr.toHexString} data=0x${pixelVal.toHexString}")
+            println(
+                s"[$cycle] GPU write $i: addr=0x${addr.toHexString} data=0x${pixelVal.toHexString}")
           }
         }
         println(s"[$cycle] ── All $numPixels GPU writes complete ──")

@@ -40,19 +40,22 @@ class HuttGpuMem(val addrWidth: Int, val instrWidth: Int, base: BigInt) extends 
   val beats  = (n +& lead +& 1.U) >> 1                // covering halfwords to write
   val whole  = !lead && !n(0)
   // The covering bytes with the write merged in, as halfwords.
-  val merged = VecInit((0 until 12).map(i => Mux(i.U >= lead && i.U < lead +& n, (wdata >> ((i.U - lead) << 3))(7, 0), buf(i))))
+  val merged = VecInit((0 until 12).map(
+      i => Mux(i.U >= lead && i.U < lead +& n, (wdata >> ((i.U - lead) << 3))(7, 0), buf(i))))
   val hw     = VecInit((0 until 5).map(i => Cat(merged(2 * i + 1), merged(2 * i))))
   val loaded = Cat((0 until 9).reverse.map(i => buf(i))) >> Cat(lead, 0.U(3.W))
 
   io.data.req.ready  := state === sIdle
   io.data.resp.valid := state === sResp
-  io.data.resp.bits  := MuxLookup(size, loaded(63, 0))(Seq(HuttSize.Byte -> loaded(7, 0), HuttSize.Half -> loaded(15, 0), HuttSize.Word -> loaded(31, 0)))
+  io.data.resp.bits  := MuxLookup(size, loaded(63, 0))(Seq(HuttSize.Byte -> loaded(7, 0),
+      HuttSize.Half -> loaded(15, 0), HuttSize.Word -> loaded(31, 0)))
   io.instr.req.ready  := state === sIdle && !io.data.req.valid
   io.instr.resp.valid := state === sFetchResp
   io.instr.resp.bits  := fetch
 
   io.mem.req   := state === sRead || state === sFetch
-  io.mem.addr  := MuxCase(hwBase, Seq((state === sFetch) -> (Cat(addr(instrWidth - 1, 0), 0.U(2.W)) - base.U),
+  io.mem.addr  :=
+    MuxCase(hwBase, Seq((state === sFetch) -> (Cat(addr(instrWidth - 1, 0), 0.U(2.W)) - base.U),
                                       (state === sRead) -> (hwBase + (k << 2))))
   io.mem.wr    := state === sBurst
   io.mem.wlen  := beats

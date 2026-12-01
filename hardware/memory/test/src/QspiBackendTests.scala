@@ -130,8 +130,10 @@ object QspiBackendTests extends TestSuite {
           s"Expected ≥10 nibbles (2 CMD + 6 ADDR + 2 DATA), got ${nibbles.length}: ${nibbles.mkString(",")}")
 
         // CMD = 0x02
-        Predef.assert(nibbles(0) == 0x0, s"CMD high nibble: expected 0x0, got 0x${nibbles(0).toHexString}")
-        Predef.assert(nibbles(1) == 0x2, s"CMD low  nibble: expected 0x2, got 0x${nibbles(1).toHexString}")
+        Predef.assert(nibbles(0) == 0x0,
+                      s"CMD high nibble: expected 0x0, got 0x${nibbles(0).toHexString}")
+        Predef.assert(nibbles(1) == 0x2,
+                      s"CMD low  nibble: expected 0x2, got 0x${nibbles(1).toHexString}")
 
         // ADDR = 0x000084 (byte address = Cat(0x800042, 0)[23:0] = 0x000084)
         val expectedAddr = Seq(0x0, 0x0, 0x0, 0x0, 0x8, 0x4)
@@ -141,15 +143,20 @@ object QspiBackendTests extends TestSuite {
         }
 
         // DATA low byte first: 0xCD (0xC, 0xD), then high byte: 0xAB (0xA, 0xB)
-        Predef.assert(nibbles(8)  == 0xC, s"DATA byte0 high: expected 0xC, got 0x${nibbles(8).toHexString}")
-        Predef.assert(nibbles(9)  == 0xD, s"DATA byte0 low:  expected 0xD, got 0x${nibbles(9).toHexString}")
-        Predef.assert(nibbles(10) == 0xA, s"DATA byte1 high: expected 0xA, got 0x${nibbles(10).toHexString}")
-        Predef.assert(nibbles(11) == 0xB, s"DATA byte1 low:  expected 0xB, got 0x${nibbles(11).toHexString}")
+        Predef.assert(nibbles(8)  == 0xC,
+                      s"DATA byte0 high: expected 0xC, got 0x${nibbles(8).toHexString}")
+        Predef.assert(nibbles(9)  == 0xD,
+                      s"DATA byte0 low:  expected 0xD, got 0x${nibbles(9).toHexString}")
+        Predef.assert(nibbles(10) == 0xA,
+                      s"DATA byte1 high: expected 0xA, got 0x${nibbles(10).toHexString}")
+        Predef.assert(nibbles(11) == 0xB,
+                      s"DATA byte1 low:  expected 0xB, got 0x${nibbles(11).toHexString}")
       }
     }
 
     test("DRAM read completes and returns correct data") {
-      // Hold spi_data_in = 0xA throughout; each nibble reads 0xA → each byte = 0xAA → dataOut = 0xAAAA
+      // Hold spi_data_in = 0xA throughout; each nibble reads 0xA →
+      // each byte = 0xAA → dataOut = 0xAAAA
       simulate(new QspiBackendHarness) { dut =>
         dut.io.spiDataIn.poke(0.U)  // delay_cycles_cfg = 0 during reset
         dut.reset.poke(true.B)
@@ -242,8 +249,10 @@ object QspiBackendTests extends TestSuite {
           s"Expected ≥2 CMD nibbles, got ${nibbles.length}: ${nibbles.mkString(",")}")
 
         // CMD = 0x0B (fast read)
-        Predef.assert(nibbles(0) == 0x0, s"CMD high nibble: expected 0x0, got 0x${nibbles(0).toHexString}")
-        Predef.assert(nibbles(1) == 0xB, s"CMD low  nibble: expected 0xB, got 0x${nibbles(1).toHexString}")
+        Predef.assert(nibbles(0) == 0x0,
+                      s"CMD high nibble: expected 0x0, got 0x${nibbles(0).toHexString}")
+        Predef.assert(nibbles(1) == 0xB,
+                      s"CMD low  nibble: expected 0xB, got 0x${nibbles(1).toHexString}")
       }
     }
   }

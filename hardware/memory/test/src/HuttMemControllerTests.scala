@@ -181,7 +181,8 @@ object HuttMemControllerTests extends TestSuite {
           val respValid = dut.io.cpuData.resp.valid.peek().litToBoolean
           val busy = dut.io.memBusy.peek().litToBoolean
           val be = dut.io.beState.peek().litValue
-          if (i < 15) println(s"  cy$i: reqRdy=$reqReady reqVld=$reqValid respVld=$respValid busy=$busy be=$be")
+          if (i < 15) println(
+              s"  cy$i: reqRdy=$reqReady reqVld=$reqValid respVld=$respValid busy=$busy be=$be")
           val reqFire = reqReady && reqValid
           if (reqFire && !writeAcked) {
             writeAcked = true

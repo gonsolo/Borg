@@ -3,7 +3,8 @@
 
 package soc
 
-import chisel3.{Bundle, Flipped, IO, Module, UInt, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth}
+import chisel3.{
+  Bundle, Flipped, IO, Module, UInt, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth}
 import chisel3.util.Decoupled
 import chisel3.simulator.EphemeralSimulator._
 import utest._
@@ -51,9 +52,11 @@ object UsbFifoTests extends TestSuite {
           val oe = !p.oeN.peek().litToBoolean
           assert(!(oe && p.dOe.peek().litToBoolean))
           if (!p.rdN.peek().litToBoolean && rxf) { assert(oe); host = host.tail }
-          if (!p.wrN.peek().litToBoolean && txe) { assert(p.dOe.peek().litToBoolean); sent += p.dOut.peek().litValue.toInt }
+          if (!p.wrN.peek().litToBoolean && txe) {
+            assert(p.dOe.peek().litToBoolean); sent += p.dOut.peek().litValue.toInt }
           if (dut.io.tx.ready.peek().litToBoolean && toSend.nonEmpty) toSend = toSend.tail
-          if (rxReady && dut.io.rx.valid.peek().litToBoolean) got += dut.io.rx.bits.peek().litValue.toInt
+          if (rxReady && dut.io.rx.valid.peek().litToBoolean)
+            got += dut.io.rx.bits.peek().litValue.toInt
           dut.clock.step()
         }
         assert(got.toSeq == down)
@@ -98,7 +101,8 @@ object UsbFifoTests extends TestSuite {
           val pop = rnd.nextBoolean()
           dut.io.deq.ready.poke(pop.B)
           if (push && dut.io.enq.ready.peek().litToBoolean) left = left.tail
-          if (pop && dut.io.deq.valid.peek().litToBoolean) got += dut.io.deq.bits.peek().litValue.toInt
+          if (pop && dut.io.deq.valid.peek().litToBoolean)
+            got += dut.io.deq.bits.peek().litValue.toInt
           dut.clock.step()
         }
         assert(got.toSeq == data)

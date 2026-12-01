@@ -20,13 +20,15 @@ object MigScanoutTests extends TestSuite {
   // Linear: a row every `pitch` bytes. Tiled: Borg's 4x4 tiles of 64 bytes, a row of tiles every
   // `pitch` bytes, a tile's rows 16 bytes apart.
   // Rows 0-3 of the picture, shown `k` times larger: `lines` screen lines are checked.
-  def picture(tiled: Boolean, mode: VideoMode = VideoMode.Vga640, w: Int = 8, h: Int = 480, k: Int = 1): Unit =
+  def picture(tiled: Boolean, mode: VideoMode = VideoMode.Vga640, w: Int = 8,
+              h: Int = 480, k: Int = 1): Unit =
       simulate(new MigScanoutRig(mode)) { dut =>
         val base = 0x10000L
         val lines4 = 4 * k
         val pitch = if (tiled) (w / 4) * 64L else 64L
         def at(x: Int, y: Int): Long =
-          if (tiled) base + (y >> 2) * pitch + (x >> 2) * 64 + (y & 3) * 16 + (x & 3) * 4 else base + y * pitch + 4 * x
+          if (tiled) base + (y >> 2) * pitch + (x >> 2) * 64 + (y & 3) * 16 + (x & 3) * 4 else
+            base + y * pitch + 4 * x
         val rnd   = new scala.util.Random(5)
         val lines = scala.collection.mutable.Map[Long, BigInt]().withDefaultValue(BigInt(0))
         def put(byte: Long, word: Long): Unit = {
@@ -34,7 +36,8 @@ object MigScanoutTests extends TestSuite {
           lines(l) = lines(l) & ~(BigInt(0xffffffffL) << sh) | (BigInt(word) << sh)
         }
         def pixel(x: Int, y: Int): Long = (0xA0L | x) << 16 | (y & 0xffL) << 8 | (x * 16 + (y & 15))
-        put(0x800, base); put(0x804, pitch); put(0x808, w | h.toLong << 16); put(0x80C, if (tiled) 5 else 1)
+        put(0x800, base); put(0x804, pitch); put(0x808, w | h.toLong << 16);
+        put(0x80C, if (tiled) 5 else 1)
         for (y <- 0 until 4; x <- 0 until w) put(at(x, y), pixel(x, y))
 
         val m = dut.io.mig
@@ -60,12 +63,14 @@ object MigScanoutTests extends TestSuite {
           if (dut.io.tick.peek().litToBoolean) {
             if (frame == 1 && hc < mode.w && vc >= y0) {
               val rgb  = dut.io.rgb.peek().litValue.toLong
-              val want = if (hc >= x0 && hc < x0 + w * k) pixel((hc - x0) / k, (vc - y0) / k) else 0L
+              val want = if (hc >= x0 && hc < x0 + w * k)
+                pixel((hc - x0) / k, (vc - y0) / k) else 0L
               assert(rgb == want)
               checked += 1
             }
             hc += 1
-            if (hc == mode.hTotal) { hc = 0; vc += 1; if (vc == mode.vTotal) { vc = 0; frame += 1 } }
+            if (hc == mode.hTotal) {
+              hc = 0; vc += 1; if (vc == mode.vTotal) { vc = 0; frame += 1 } }
           }
           dut.clock.step()
           cycle += 1

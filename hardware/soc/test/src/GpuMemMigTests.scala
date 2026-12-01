@@ -3,7 +3,8 @@
 
 package soc
 
-import chisel3.{Bundle, Flipped, IO, Module, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth, fromLongToLiteral, fromBigIntToLiteral}
+import chisel3.{Bundle, Flipped, IO, Module, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth,
+  fromLongToLiteral, fromBigIntToLiteral}
 import chisel3.simulator.EphemeralSimulator._
 import borg.GpuMemIO
 import utest._
@@ -28,7 +29,8 @@ object GpuMemMigTests extends TestSuite {
     test("bursts_and_reads_match_a_flat_memory") {
       simulate(new GpuMemMigRig) { dut =>
         val rnd   = new scala.util.Random(11)
-        val ref   = scala.collection.mutable.Map[Long, Int]().withDefaultValue(0)  // byte address -> byte
+        // byte address -> byte
+        val ref   = scala.collection.mutable.Map[Long, Int]().withDefaultValue(0)
         val lines = scala.collection.mutable.Map[Long, BigInt]().withDefaultValue(BigInt(0))
         val wq    = scala.collection.mutable.Queue[(BigInt, Int)]()
         val rq    = scala.collection.mutable.Queue[(Int, BigInt)]()  // cycle due, line
@@ -70,9 +72,11 @@ object GpuMemMigTests extends TestSuite {
         for (_ <- 0 until 400) {
           if (rnd.nextInt(3) == 0) {
             val n = 1 + rnd.nextInt(64)
-            val a = if (rnd.nextBoolean()) (last & ~1L) - 2 * rnd.nextInt(16) else base + 2 * rnd.nextInt(256)
+            val a = if (rnd.nextBoolean()) (last & ~1L) - 2 * rnd.nextInt(16) else
+              base + 2 * rnd.nextInt(256)
             val beats = Seq.fill(n)(rnd.nextInt(1 << 16))
-            for ((h, i) <- beats.zipWithIndex) { ref(a + 2 * i) = h & 0xff; ref(a + 2 * i + 1) = h >> 8 }
+            for ((h, i) <- beats.zipWithIndex) {
+              ref(a + 2 * i) = h & 0xff; ref(a + 2 * i + 1) = h >> 8 }
             var i = 0
             var busy = true
             while (busy) {
@@ -85,7 +89,8 @@ object GpuMemMigTests extends TestSuite {
             }
             assert(i == n - 1)
           } else {
-            val a = if (rnd.nextBoolean()) (last & ~15L) + 2 * rnd.nextInt(8) else base + 2 * rnd.nextInt(256)
+            val a = if (rnd.nextBoolean()) (last & ~15L) + 2 * rnd.nextInt(8) else
+              base + 2 * rnd.nextInt(256)
             last = a
             var busy = true
             while (busy) {

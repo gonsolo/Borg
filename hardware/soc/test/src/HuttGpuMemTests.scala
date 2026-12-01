@@ -78,7 +78,8 @@ object HuttGpuMemTests extends TestSuite {
         step(); i.req.valid.poke(false.B)
         var t = 0
         while (!i.resp.valid.peek().litToBoolean) { step(); t += 1; assert(t < 50) }
-        assert(i.resp.bits.peek().litValue == (0 until 4).map(k => BigInt(mem(0x40 + k)) << (8 * k)).sum)
+        assert(i.resp.bits.peek().litValue ==
+               (0 until 4).map(k => BigInt(mem(0x40 + k)) << (8 * k)).sum)
       }
     }
   }

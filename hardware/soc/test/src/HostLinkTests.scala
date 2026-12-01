@@ -78,7 +78,8 @@ object HostLinkTests extends TestSuite {
         // 96 bytes from 0x1060: across the 128-byte boundary at 0x1080, so two bursts.
         run(dut, 'F'.toInt +: (le(0x1060) ++ le(96) ++ le(0x12345678L)), mem)
         run(dut, 'F'.toInt +: (le(0x2000) ++ le(0) ++ le(0x9ABCDEF0L)), mem)
-        val want = (0x1060L until 0x10C0L by 2).map(a => a -> (if (a % 4 == 0) 0x5678 else 0x1234)).toMap
+        val want =
+          (0x1060L until 0x10C0L by 2).map(a => a -> (if (a % 4 == 0) 0x5678 else 0x1234)).toMap
         assert(mem.toMap == want)
         println(s"  'F' wrote ${mem.size} halfwords, all of them its value, nothing else")
       }
@@ -117,7 +118,7 @@ object HostLinkTests extends TestSuite {
         dirtyPages(dut)
         dut.io.written.valid.poke(true.B)
         dut.io.written.bits.wlen.poke(2.U)
-        for (i <- 0 until 64) {                // a write every cycle on another page: the queue overflows
+        for (i <- 0 until 64) {  // a write every cycle on another page: the queue overflows
           dut.io.written.bits.addr.poke(BigInt(0x8400000L + i * 0x2000L).U)
           dut.clock.step()
         }

@@ -58,12 +58,14 @@ class Clint extends Module {
         is(2.U) {
           mtimecmp := Cat(mtimecmp(63, 32), io.mmio.req.bits.data(31, 0))
           mtimecmpWriteSeq := mtimecmpWriteSeq + 1.U
-          if (HuttDebug.timerTrace) printf("[CLINT] mtimecmp_lo write 0x%x (mtime=0x%x)\n", io.mmio.req.bits.data, mtime)
+          if (HuttDebug.timerTrace)
+            printf("[CLINT] mtimecmp_lo write 0x%x (mtime=0x%x)\n", io.mmio.req.bits.data, mtime)
         }
         is(3.U) {
           mtimecmp := Cat(io.mmio.req.bits.data(31, 0), mtimecmp(31, 0))
           mtimecmpWriteSeq := mtimecmpWriteSeq + 1.U
-          if (HuttDebug.timerTrace) printf("[CLINT] mtimecmp_hi write 0x%x (mtime=0x%x)\n", io.mmio.req.bits.data, mtime)
+          if (HuttDebug.timerTrace)
+            printf("[CLINT] mtimecmp_hi write 0x%x (mtime=0x%x)\n", io.mmio.req.bits.data, mtime)
         }
       }
       respData := 0.U

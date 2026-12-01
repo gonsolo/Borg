@@ -46,7 +46,8 @@ class GpuMemBackend extends Module {
       mask  := io.be.byteEnIn
       first := true.B
       when(io.be.startRead) { state := sRead }
-      when(io.be.startWrite) { state := Mux(io.be.lenIn === 1.U && io.be.byteEnIn =/= 3.U, sMerge, sWrite) }
+      when(io.be.startWrite) {
+        state := Mux(io.be.lenIn === 1.U && io.be.byteEnIn =/= 3.U, sMerge, sWrite) }
     }
     is(sRead) {
       when(io.mem.ready) { io.be.done := true.B; state := sIdle }

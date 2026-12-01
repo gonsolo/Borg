@@ -3,7 +3,8 @@
 
 package soc
 
-import chisel3.{Bundle, Flipped, IO, Module, fromBooleanToLiteral, fromIntToLiteral, fromLongToLiteral}
+import chisel3.{
+  Bundle, Flipped, IO, Module, fromBooleanToLiteral, fromIntToLiteral, fromLongToLiteral}
 import chisel3.simulator.EphemeralSimulator._
 import hutt.HuttBus
 import utest._
@@ -52,7 +53,8 @@ object HuttWishboneTests extends TestSuite {
           val word  = rnd.nextInt(256).toLong
           val write = rnd.nextBoolean()
           val v     = rnd.nextLong() & 0xffffffffL
-          c.req.valid.poke(true.B); c.req.bits.addr.poke((4 * word).U); c.req.bits.write.poke(write.B)
+          c.req.valid.poke(true.B); c.req.bits.addr.poke((4 * word).U);
+          c.req.bits.write.poke(write.B)
           c.req.bits.size.poke(2.U); c.req.bits.data.poke(v.U)
           while (!c.req.ready.peek().litToBoolean) step()
           step(); c.req.valid.poke(false.B)
