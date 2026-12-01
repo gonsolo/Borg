@@ -12,7 +12,7 @@ flamegraph.pl or speedscope; a summary of where the cycles go is printed.
 import argparse, json, struct
 from collections import defaultdict
 
-REC = struct.Struct('<Q28H3I4x')
+REC = struct.Struct('<Q28H3I2H')  # quads, empty: 0 in recordings before 12-01
 (BUSY, CORE, FLUSH, DMA, MEM, ISSUED, WREG, WBRANCH, WDRAIN, WEMPTY, WUNIT) = range(11)
 ACT0, ISS0, TEXREQ, TEX1 = 11, 15, 19, 20
 KINDS = ['fragment', 'vertex/compute', 'setup', 'raster']
@@ -152,6 +152,10 @@ def main():
     for k, v in sorted(tot.items(), key=lambda kv: -kv[1]):
         if k != 'windows' and v:
             print(f'  {k:28} {v / 1e6:8.2f}M  {100.0 * v / tot["windows"]:5.1f}%')
+    quads, empty = sum(r[32] for r in recs), sum(r[33] for r in recs)
+    if quads:
+        print(f'  quads to the edge test {quads:,}, left empty {empty:,} '
+              f'({100.0 * empty / quads:.1f}%)')
     print(f'wrote {out}.json ({len(ev)} events) and {out}.folded ({len(folded)} stacks)')
 
 
