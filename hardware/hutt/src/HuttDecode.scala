@@ -121,7 +121,8 @@ object HuttDecode {
     d.isSfenceVma := isSystem0 && (d.funct7 === HuttOpcodes.FUNCT7_SFENCE_VMA.U)
     // FENCE, WFI, and unknown SYSTEM+funct3=0 are harmless NOPs.
     d.isNop    := (d.opcode === Opcode.MiscMem) ||
-                  (isSystem0 && !d.isEcall && !d.isEbreak && !d.isMret && !d.isSret && !d.isSfenceVma)
+                  (isSystem0 && !d.isEcall && !d.isEbreak && !d.isMret &&
+                   !d.isSret && !d.isSfenceVma)
 
     // A extension, xlen=64 only: a constant false.B on RV32 lets synthesis drop the AMO FSM.
     d.amoFunct5 := instr(31, 27)

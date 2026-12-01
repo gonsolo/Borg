@@ -223,7 +223,8 @@ object HuttTests extends TestSuite {
     result
   }
 
-  def runAndPeekMany(program: Seq[BigInt], peekAddrs: Seq[Int], maxCycles: Int = 200): Seq[BigInt] = {
+  def runAndPeekMany(program: Seq[BigInt], peekAddrs: Seq[Int],
+                     maxCycles: Int = 200): Seq[BigInt] = {
     var results = Seq.fill(peekAddrs.length)(BigInt(-1))
     simulate(new HuttTestHarness(program)) { dut =>
       dut.reset.poke(true.B)

@@ -23,7 +23,9 @@ class HuttRv64Harness(
     val program: Seq[BigInt],
     val instrAddrWidth: Int = 10,
     val dataAddrWidth: Int  = 10,
-    val fetchLatency: Int = 0  // extra cycles of instruction-fetch delay (real SDRAM is much slower than this idealized 1-cycle default)
+    // extra cycles of instruction-fetch delay (real SDRAM is much slower than this
+    // idealized 1-cycle default)
+    val fetchLatency: Int = 0
 ) extends Module {
   val io = IO(new HuttRv64HarnessIO(dataAddrWidth))
 
@@ -143,7 +145,8 @@ object HuttRv64Tests extends TestSuite {
     result
   }
 
-  def runPeekLatency(program: Seq[BigInt], peekAddr: Int, fetchLatency: Int, maxCycles: Int = 3000): BigInt = {
+  def runPeekLatency(program: Seq[BigInt], peekAddr: Int, fetchLatency: Int,
+                     maxCycles: Int = 3000): BigInt = {
     var result: BigInt = -1
     simulate(new HuttRv64Harness(program, fetchLatency = fetchLatency)) { dut =>
       dut.reset.poke(true.B); dut.io.peekAddr.poke(0.U); dut.clock.step(2)

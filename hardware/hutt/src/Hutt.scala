@@ -143,7 +143,8 @@ class Hutt(
   val mip     = Cat(0.U((xlen - 8).W), io.interrupt, 0.U(7.W)) | mip_sw
   // misa: MXL and the extensions: I, M, A on RV64, S and U with supervisor mode.
   val misaMxl = if (xlen == 64) 2.U(2.W) else 1.U(2.W)
-  val misaExt = Seq('I', 'M') ++ (if (xlen == 64) Seq('A') else Nil) ++ (if (hasSupervisorMode) Seq('S', 'U') else Nil)
+  val misaExt = Seq('I', 'M') ++ (if (xlen == 64) Seq('A') else Nil) ++
+    (if (hasSupervisorMode) Seq('S', 'U') else Nil)
   val misa    = Cat(misaMxl, 0.U((xlen - 28).W), misaExt.map(c => 1 << (c - 'A')).sum.U(26.W))
 
   // S-mode CSRs (Option: None when !hasSupervisorMode).
@@ -359,13 +360,15 @@ class Hutt(
     terms.map { case (addrHex, value) => Mux(csrAddr === addrHex.U, value, 0.U(xlen.W)) }
          .reduce(_ | _)
   })
-  val csrGroupSelComb = MuxCase(0.U(csrSelBits.W), csrGroups.zipWithIndex.flatMap { case (terms, gi) =>
-    terms.map { case (addrHex, _) => (csrAddr === addrHex.U) -> gi.U(csrSelBits.W) }
-  })
+  val csrGroupSelComb =
+    MuxCase(0.U(csrSelBits.W), csrGroups.zipWithIndex.flatMap { case (terms, gi) =>
+      terms.map { case (addrHex, _) => (csrAddr === addrHex.U) -> gi.U(csrSelBits.W) }
+    })
 
   // Stage 2, registered on sExec -> sCsrSel; without pipelinedCsrRead, read stage 1 directly.
   val csrPipeRegs: Option[(Vec[UInt], UInt)] =
-    if (pipelinedCsrRead) Some((Reg(Vec(csrGroups.size, UInt(xlen.W))), Reg(UInt(csrSelBits.W)))) else None
+    if (pipelinedCsrRead)
+      Some((Reg(Vec(csrGroups.size, UInt(xlen.W))), Reg(UInt(csrSelBits.W)))) else None
   val csrReadData: UInt = csrPipeRegs match {
     case Some((valReg, selReg)) => valReg(selReg)
     case None                   => csrGroupValComb(csrGroupSelComb)
@@ -563,13 +566,15 @@ class Hutt(
     is(sFetchReq) {
       // M-mode timer interrupt: fires when (in M-mode → MIE=1, else always) AND mip/mie.MTIP set.
       val mTimerPend = mie(7) && mip(7) && Mux(privLevel === 3.U, mstatus(3), true.B)
-      // S-mode timer interrupt: fires in S/U mode when (in S → SIE=1, else always) AND mip/mie.STIP set.
+      // S-mode timer interrupt: fires in S/U mode when (in S →
+      // SIE=1, else always) AND mip/mie.STIP set.
       val sTimerPend = mie(5) && mip(5) && (privLevel =/= 3.U) &&
         Mux(privLevel === 1.U, mstatus(1), true.B)
 
       // Built as a Scala-level chain so the S-mode branch can be omitted when !hasSupervisorMode.
       val timerAfterM = when(mTimerPend) {
-        if (HuttDebug.timerTrace) printf("[HUTT-TIMER] M-mode timer trap taken pc=0x%x priv=%d mie=0x%x mip=0x%x\n",
+        if (HuttDebug.timerTrace)
+          printf("[HUTT-TIMER] M-mode timer trap taken pc=0x%x priv=%d mie=0x%x mip=0x%x\n",
           pc, privLevel, mie, mip)
         mepc      := pc
         mcause    := Cat(true.B, 0.U((xlen - 4).W), 7.U(3.W))
@@ -582,7 +587,8 @@ class Hutt(
       }
       val timerAfterS = if (hasSupervisorMode) {
         timerAfterM.elsewhen(sTimerPend) {
-          if (HuttDebug.timerTrace) printf("[HUTT-TIMER] S-mode timer trap taken pc=0x%x priv=%d mie=0x%x mip=0x%x\n",
+          if (HuttDebug.timerTrace)
+            printf("[HUTT-TIMER] S-mode timer trap taken pc=0x%x priv=%d mie=0x%x mip=0x%x\n",
             pc, privLevel, mie, mip)
           sepcOpt.get := pc
           if (hasDebugPorts) {
@@ -639,10 +645,12 @@ class Hutt(
     }
 
     is(sExec) {
-      if (HuttDebug.trace) printf("[HUTT] pc=0x%x instr=0x%x priv=%d mstatus=0x%x mepc=0x%x mcause=0x%x mtvec=0x%x\n",
+      if (HuttDebug.trace)
+        printf("[HUTT] pc=0x%x instr=0x%x priv=%d mstatus=0x%x mepc=0x%x mcause=0x%x mtvec=0x%x\n",
         pc, instr, privLevel, mstatus, mepc, mcause, mtvec)
       if (HuttDebug.trace) printf("[HUTT-REG] rs1=%d rs2=%d rd=%d rs1Val=0x%x rs2Val=0x%x wbExec=0x%x wbExecEn=%d wen=%d wAddr=%d wData=0x%x\n",
-        d.rs1, d.rs2, d.rd, rs1Val, rs2Val, wbExec, wbExecEn, regFile.io.wen, regFile.io.wAddr, regFile.io.wData)
+        d.rs1, d.rs2, d.rd, rs1Val, rs2Val, wbExec, wbExecEn, regFile.io.wen,
+        regFile.io.wAddr, regFile.io.wData)
       when(d.isLoad || d.isStore) {
         loadAddrLo := memAddr(1, 0)
         loadFunct3 := d.funct3
@@ -654,7 +662,8 @@ class Hutt(
             val tlbIdx = memAddr(TLB_BITS + 11, 12)
             // A hit also needs the PTE to allow the access (R for loads, W&&R for stores),
             // as the PTW's permOk does; else a store bypasses copy-on-write.
-            val tlbPermOk = Mux(d.isStore, tlbFlags(tlbIdx)(2) && tlbFlags(tlbIdx)(1), tlbFlags(tlbIdx)(1))
+            val tlbPermOk =
+              Mux(d.isStore, tlbFlags(tlbIdx)(2) && tlbFlags(tlbIdx)(1), tlbFlags(tlbIdx)(1))
             when(tlbValid(tlbIdx) && (tlbVPN(tlbIdx) === memAddr(38, 12)) && tlbPermOk) {
               // TLB hit: form physical address and proceed directly to sMemReq.
               dataPhysAddr := Cat(tlbPPN(tlbIdx), memAddr(11, 0))
@@ -721,7 +730,8 @@ class Hutt(
             when(mmuEnabled) {
               val tlbIdx = amoAddr(TLB_BITS + 11, 12)
               // R only. The AMO write-back reuses dataPhysAddr without a W recheck.
-              when(tlbValid(tlbIdx) && (tlbVPN(tlbIdx) === amoAddr(38, 12)) && tlbFlags(tlbIdx)(1)) {
+              when(tlbValid(tlbIdx) && (tlbVPN(tlbIdx) === amoAddr(38, 12)) &&
+                   tlbFlags(tlbIdx)(1)) {
                 dataPhysAddr := Cat(tlbPPN(tlbIdx), amoAddr(11, 0))
                 state        := sAmoLoadReq
               }.otherwise {
@@ -795,14 +805,16 @@ class Hutt(
 
       }.elsewhen(d.isSfenceVma) {
         if (xlen == 64) { for (i <- 0 until TLB_ENTRIES) { tlbValid(i) := false.B } }
-        if (hasDebugPorts) { dbgSfenceSeqReg.get := dbgSfenceSeqReg.get + 1.U; dbgSfencePcReg.get := pc }
+        if (hasDebugPorts) {
+          dbgSfenceSeqReg.get := dbgSfenceSeqReg.get + 1.U; dbgSfencePcReg.get := pc }
         pc    := pcNext
         state := sFetchReq
 
       }.otherwise {
         val csrIllegal = d.isCsr && csrForcesIllegal
         when(csrIllegal) {
-          if (HuttDebug.timerTrace) printf("[HUTT-TIMER] illegal CSR (stimecmp) trap pc=0x%x priv=%d\n", pc, privLevel)
+          if (HuttDebug.timerTrace)
+            printf("[HUTT-TIMER] illegal CSR (stimecmp) trap pc=0x%x priv=%d\n", pc, privLevel)
           // Illegal instruction (cause 2), delegated per medeleg[2].
           if (hasSupervisorMode) {
             when((privLevel =/= 3.U) && medelegOpt.get(2)) { trapToS(2.U(xlen.W), instr) }
@@ -860,7 +872,8 @@ class Hutt(
     is(sMemReq) {
       io.data.req.valid := true.B
       if (xlen == 64) { io.data.req.bits.addr := dataPhysAddr(dataAddrWidth - 1, 0) }
-      if (HuttDebug.trace) printf("[HUTT-MEM] sMemReq addr=0x%x write=%d size=%d data=0x%x req.ready=%d req.fire=%d\n",
+      if (HuttDebug.trace)
+        printf("[HUTT-MEM] sMemReq addr=0x%x write=%d size=%d data=0x%x req.ready=%d req.fire=%d\n",
         io.data.req.bits.addr, io.data.req.bits.write, io.data.req.bits.size, io.data.req.bits.data,
         io.data.req.ready, io.data.req.fire)
       when(io.data.req.fire) {

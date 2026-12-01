@@ -14,11 +14,12 @@ class DataCacheIO(val addrWidth: Int) extends Bundle {
 
 /** Direct-mapped, write-through data cache on RV64 Hutt's data bus, 16-byte lines. A read hit
   * answers in the cycle after the request; a read miss fills its line with two doubleword reads;
-  * a write is posted to memory and updates a line it hits. `flush` empties the cache in a cycle, also
-  * during a fill. Addresses outside `cacheable`, and unaligned accesses, pass through; an
+  * a write is posted to memory and updates a line it hits. `flush` empties the cache in a cycle,
+  * also during a fill. Addresses outside `cacheable`, and unaligned accesses, pass through; an
   * unaligned write empties the cache.
   */
-class DataCache(val addrWidth: Int = 28, val numLines: Int = 1024, cacheable: UInt => Bool = _ => true.B) extends Module {
+class DataCache(val addrWidth: Int = 28, val numLines: Int = 1024,
+                cacheable: UInt => Bool = _ => true.B) extends Module {
   val io = IO(new DataCacheIO(addrWidth))
   private val indexBits = log2Ceil(numLines)
   private val tagBits   = addrWidth - indexBits - 4
@@ -42,14 +43,17 @@ class DataCache(val addrWidth: Int = 28, val numLines: Int = 1024, cacheable: UI
   val dataOut = data.read(io.cpu.req.bits.addr(indexBits + 3, 3), io.cpu.req.fire).asUInt
   val hit     = valid(index) && tagOut === tag
   val aligned = MuxLookup(req.size, true.B)(Seq(
-    HuttSize.Half -> !off(0), HuttSize.Word -> (off(1, 0) === 0.U), HuttSize.Double -> (off === 0.U)))
+    HuttSize.Half -> !off(0), HuttSize.Word -> (off(1, 0) === 0.U),
+    HuttSize.Double -> (off === 0.U)))
   val cached  = cacheable(req.addr) && aligned
 
   def extract(w: UInt): UInt = {
     val s = w >> Cat(off, 0.U(3.W))
-    MuxLookup(req.size, s)(Seq(HuttSize.Byte -> s(7, 0), HuttSize.Half -> s(15, 0), HuttSize.Word -> s(31, 0)))
+    MuxLookup(req.size, s)(
+        Seq(HuttSize.Byte -> s(7, 0), HuttSize.Half -> s(15, 0), HuttSize.Word -> s(31, 0)))
   }
-  val mask = (MuxLookup(req.size, "hff".U)(Seq(HuttSize.Byte -> "h01".U, HuttSize.Half -> "h03".U, HuttSize.Word -> "h0f".U)) << off)(7, 0)
+  val mask = (MuxLookup(req.size, "hff".U)(Seq(HuttSize.Byte -> "h01".U, HuttSize.Half -> "h03".U,
+                                               HuttSize.Word -> "h0f".U)) << off)(7, 0)
   val wdata = (req.data << Cat(off, 0.U(3.W)))(63, 0)
   val hitNow = state === sLookup && cached && !req.write && hit
 
@@ -87,7 +91,8 @@ class DataCache(val addrWidth: Int = 28, val numLines: Int = 1024, cacheable: UI
   val wrAddr = WireDefault(Cat(index, req.addr(3)))
   val wrData = WireDefault(UInt(64.W), wdata)
   val wrMask = WireDefault(UInt(8.W), mask)
-  when(wrEn) { data.write(wrAddr, VecInit((0 until 8).map(i => wrData(8 * i + 7, 8 * i))), wrMask.asBools) }
+  when(wrEn) {
+    data.write(wrAddr, VecInit((0 until 8).map(i => wrData(8 * i + 7, 8 * i))), wrMask.asBools) }
 
   when(takeW) {
     wbuf  := req

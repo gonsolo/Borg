@@ -9,11 +9,12 @@ import utest._
 
 object DataCacheTests extends TestSuite {
   val tests = Tests {
-    // Random reads and writes of every size against what the CPU wrote; memory also changes behind the
-    // cache's back, followed by `flush`. 64 lines, mostly over 1 KB: hits, misses and evictions;
-    // from 0xc00 nothing is cached.
+    // Random reads and writes of every size against what the CPU wrote; memory also changes behind
+    // the cache's back, followed by `flush`. 64 lines, mostly over 1 KB: hits, misses and
+    // evictions; from 0xc00 nothing is cached.
     test("random_accesses_read_what_memory_holds") {
-      simulate(new DataCache(addrWidth = 25, numLines = 64, cacheable = (a: UInt) => a < 0xc00.U)) { dut =>
+      simulate(new DataCache(addrWidth = 25, numLines = 64, cacheable = (a: UInt) => a < 0xc00.U)) {
+        dut =>
         val rnd = new scala.util.Random(11)
         val mem = Array.fill(4096)(rnd.nextInt(256))
         val view = mem.clone()   // what the CPU has written, posted or not
@@ -29,14 +30,16 @@ object DataCacheTests extends TestSuite {
               val n = 1 << s
               if (w) for (i <- 0 until n) mem(a + i) = ((d >> (8 * i)) & 0xff).toInt
               m.resp.valid.poke(true.B)
-              m.resp.bits.poke((if (w) BigInt(0) else (0 until n).map(i => BigInt(mem(a + i)) << (8 * i)).sum).U)
+              m.resp.bits.poke(
+                  (if (w) BigInt(0) else (0 until n).map(i => BigInt(mem(a + i)) << (8 * i)).sum).U)
               if (m.resp.ready.peek().litToBoolean) pending = None
             case Some(_) => delay -= 1
             case None =>
               if (m.req.valid.peek().litToBoolean) {
                 val r = m.req.bits
                 if (!r.write.peek().litToBoolean) memReqs += 1
-                pending = Some((r.addr.peek().litValue.toInt, r.write.peek().litToBoolean, r.size.peek().litValue.toInt, r.data.peek().litValue))
+                pending = Some((r.addr.peek().litValue.toInt, r.write.peek().litToBoolean,
+                                r.size.peek().litValue.toInt, r.data.peek().litValue))
                 delay = rnd.nextInt(4)
               }
           }
@@ -60,11 +63,13 @@ object DataCacheTests extends TestSuite {
         // A byte written into a cached word leaves the word's other bytes.
         access(0x370, false, 2, 0)
         access(0x37c, true, 0, 0xce)
-        assert(access(0x37c, false, 2, 0) == (0 until 4).map(i => BigInt(view(0x37c + i)) << (8 * i)).sum)
+        assert(access(0x37c, false, 2, 0) ==
+               (0 until 4).map(i => BigInt(view(0x37c + i)) << (8 * i)).sum)
         for (_ <- 0 until 2000) {
           val s = rnd.nextInt(4)
           val span = if (rnd.nextInt(10) == 0) 4096 else 1024   // mostly what the cache holds
-          val a = (rnd.nextInt(span >> s) << s | (if (s >= 2 && rnd.nextInt(32) == 0) 2 else 0)) min (4096 - (1 << s))
+          val a = (rnd.nextInt(span >> s) << s |
+                   (if (s >= 2 && rnd.nextInt(32) == 0) 2 else 0)) min (4096 - (1 << s))
           rnd.nextInt(50) match {
             case 0 =>
               for (_ <- 0 until 20) step()   // the posted write lands first

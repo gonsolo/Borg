@@ -104,7 +104,8 @@ class HuttAlu(val xlen: Int = 32) extends Module {
     val rawRemainder = Mux(remNeg, -divider.io.remainder, divider.io.remainder)
 
     // MIN_INT at the op's width: bit 31 for *W, which divResultOut sign-extends.
-    val minIntPattern = Mux(isWordOp, (BigInt(1) << 31).U(xlen.W), (BigInt(1) << (xlen - 1)).U(xlen.W))
+    val minIntPattern =
+      Mux(isWordOp, (BigInt(1) << 31).U(xlen.W), (BigInt(1) << (xlen - 1)).U(xlen.W))
     val divResult = Mux(isRemOp,
       Mux(divZero, opA64, Mux(divOverflow, 0.U(xlen.W), rawRemainder)),
       Mux(divZero, ~(0.U(xlen.W)), Mux(divOverflow, minIntPattern, rawQuotient))
