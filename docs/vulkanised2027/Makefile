@@ -27,9 +27,14 @@ build/art/header.jpg:
 poster: build/poster.pdf
 
 # build/video.mp4 from the slides and the takes in video.list
-video: slides
+video: slides $(patsubst footage/vim/%.png,build/vim/%.mp4,$(wildcard footage/vim/*.png))
 	./coldopen.sh
 	./video.sh
+
+# A vim shot panned close up, 8 s (anim/vimshots.sh makes the shots).
+build/vim/%.mp4: footage/vim/%.png anim/vimpan.py
+	mkdir -p build/vim
+	python3 anim/vimpan.py $< $@ 8
 
 build/%.pdf: %.tex
 	latexmk -pdf -interaction=nonstopmode -outdir=build $<

@@ -1,0 +1,17 @@
+# The vim shots, in video order: a name, a file (mesa/... from $MESA, the rest from $ROOT), the line
+# vimshot.py puts at the top. vimshots.sh writes footage/vim/<name>.png.
+01_borg       hardware/borg/src/Borg.scala                            33
+02_hutt       hardware/hutt/src/Hutt.scala                            104
+03_borgvk     mesa/src/borg/vulkan/rust/draw.rs                       186
+04_borgc      mesa/src/borg/compiler/select.rs                        1541
+05_drm        software/linux/overlay/drivers/gpu/drm/borg/borg.rs     44
+06_compute    hardware/borg/src/BorgCore.scala                        57
+07_quads      hardware/borg/src/BorgLane.scala                        46
+08_sampler    hardware/borg/src/BorgSampler.scala                     142
+09_draw       hardware/borg/src/BorgDrawWalker.scala                  74
+10_isa        hardware/borg/isa/rv_i                                  98
+11_hoist      mesa/src/borg/compiler/borg_nir_passes.c                1712
+12_heap       hardware/rdl/layout.txt                                 1
+13_compares   mesa/src/borg/compiler/compute.rs                       379
+14_usb        mesa/src/borg/vulkan/rust/dev.rs                        255
+15_cts        scripts/cts_par.sh                                      1
