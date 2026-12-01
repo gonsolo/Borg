@@ -20,10 +20,12 @@ art:
 	curl -sfL -o build/art/streaks.png $(word 2,$(ART))
 
 slides: build/slides.pdf
+
 poster: build/poster.pdf
 
 # build/video.mp4 from the slides and the takes in video.list
 video: slides
+	./coldopen.sh
 	./video.sh
 
 build/%.pdf: %.tex
