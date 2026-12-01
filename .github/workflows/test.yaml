@@ -13,6 +13,17 @@ jobs:
         with:
           submodules: recursive
 
+      # Mill fetches itself and the Scala dependencies from Maven Central, which answers a busy
+      # runner with HTTP 429: keep them between runs.
+      - name: Cache Mill and Coursier downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.cache/mill
+          key: mill-${{ runner.os }}-${{ hashFiles('build.mill', '**/package.mill', 'flake.lock') }}
+          restore-keys: mill-${{ runner.os }}-
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
 
