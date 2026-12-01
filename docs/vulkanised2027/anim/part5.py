@@ -259,21 +259,23 @@ class Next(Scene):
             g.align_to(panels[i], LEFT)
             return g
 
-        # 1. A clean full CTS run on the board, from one commit.
+        # 1. The two CTS test fixes the board run needed, upstream.
         p = panels[0]
         self.play(FadeIn(p), run_time=0.5)
-        cm = VGroup(Circle(0.16, color=AMBER, stroke_width=4),
-                    txt("one commit", 24, AMBER, BOLD)).arrange(RIGHT, buff=0.2)
-        cm.move_to(p.get_top() + DOWN * 0.45)
-        cells = VGroup(*[Square(0.2, stroke_width=0, fill_color=LINE, fill_opacity=1)
-                         for _ in range(14 * 7)]).arrange_in_grid(7, 14, buff=0.05)
-        cells.move_to(p.get_center() + DOWN * 0.35)
-        self.play(FadeIn(cm), FadeIn(cells), run_time=0.6)
-        c1 = cap(0, ["A clean full CTS run", "on the board,", "from one commit"])
+        prs = VGroup(*[block(n, 1.3, 0.55, AMBER, "#1F1A12", 22, AMBER, BOLD)
+                       for n in ("#664", "#665")]).arrange(RIGHT, buff=0.3)
+        prs.move_to(p.get_top() + DOWN * 0.75)
+        cts = block("VK-GL-CTS", 2.6, 0.7, LINE, size=24).move_to(p.get_center() + DOWN * 0.7)
+        self.play(FadeIn(prs), FadeIn(cts), run_time=0.6)
+        c1 = cap(0, ["The two CTS test fixes", "merged upstream"])
         self.play(FadeIn(c1, shift=UP * 0.1), run_time=0.6)
-        self.play(LaggedStart(*[s.animate.set_fill(AMBER, 0.9) for s in cells],
-                              lag_ratio=0.03), run_time=3.0)
-        self.wait(1.0)
+        self.play(*[pr.animate.move_to(cts.get_center()).scale(0.5).set_opacity(0) for pr in prs],
+                  run_time=1.6)
+        c = cts.get_center()
+        tick = VMobject(stroke_color=AMBER, stroke_width=7).set_points_as_corners(
+            [c + [-0.25, 0.75, 0], c + [-0.05, 0.55, 0], c + [0.3, 1.0, 0]])
+        self.play(Create(tick), run_time=0.6)
+        self.wait(1.8)
 
         # 2. The fastest vkcube under Linux on Hutt, all on the board.
         p = panels[1]

@@ -45,7 +45,7 @@ Part (seconds): scenes, in `anim/part<N>.py` unless named otherwise
    shot, Descriptors, DrawFrontEnd.
 3. A driver and compiler for 32 registers (178): DriverCompiler, IsaSource, the `rv_i` shot,
    Hoist, OneHeap.
-4. Running the CTS against the hardware (234): Simulator, Board, the `cts_par.sh` shot,
+4. Running the CTS against the hardware (235): Simulator, Board, the `cts_par.sh` shot,
    Throughput, Bugs, WhereItStands (the 11-27 full run on the board: totals and Pass by group).
 5. Lessons and what is next (90): Lessons, Next.
 6. Links (11): Links (`part6.py`), with QR codes to the repository and the book.
