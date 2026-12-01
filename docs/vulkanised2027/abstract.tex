@@ -118,7 +118,8 @@ Several features of Borg exist only because the API demanded them
     \midrule
     Compute on every graphics queue & workgroup dispatch, \texttt{BARRIER}, atomics \\
     Derivatives, implicit LOD & 2x2 quad on four lanes \\
-    Sampled images, samplers & descriptor-table texture unit: 51 formats, mipmaps, all address modes \\
+    Sampled images, samplers & descriptor-table texture unit: 51 formats, mipmaps,
+      all address modes \\
     Colour attachment formats & raw attachments, blend by read-back \\
     Depth, stencil, scissor, blend & fixed function in the tile pipeline \\
     Occlusion queries & exact passing-sample counts \\
@@ -230,7 +231,8 @@ Table~\ref{tab:cts} gives the current state. The \texttt{api} group runs
 without failures, the remaining cases being optional features reported as
 not supported. The compiler corpora (2026-10-20) are the CTS cases whose
 shaders reach borgc; the cases neither passing nor failing are not supported
-(graphics) or exceeded the 120\,s limit per case (compute). The full Vulkan~1.0 must-pass list does not pass yet; it is being
+(graphics) or exceeded the 120\,s limit per case (compute). The full
+Vulkan~1.0 must-pass list does not pass yet; it is being
 worked through group by group, with per-group results on the project's
 status page.
 

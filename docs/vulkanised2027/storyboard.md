@@ -29,15 +29,19 @@ Both tell the same story as `abstract.tex`, updated to today. Wording: no "confo
 
 ## Video (about 22 min)
 
-| # | Part | Min | On screen |
-|---|------|-----|-----------|
-| 0 | vkQuake on the board, no words | 0.2 | footage: `footage/quake_grunt.mp4`, E1M1 on the Nexys Video, real time |
-| 1 | What Borg is | 2 | the stack, the back ends, the targets |
-| 2 | What Vulkan 1.0 asks of hardware | 5 | the requirement/mechanism table, one slide per row that matters |
-| 3 | A driver and compiler for 32 registers | 5.5 | borgvk, the opcode file, the hoist, one heap everywhere |
-| 4 | Running the CTS against the hardware | 6.5 | the simulator, the board over USB, byte-identical, a live run, bugs |
-| 5 | Lessons and what is next | 2 | the lessons list, the full run, Linux, tapeout |
-| 6 | Links | 0.5 | repo, book, QR codes |
+Part (minutes): on screen
+
+0. vkQuake on the board, no words (0.2): footage: `footage/quake_grunt.mp4`, E1M1 on the Nexys
+   Video, real time
+1. What Borg is (2): the stack, the back ends, the targets
+2. What Vulkan 1.0 asks of hardware (5): the requirement/mechanism table, one slide per row that
+   matters
+3. A driver and compiler for 32 registers (5.5): borgvk, the opcode file, the hoist, one heap
+   everywhere
+4. Running the CTS against the hardware (6.5): the simulator, the board over USB, byte-identical,
+   a live run, bugs
+5. Lessons and what is next (2): the lessons list, the full run, Linux, tapeout
+6. Links (0.5): repo, book, QR codes
 
 ### 2. What Vulkan 1.0 asks of hardware
 - A graphics queue implies compute: workgroups on the same core; the precision tests run as

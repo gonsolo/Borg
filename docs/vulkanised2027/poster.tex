@@ -27,9 +27,11 @@
   \begin{scope}
     \clip (\titleposleft, \titleposbottom) rectangle (\titleposright, \titlepostop);
     \fill[vkred] (\titleposleft, \titleposbottom) rectangle (\titleposright, \titlepostop);
-    \IfFileExists{build/art/header.jpg}{\node[anchor=south west, inner sep=0] at (\titleposleft, \titleposbottom)
+    \IfFileExists{build/art/header.jpg}{\node[anchor=south west, inner sep=0]
+      at (\titleposleft, \titleposbottom)
       {\includegraphics[width=\paperwidth]{build/art/header.jpg}};}{}
-    \fill[black, opacity=0.5] (\titleposleft, \titleposbottom) rectangle (\titleposright, \titlepostop);
+    \fill[black, opacity=0.5] (\titleposleft, \titleposbottom)
+      rectangle (\titleposright, \titlepostop);
   \end{scope}}
 \usetheme{Simple}
 \useblockstyle{Default}
@@ -70,15 +72,21 @@
       inner sep=8pt, fill=white}, arr/.style={-{Latex[length=6mm]}, line width=1.5pt}]
     \node[box, minimum width=22cm] (app) {Vulkan application\\(\texttt{cube.c}, dEQP-VK)};
     \node[box, minimum width=22cm, below=8mm of app] (rt) {Mesa Vulkan runtime and WSI};
-    \node[box, minimum width=10.5cm, below=8mm of rt.south west, anchor=north west] (vk) {borgvk\\(Rust)};
-    \node[box, minimum width=10.5cm, below=8mm of rt.south east, anchor=north east] (cc) {borgc\\NIR $\to$ ISA};
-    \node[box, minimum width=22cm, below=8mm of vk.south west, anchor=north west] (pk) {command stream};
-    \node[box, below=14mm of pk.south west, anchor=north west, minimum width=6.8cm] (sim) {RTL\\simulator};
+    \node[box, minimum width=10.5cm, below=8mm of rt.south west, anchor=north west] (vk)
+      {borgvk\\(Rust)};
+    \node[box, minimum width=10.5cm, below=8mm of rt.south east, anchor=north east] (cc)
+      {borgc\\NIR $\to$ ISA};
+    \node[box, minimum width=22cm, below=8mm of vk.south west, anchor=north west] (pk)
+      {command stream};
+    \node[box, below=14mm of pk.south west, anchor=north west, minimum width=6.8cm] (sim)
+      {RTL\\simulator};
     \node[box, below=14mm of pk.south, minimum width=6.8cm] (usb) {the board\\over USB};
-    \node[box, below=14mm of pk.south east, anchor=north east, minimum width=6.8cm] (lin) {Linux on\\the board};
+    \node[box, below=14mm of pk.south east, anchor=north east, minimum width=6.8cm] (lin)
+      {Linux on\\the board};
     \draw[arr] (app) -- (rt); \draw[arr] (rt.south -| vk) -- (vk); \draw[arr] (vk) -- (cc);
     \draw[arr] (vk.south) -- (vk.south |- pk.north);
-    \draw[arr] (pk.south -| sim) -- (sim); \draw[arr] (pk) -- (usb); \draw[arr] (pk.south -| lin) -- (lin);
+    \draw[arr] (pk.south -| sim) -- (sim); \draw[arr] (pk) -- (usb);
+    \draw[arr] (pk.south -| lin) -- (lin);
   \end{tikzpicture}\\[8mm]
   \raggedright
   The same driver code in every case. The simulator is for bring-up and debugging, the board over
@@ -142,7 +150,8 @@
   \textbf{Simulator first.} The GPU's RTL compiled with CIRCT's arcilator, about 120,000 cycles per
   second: every signal visible.\\[4mm]
   \textbf{Then the board.} The same command stream over USB to the Nexys Video: Borg at 25 MHz, the
-  link at about 15 MB/s. Board and simulator agree byte for byte on 825 recorded driver cases.\\[4mm]
+  link at about 15 MB/s. Board and simulator agree byte for byte on 825 recorded driver
+  cases.\\[4mm]
   A quick list of 114 cases runs in 16 s. The slowest known cases pass on the board in five
   minutes to an hour.
   \begin{center}\fbox{\parbox[c][13cm]{0.9\linewidth}{\centering\textit{results by group,

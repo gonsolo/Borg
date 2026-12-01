@@ -11,7 +11,8 @@ $(PDF): abstract.tex vkcube_ulx3s.jpg
 show: $(PDF)
 	papers $(PDF) &
 
-# The event's artwork (Khronos'), downloaded, never committed; without it the slides use plain colours.
+# The event's artwork (Khronos'), downloaded, never committed; without it the slides use plain
+# colours.
 ART = https://vulkan.org/images/4/9/2/0/e/4920e914e4948075e0e455a11708e14a580b340e-vulkanised-2027-header-25x1.jpg \
       https://vulkan.org/user/pages/09.events/vulkanised-2027/VulkanBkgd.png
 art:

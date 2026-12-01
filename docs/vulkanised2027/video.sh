@@ -15,7 +15,8 @@ page() {
 fit="scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
 enc=(-c:v libx264 -crf 20 -preset medium -pix_fmt yuv420p -r 30 -c:a aac -b:a 192k -ar 48000 -ac 2)
 fades() { echo "fade=t=in:d=0.3,fade=t=out:st=$(echo "$1 - 0.3" | bc):d=0.3"; }
-slide() { local p; p=$(page "$1"); pdftoppm -f "$p" -l "$p" -r 240 -png -singlefile build/slides.pdf "$2"; }
+slide() { local p; p=$(page "$1"); pdftoppm -f "$p" -l "$p" -r 240 -png -singlefile \
+  build/slides.pdf "$2"; }
 n=0
 while read -r frame media secs sound <&3; do
   [[ -z $frame || $frame == \#* ]] && continue
@@ -24,20 +25,27 @@ while read -r frame media secs sound <&3; do
     *.m4a|*.wav|*.flac)   # the slide, under its take: half a second before, a second after
       slide "$frame" $out/slide
       ./clean_voice.sh "$media" $out/voice.wav > /dev/null
-      d=$(echo "$(ffprobe -v error -show_entries format=duration -of csv=p=0 $out/voice.wav) + 1.5" | bc)
+      d=$(echo "$(ffprobe -v error -show_entries format=duration -of csv=p=0 \
+        $out/voice.wav) + 1.5" | bc)
       ffmpeg -hide_banner -loglevel error -y -loop 1 -t "$d" -i $out/slide.png -i $out/voice.wav \
         -vf "$fit:white,$(fades "$d")" -af "adelay=500:all=1,apad" -t "$d" "${enc[@]}" "$cut" ;;
     -)                    # the slide, silent
       slide "$frame" $out/slide
       ffmpeg -hide_banner -loglevel error -y -loop 1 -t "$secs" -i $out/slide.png \
-        -f lavfi -t "$secs" -i anullsrc=r=48000:cl=stereo -vf "$fit:white,$(fades "$secs")" -t "$secs" "${enc[@]}" "$cut" ;;
-    *)                    # footage instead of the slide, looped or cut to its seconds, its own sound off
-      if [[ -n ${sound:-} ]]; then a=(-i "$sound"); af="afade=t=in:d=0.3,afade=t=out:st=$(echo "$secs - 0.8" | bc):d=0.8,apad"
+        -f lavfi -t "$secs" -i anullsrc=r=48000:cl=stereo \
+        -vf "$fit:white,$(fades "$secs")" -t "$secs" "${enc[@]}" "$cut" ;;
+    *)                    # footage instead of the slide, looped or cut to its seconds,
+                          # its own sound off
+      if [[ -n ${sound:-} ]]; then
+        a=(-i "$sound"); af="afade=t=in:d=0.3,afade=t=out:st=$(echo "$secs - 0.8" | bc):d=0.8,apad"
       else a=(-f lavfi -t "$secs" -i anullsrc=r=48000:cl=stereo); af=anull; fi
-      ffmpeg -hide_banner -loglevel error -y -stream_loop -1 -t "$secs" -i "$media" "${a[@]}" -map 0:v -map 1:a \
-        -vf "$fit:black,$(fades "$secs")" -af "$af" -t "$secs" "${enc[@]}" "$cut" ;;
+      ffmpeg -hide_banner -loglevel error -y -stream_loop -1 -t "$secs" -i "$media" "${a[@]}" \
+        -map 0:v -map 1:a -vf "$fit:black,$(fades "$secs")" -af "$af" \
+        -t "$secs" "${enc[@]}" "$cut" ;;
   esac
 done 3< video.list
 ls $out/cut*.mp4 | sed 's|^build/video/|file |' > $out/cuts.txt
-ffmpeg -hide_banner -loglevel error -y -f concat -i $out/cuts.txt -c copy -movflags +faststart build/video.mp4
-echo "build/video.mp4: $n cuts, $(ffprobe -v error -show_entries format=duration -of csv=p=0 build/video.mp4) s"
+ffmpeg -hide_banner -loglevel error -y -f concat -i $out/cuts.txt \
+  -c copy -movflags +faststart build/video.mp4
+echo "build/video.mp4: $n cuts, $(ffprobe -v error -show_entries format=duration -of csv=p=0 \
+  build/video.mp4) s"

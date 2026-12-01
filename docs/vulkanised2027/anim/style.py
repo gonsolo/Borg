@@ -27,8 +27,8 @@ def txt(s, size=28, color=TEXT, weight=NORMAL, **kw):
 
 
 def box(w, h, stroke=LINE, fill=PANEL, r=0.12, sw=2):
-    return RoundedRectangle(width=w, height=h, corner_radius=r, stroke_color=stroke, stroke_width=sw,
-                            fill_color=fill, fill_opacity=1)
+    return RoundedRectangle(width=w, height=h, corner_radius=r, stroke_color=stroke,
+                            stroke_width=sw, fill_color=fill, fill_opacity=1)
 
 
 def block(label, w, h, stroke=LINE, fill=PANEL, size=24, color=TEXT, weight=NORMAL):
