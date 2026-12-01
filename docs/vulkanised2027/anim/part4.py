@@ -567,18 +567,18 @@ class Bugs(P4):
 class WhereItStands(P4):
     def construct(self):
         self.setup_part()
-        run = txt("Vulkan CTS 1.4.6.2  ·  mustpass vk-default, fraction 0 of 16", 30, TEXT, BOLD)
-        where = txt("Borg RTL on the simulator  ·  22 October 2026  ·  200,198 cases", 24, DIM)
+        run = txt("Vulkan CTS 1.4.7.1  ·  the full mustpass", 30, TEXT, BOLD)
+        where = txt("Borg on the Nexys Video board  ·  27 November 2026  ·  3,215,469 cases", 24,
+                    DIM)
         head = VGroup(run, where).arrange(DOWN, buff=0.2).move_to([0, 2.35, 0])
         self.play(FadeIn(head, shift=DOWN * 0.15), run_time=0.8)
-        self.cap(["Where it stands", "the newest recorded run, one sixteenth of the mustpass"],
-                 wait=1.5)
+        self.cap(["Where it stands", "the full mustpass on the board, from one commit"], wait=1.0)
 
-        tiles = [("Pass", 12838, AMBER), ("Fail", 885, RED_HI), ("Timeout", 178, STEEL),
-                 ("NotSupported", 186255, DIM)]
+        tiles = [("Fail", 0, RED_HI, AMBER), ("Pass", 194155, AMBER, AMBER),
+                 ("NotSupported", 3021310, LINE, DIM), ("QualityWarning", 4, STEEL, STEEL)]
         trs, grp = [], VGroup()
-        for name, n, col in tiles:
-            b = box(3.0, 1.75, col if col != DIM else LINE, PANEL)
+        for name, n, stroke, col in tiles:
+            b = box(3.0, 1.75, stroke, PANEL)
             lab = txt(name, 24, DIM).move_to(b)
             lab.shift(UP * (b.get_y() - 0.26 - lab.get_top()[1]))
             tr = ValueTracker(0)
@@ -587,56 +587,63 @@ class WhereItStands(P4):
             trs.append((tr, n))
             grp.add(VGroup(b, lab, num))
         grp.arrange(RIGHT, buff=0.3).move_to([0, 0.35, 0])
-        rest = txt("and 40 NotPresent, 2 QualityWarning", 24, DIM).move_to([0, -0.9, 0])
-        self.play(LaggedStart(*[FadeIn(g[:2], shift=UP * 0.2) for g in grp], lag_ratio=0.15),
+        grp[0][2].clear_updaters()
+        fail = grp[0]
+        home = fail.get_center()
+        fail.scale(1.5).move_to([0, 0.35, 0])
+        self.play(FadeIn(fail[:2], scale=0.9), FadeIn(fail[2]), run_time=0.6)
+        self.cap(["0 Fail", "none fail, crash or time out"], wait=1.2)
+        self.play(fail.animate.scale(1 / 1.5).move_to(home),
+                  LaggedStart(*[FadeIn(g[:2], shift=UP * 0.2) for g in grp[1:]], lag_ratio=0.15),
                   run_time=0.9)
-        self.add(*[g[2] for g in grp])
-        self.play(*[tr.animate.set_value(n) for tr, n in trs], run_time=2.0, rate_func=smooth)
-        self.play(FadeIn(rest), run_time=0.5)
-        self.cap(["NotSupported is not a pass", "most cases need features borgvk does not offer"])
+        self.add(*[g[2] for g in grp[1:]])
+        self.play(*[tr.animate.set_value(n) for tr, n in trs[1:]], run_time=2.0,
+                  rate_func=smooth)
+        self.cap(["NotSupported is not a pass",
+                  "features beyond Vulkan 1.0 that Borg does not offer"])
+        fixes = txt("two CTS test fixes pending upstream", 24, DIM).move_to([0, -0.9, 0])
+        self.play(FadeIn(fixes, shift=UP * 0.1), run_time=0.5)
+        self.cap(["Two CTS test fixes pending upstream",
+                  "found because Borg exposes plain Vulkan 1.0"], wait=2.6)
 
-        small = txt("CTS 1.4.6.2  ·  vk-default 0/16  ·  simulator  ·  2026-10-22", 24, DIM) \
+        small = txt("CTS 1.4.7.1  ·  full mustpass  ·  Nexys Video board  ·  2026-11-27", 24, DIM) \
             .move_to([0, 2.75, 0])
-        for g in grp:
+        for g in grp[1:]:
             g[2].clear_updaters()
-        self.play(FadeOut(grp), FadeOut(rest), FadeOut(head), FadeIn(small), run_time=0.8)
-        rows = [("binding_model.shader_access", 281), ("texture.filtering", 136),
-                ("glsl.texture_functions", 96), ("glsl.indexing", 71),
-                ("binding_model.descriptor_copy", 53), ("ubo arrays and structs", 47),
-                ("synchronization.op", 36), ("texture.shadow", 34),
-                ("renderpasses.renderpass1", 32), ("glsl.builtin", 24),
-                ("compute.pipeline", 21), ("12 other groups", 54)]
-        ax0, aw, y0, dy = -1.4, 6.0, 2.15, 0.37
-        axis = Line([ax0, y0 + 0.25, 0], [ax0, y0 - dy * 11 - 0.25, 0], stroke_color=LINE,
+        self.play(FadeOut(grp), FadeOut(fixes), FadeOut(head), FadeIn(small), run_time=0.8)
+        rows = [("pipeline", 85099), ("api", 53936), ("glsl", 15139), ("image", 7978),
+                ("binding_model", 7290), ("texture", 5529), ("renderpasses", 4740),
+                ("ssbo", 3661), ("ubo", 2726), ("synchronization", 2249),
+                ("spirv_assembly", 2244), ("memory", 1118), ("graphicsfuzz", 677)]
+        ax0, aw, y0, dy = -2.4, 7.0, 2.25, 0.29
+        axis = Line([ax0, y0 + 0.22, 0], [ax0, y0 - dy * 12 - 0.22, 0], stroke_color=LINE,
                     stroke_width=2)
-        self.play(Create(axis), run_time=0.5)
-        self.cap(["The 885 Fail by test group", "from the same run"], wait=0.2)
+        self.play(Create(axis), run_time=0.4)
+        self.cap(["Pass by test group", "no group has a failure"], wait=0.2)
         for k, (name, n) in enumerate(rows):
             yy = y0 - k * dy
-            col = LINE if k == len(rows) - 1 else RED_HI
-            lab = txt(name, 22, DIM if k == len(rows) - 1 else TEXT).move_to([0, yy, 0]) \
-                .align_to([ax0 - 0.25, 0, 0], RIGHT)
-            bar = Rectangle(width=aw * n / 281, height=0.24, stroke_width=0, fill_color=col,
-                            fill_opacity=1).move_to([ax0 + aw * n / 281 / 2, yy, 0])
-            v = txt(f"{n}", 22, DIM).next_to(bar, RIGHT, buff=0.15)
-            self.play(FadeIn(lab, shift=RIGHT * 0.1), GrowFromEdge(bar, LEFT), run_time=0.45)
+            lab = txt(name, 22, TEXT).move_to([0, yy, 0]).align_to([ax0 - 0.25, 0, 0], RIGHT)
+            w = max(aw * n / 85099, 0.02)
+            bar = Rectangle(width=w, height=0.22, stroke_width=0, fill_color=AMBER,
+                            fill_opacity=1).move_to([ax0 + w / 2, yy, 0])
+            v = txt(f"{n:,}", 22, DIM).next_to(bar, RIGHT, buff=0.15)
+            self.play(FadeIn(lab, shift=RIGHT * 0.1), GrowFromEdge(bar, LEFT), run_time=0.35)
             self.add(v)
-        self.wait(1.5)
-        self.cap(["178 Timeout, mostly long shaders", "glsl.operator, glsl.matrix, glsl.indexing,"
-                  " glsl.loops"])
-        self.wait(1.0)
+        also = txt("also passing: draw, query_pool, info, robustness, rasterization, compute,"
+                   " fragment_operations,\nmemory_model, dynamic_state, wsi, clipping, ycbcr", 20,
+                   DIM).move_to([0, y0 - dy * 13 - 0.3, 0])
+        self.play(FadeIn(also), run_time=0.5)
+        self.wait(2.5)
 
         self.play(*[FadeOut(m) for m in list(self.mobjects) if m is not self.c
                     and m.get_top()[1] < 3.0], run_time=0.7)
-        steps = VGroup(block("one commit", 2.9, 1.1, LINE, size=26),
-                       block("the board", 2.9, 1.1, RED_HI, size=26),
-                       block("the full CTS", 2.9, 1.1, AMBER, size=26, color=AMBER)
-                       ).arrange(RIGHT, buff=1.0).move_to([0, 0.6, 0])
-        arrows = VGroup(*[Arrow(steps[i].get_right(), steps[i + 1].get_left(), buff=0.1,
-                                stroke_color=DIM, stroke_width=3,
-                                max_tip_length_to_length_ratio=0.25) for i in (0, 1)])
-        self.play(LaggedStart(FadeIn(steps[0]), GrowArrow(arrows[0]), FadeIn(steps[1]),
-                              GrowArrow(arrows[1]), FadeIn(steps[2]), lag_ratio=0.3),
-                  run_time=1.6)
-        self.cap(["Next: a clean full run on the board", "every fraction, from one commit"])
+        done = block("Vulkan 1.0", 2.9, 1.1, AMBER, size=26, color=AMBER).move_to([-2.2, 0.6, 0])
+        ck = check().next_to(done, UP, buff=0.2)
+        more = DashedVMobject(box(2.9, 1.1, LINE, BG), num_dashes=40).move_to([2.2, 0.6, 0])
+        more_l = txt("more of Vulkan", 26, DIM).move_to(more)
+        arrow = Arrow(done.get_right(), more.get_left(), buff=0.1, stroke_color=DIM,
+                      stroke_width=3, max_tip_length_to_length_ratio=0.2)
+        self.play(FadeIn(done), Create(ck), run_time=0.7)
+        self.play(GrowArrow(arrow), Create(more), FadeIn(more_l), run_time=0.9)
+        self.cap(["Next: more of Vulkan", "the features that report NotSupported today"])
         self.wait(1.5)
