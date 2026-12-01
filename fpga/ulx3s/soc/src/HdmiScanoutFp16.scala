@@ -119,7 +119,8 @@ class HdmiScanoutFp16(fbWidth: Int = 32, fbHeight: Int = 32, separatePixelClock:
 
   val dbgFill0Reg = RegInit(0.U(24.W))
   when(wrEn && fillIdx === 0.U) {
-    dbgFill0Reg := (if (rgb565Store) { val (r, g, b) = rgb565ToRgb8(wrData); Cat(r, g, b) } else wrData)
+    dbgFill0Reg :=
+      (if (rgb565Store) { val (r, g, b) = rgb565ToRgb8(wrData); Cat(r, g, b) } else wrData)
   }
   io.dbgFill0 := dbgFill0Reg
 
@@ -164,7 +165,8 @@ class HdmiScanoutFp16(fbWidth: Int = 32, fbHeight: Int = 32, separatePixelClock:
 
     val showD = RegNext(show, false.B)
     val (pxR, pxG, pxB) =
-      if (rgb565Store) rgb565ToRgb8(pixelSafe) else (pixelSafe(23, 16), pixelSafe(15, 8), pixelSafe(7, 0))
+      if (rgb565Store) rgb565ToRgb8(pixelSafe) else
+        (pixelSafe(23, 16), pixelSafe(15, 8), pixelSafe(7, 0))
 
     if (separatePixelClock) {
       // The DP16KD output plus its width-stitching mux cannot reach the TMDS encoder in one

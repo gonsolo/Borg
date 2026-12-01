@@ -16,9 +16,11 @@ import _root_.circt.stage.ChiselStage
 // Start-up order:
 // 1) Clocks lock
 // 2) The MIG calibrates DDR3
-// 3) The flash bootloader copies the firmware from flash into DDR3 (flash clock goes through STARTUPE2)
+// 3) The flash bootloader copies the firmware from flash into DDR3
+// (flash clock goes through STARTUPE2)
 // 4) The memory mux hands DDR3 from the bootloader to the memory controller
-// 5) The CPU leaves reset and runs the firmware, which waits for drawing work from the laptop over UART
+// 5) The CPU leaves reset and runs the firmware, which waits for
+// drawing work from the laptop over UART
 // The firmware can also reload itself over UART (warm reset): only the bootloader and CPU restart,
 // and the bootloader copies the new firmware from a scratch area of DDR3 instead of from flash.
 // Board version of ulx3s_top, with MigBackend + MIG in place of SdramBackend.
@@ -168,7 +170,8 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
     // SoCLogic board members
     def soc_clk = sysClock
 
-    // CPU held in reset until the clock is stable, the program is copied in, and the reset button is not pressed
+    // CPU held in reset until the clock is stable, the program is copied in,
+    // and the reset button is not pressed
     def soc_rst_n = pllLocked && bootDone && cpu_resetn
 
     // Same reset through a flip-flop on the falling edge
@@ -186,9 +189,10 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
         Module(new HdmiScanoutFp16(fbWidth = 128, fbHeight = 128, separatePixelClock = true))
     }
 
-    // GPU memory port arbiter: Borg has priority; the scan-out gets the port only when Borg is idle.
-    // scanoutOwns remembers that a scan-out read is in progress, so its ready reply goes back to the
-    // scan-out even if Borg starts a request meanwhile.
+    // GPU memory port arbiter: Borg has priority; the scan-out
+    // gets the port only when Borg is idle.
+    // scanoutOwns remembers that a scan-out read is in progress, so its ready reply goes back to
+    // the scan-out even if Borg starts a request meanwhile.
     override def wireGpuMem(): Unit = {
         val gpuActive = peripherals.io.gpuMem.req || peripherals.io.gpuMem.wr
         val scanoutOwns = withClockAndReset(sysClock, pllRst) { RegInit(false.B) }
@@ -225,8 +229,9 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
     scanout.io.fbBase   := scanoutFbBase0 // memory address of picture 0
     scanout.io.fbBase1  := scanoutFbBase1 // memory address of picture 1
 
-    // Warm-reset counter: when the firmware requests a warm reset (warmReset, created by wireSoC()),
-    // remember that this is a warm boot and hold the bootloader (and so the CPU) in reset for 16 cycles.
+    // Warm-reset counter: when the firmware requests a warm reset (warmReset, created by
+    // wireSoC()), remember that this is a warm boot and hold the bootloader (and so the CPU) in
+    // reset for 16 cycles.
     val warmRstCtr = withClockAndReset(sysClock, pllRst) { RegInit(0.U(5.W)) }
     withClockAndReset(sysClock, pllRst) {
         when(warmReset) {
@@ -242,10 +247,13 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
     // Before bootDone the bootloader owns it, after it the memory controller. 
     backend.io.backend.addrIn := Mux(bootDone, mem.io.backend.addrIn, flashBoot.io.backend.addrIn)
     backend.io.backend.dataIn := Mux(bootDone, mem.io.backend.dataIn, flashBoot.io.backend.dataIn)
-    backend.io.backend.byteEnIn := Mux(bootDone, mem.io.backend.byteEnIn, flashBoot.io.backend.byteEnIn)
+    backend.io.backend.byteEnIn :=
+      Mux(bootDone, mem.io.backend.byteEnIn, flashBoot.io.backend.byteEnIn)
     backend.io.backend.lenIn := Mux(bootDone, mem.io.backend.lenIn, flashBoot.io.backend.lenIn)
-    backend.io.backend.startRead := Mux(bootDone, mem.io.backend.startRead, flashBoot.io.backend.startRead)
-    backend.io.backend.startWrite := Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
+    backend.io.backend.startRead :=
+      Mux(bootDone, mem.io.backend.startRead, flashBoot.io.backend.startRead)
+    backend.io.backend.startWrite :=
+      Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
     
     // Replies to the memory controller: it only sees them after bootDone, otherwise 0
     mem.io.backend.dataOut := Mux(bootDone, backend.io.backend.dataOut, 0.U)
@@ -351,10 +359,12 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
     // LEDs (same layout as ulx3s_top)
     // LD7: clocks stable (pllLocked)
     // LD6: program copied from flash into DDR3 (bootDone)
-    // LD5-LD2: bootloader step, as a 4-bit number (stays at the first step until DDR3 is calibrated)
+    // LD5-LD2: bootloader step, as a 4-bit number (stays at the
+    // first step until DDR3 is calibrated)
     // LD1: memory busy (MigBackend busy)
     // LD0: UART transmit line (flickers when the CPU sends text)
-    led := Cat(pllLocked, bootDone, flashBoot.io.debug_state, backend.io.backend.busy, uo_out_val(6))
+    led := Cat(pllLocked, bootDone, flashBoot.io.debug_state,
+               backend.io.backend.busy, uo_out_val(6))
 }
 
 object NexysVideoTopMain extends App {

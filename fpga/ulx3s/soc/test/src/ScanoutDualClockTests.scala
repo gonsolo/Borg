@@ -133,11 +133,14 @@ object ScanoutDualClockTests extends TestSuite {
   /** Point the display at pixel (col, row) and step enough of the harness's
     * own (pixClk) clock for the BRAM's 1-cycle read latency, then return the
     * displayed RGB8. */
-  def readPixel(dut: ScanoutDualClockHarness, fbW: Int, fbH: Int, col: Int, row: Int): (Int, Int, Int) = {
+  def readPixel(dut: ScanoutDualClockHarness, fbW: Int,
+                fbH: Int, col: Int, row: Int): (Int, Int, Int) = {
     val (startX, startY) = screenOffset(fbW, fbH)
-    dut.io.hCount.poke((startX + col).U); dut.io.vCount.poke((startY + row).U); dut.io.de.poke(true.B)
+    dut.io.hCount.poke((startX + col).U); dut.io.vCount.poke((startY + row).U);
+    dut.io.de.poke(true.B)
     dut.clock.step(8) // a few pixClk cycles, well past 1-cycle BRAM latency
-    (dut.io.red.peek().litValue.toInt, dut.io.green.peek().litValue.toInt, dut.io.blue.peek().litValue.toInt)
+    (dut.io.red.peek().litValue.toInt, dut.io.green.peek().litValue.toInt,
+     dut.io.blue.peek().litValue.toInt)
   }
 
   def check(dut: ScanoutDualClockHarness, fbW: Int, fbH: Int, col: Int, row: Int,
@@ -150,12 +153,14 @@ object ScanoutDualClockTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("a pixel written on the slow fill clock is read correctly on the fast display clock") {
+    utest.test(
+        "a pixel written on the slow fill clock is read correctly on the fast display clock") {
       val fbW = 8; val fbH = 8; val numPixels = fbW * fbH
       simulate(new ScanoutDualClockHarness(fbW, fbH, sysDiv = 4)) { dut =>
         dut.reset.poke(true.B); dut.clock.step(8 * 4); dut.reset.poke(false.B)
         dut.io.fbBase.poke(0.U); dut.io.enable.poke(true.B); dut.io.gpuReady.poke(false.B)
-        def word(addr: Int): Int = (addr + 1) & 0xFFFF // any deterministic, non-zero function of addr
+        // any deterministic, non-zero function of addr
+        def word(addr: Int): Int = (addr + 1) & 0xFFFF
         fill(dut, numPixels, sysDiv = 4, word)
         check(dut, fbW, fbH, col = 3, row = 5, word, "sysDiv 4")
       }
@@ -190,7 +195,8 @@ object ScanoutDualClockTests extends TestSuite {
 
     utest.test("RGB565 storage and a single buffer show the same picture over two fill loops") {
       val fbW = 8; val fbH = 8; val numPixels = fbW * fbH
-      simulate(new ScanoutDualClockHarness(fbW, fbH, sysDiv = 16, rgb565Store = true, doubleBuffer = false)) { dut =>
+      simulate(new ScanoutDualClockHarness(fbW, fbH, sysDiv = 16, rgb565Store = true,
+                                           doubleBuffer = false)) { dut =>
         dut.reset.poke(true.B); dut.clock.step(8 * 16); dut.reset.poke(false.B)
         dut.io.fbBase.poke(0.U); dut.io.enable.poke(true.B); dut.io.gpuReady.poke(false.B)
         def wordLoop1(addr: Int): Int = (addr * 37 + 5) & 0xFFFF

@@ -11,7 +11,8 @@ import borg.BorgConfig
 import memory.{Ecp5PllParams, Ecp5PllWrapper, FlashBootLoader, SdramBackend, Usrmclk}
 import _root_.circt.stage.ChiselStage
 
-/** ECP5 bidirectional buffer (Lattice cell BB): T = 0 drives I onto B, T = 1 is high-Z with B on O. */
+/** ECP5 bidirectional buffer (Lattice cell BB): T = 0 drives I
+  * onto B, T = 1 is high-Z with B on O. */
 class Ecp5BiDirBuf extends ExtModule {
   override def desiredName = "BB"  // must match the Lattice/nextpnr cell name
   val B = IO(Analog(1.W))
@@ -23,7 +24,8 @@ class Ecp5BiDirBuf extends ExtModule {
 /** ULX3S (Lattice ECP5-85K) top: SDRAM, HDMI, UART on ftdi_rxd.
   * FlashBootLoader copies firmware from flash 0x400000 to SDRAM 0x0; Hutt starts after boot_done.
   */
-class ulx3s_top(val CLOCK_MHZ: Int, val borgModeOverride: BorgMode = BorgDirect) extends RawModule with SoCLogic {
+class ulx3s_top(val CLOCK_MHZ: Int,
+                val borgModeOverride: BorgMode = BorgDirect) extends RawModule with SoCLogic {
   // BORG_ULX_CFG: cube (default), stencil (the blend and stencil scenes) or
   // full, which does not fit the ECP5-85K.
   override def BORG_CFG: BorgConfig = sys.env.getOrElse("BORG_ULX_CFG", "cube") match {
@@ -283,13 +285,19 @@ class ulx3s_top(val CLOCK_MHZ: Int, val borgModeOverride: BorgMode = BorgDirect)
   // The bootloader owns the backend until boot_done, then the MemoryController.
   val bootDone = flashBoot.io.boot_done
 
-  sdramBackend.io.backend.addrIn     := Mux(bootDone, mem.io.backend.addrIn,     flashBoot.io.backend.addrIn)
-  sdramBackend.io.backend.dataIn     := Mux(bootDone, mem.io.backend.dataIn,     flashBoot.io.backend.dataIn)
-  sdramBackend.io.backend.byteEnIn   := Mux(bootDone, mem.io.backend.byteEnIn,   flashBoot.io.backend.byteEnIn)
+  sdramBackend.io.backend.addrIn     :=
+    Mux(bootDone, mem.io.backend.addrIn,     flashBoot.io.backend.addrIn)
+  sdramBackend.io.backend.dataIn     :=
+    Mux(bootDone, mem.io.backend.dataIn,     flashBoot.io.backend.dataIn)
+  sdramBackend.io.backend.byteEnIn   :=
+    Mux(bootDone, mem.io.backend.byteEnIn,   flashBoot.io.backend.byteEnIn)
   // The warm-reload copy reads.
-  sdramBackend.io.backend.startRead  := Mux(bootDone, mem.io.backend.startRead,  flashBoot.io.backend.startRead)
-  sdramBackend.io.backend.startWrite := Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
-  sdramBackend.io.backend.lenIn      := Mux(bootDone, mem.io.backend.lenIn,      flashBoot.io.backend.lenIn)
+  sdramBackend.io.backend.startRead  :=
+    Mux(bootDone, mem.io.backend.startRead,  flashBoot.io.backend.startRead)
+  sdramBackend.io.backend.startWrite :=
+    Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
+  sdramBackend.io.backend.lenIn      :=
+    Mux(bootDone, mem.io.backend.lenIn,      flashBoot.io.backend.lenIn)
 
   mem.io.backend.dataOut := Mux(bootDone, sdramBackend.io.backend.dataOut, 0.U)
   mem.io.backend.accept  := Mux(bootDone, sdramBackend.io.backend.accept,  false.B)
@@ -616,11 +624,13 @@ object ULX3SPins {
     writer.println()
     for (p <- pins if p.name != "clk_25mhz") {
       writer.println(f"""LOCATE COMP "${p.name}" SITE "${p.site}";""")
-      writer.println(f"""IOBUF  PORT "${p.name}" PULLMODE=${p.pull} IO_TYPE=${p.ioType} DRIVE=${p.drive};""")
+      writer.println(
+          f"""IOBUF  PORT "${p.name}" PULLMODE=${p.pull} IO_TYPE=${p.ioType} DRIVE=${p.drive};""")
     }
     for (p <- extraPins) {
       writer.println(f"""LOCATE COMP "${p.name}" SITE "${p.site}";""")
-      writer.println(f"""IOBUF  PORT "${p.name}" PULLMODE=${p.pull} IO_TYPE=${p.ioType} DRIVE=${p.drive};""")
+      writer.println(
+          f"""IOBUF  PORT "${p.name}" PULLMODE=${p.pull} IO_TYPE=${p.ioType} DRIVE=${p.drive};""")
     }
     writer.println()
     writer.close()

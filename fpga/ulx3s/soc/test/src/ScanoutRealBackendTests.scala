@@ -171,7 +171,8 @@ object ScanoutRealBackendTests extends TestSuite {
         val c = runMismatch(fb, sb)
         val tag = if (c == 0) "clean (gray)" else f"CORRUPT 0x$c%06x"
         println(f"[real] $label flusher/scanout → frameBuf[0] = $tag")
-        if ((sb & 7) != 0 && c != 0) println("[real] ✓✓ REPRODUCED — scanout/flusher +4 mismatch makes pixel 0 green")
+        if ((sb & 7) != 0 && c != 0)
+          println("[real] ✓✓ REPRODUCED — scanout/flusher +4 mismatch makes pixel 0 green")
       }
     }
 
@@ -222,7 +223,8 @@ object ScanoutRealBackendTests extends TestSuite {
         val al = if ((base & 7) == 0) "8B-aligned" else f"+${base & 7} MISALIGNED"
         val tag = if (c == 0) "clean (gray)" else f"CORRUPT 0x$c%06x"
         println(f"[wpath] base=0x$base%04x ($al%-14s) write+read → frameBuf[0] = $tag")
-        if ((base & 7) != 0 && c != 0) println("[wpath] ✓✓ misaligned base reproduces green via the REAL write+read path")
+        if ((base & 7) != 0 && c != 0)
+          println("[wpath] ✓✓ misaligned base reproduces green via the REAL write+read path")
       }
     }
   }

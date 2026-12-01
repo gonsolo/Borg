@@ -191,7 +191,8 @@ object ScanoutPipelineTests extends TestSuite {
 
           val expected = 0xF800F800L
           if (data != expected) {
-            println(s"[$cycle] ✗ Read $i: got=0x${data.toHexString} expected=0x${expected.toHexString}")
+            println(
+                s"[$cycle] ✗ Read $i: got=0x${data.toHexString} expected=0x${expected.toHexString}")
             errors += 1
           } else if (i < 3 || i == numWords - 1) {
             println(s"[$cycle] ✓ Read $i: 0x${data.toHexString}")

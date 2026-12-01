@@ -84,7 +84,8 @@ class DDR3Top extends RawModule {
         backend.io.mig.app_rd_data_valid := mig.app_rd_data_valid
         backend.io.mig.init_calib_complete := mig.init_calib_complete
 
-        led := Cat(tester.io.finished && !tester.io.pass, tester.io.pass, tester.io.finished, mig.init_calib_complete)
+        led := Cat(tester.io.finished && !tester.io.pass, tester.io.pass, tester.io.finished,
+                   mig.init_calib_complete)
      }
 }
 

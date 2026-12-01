@@ -195,10 +195,14 @@ class BootFsmIO extends Bundle {
     
     val bootDone = bootFsm.io.done
     
-    sdramBackend.io.backend.addrIn     := Mux(bootDone, scanout.io.backend.addrIn, bootFsm.io.backend.addrIn)
-    sdramBackend.io.backend.dataIn     := Mux(bootDone, scanout.io.backend.dataIn, bootFsm.io.backend.dataIn)
-    sdramBackend.io.backend.startRead  := Mux(bootDone, scanout.io.backend.startRead, bootFsm.io.backend.startRead)
-    sdramBackend.io.backend.startWrite := Mux(bootDone, scanout.io.backend.startWrite, bootFsm.io.backend.startWrite)
+    sdramBackend.io.backend.addrIn     :=
+      Mux(bootDone, scanout.io.backend.addrIn, bootFsm.io.backend.addrIn)
+    sdramBackend.io.backend.dataIn     :=
+      Mux(bootDone, scanout.io.backend.dataIn, bootFsm.io.backend.dataIn)
+    sdramBackend.io.backend.startRead  :=
+      Mux(bootDone, scanout.io.backend.startRead, bootFsm.io.backend.startRead)
+    sdramBackend.io.backend.startWrite :=
+      Mux(bootDone, scanout.io.backend.startWrite, bootFsm.io.backend.startWrite)
     sdramBackend.io.backend.byteEnIn   := "b11".U
     // stopTxn removed
     
@@ -305,7 +309,8 @@ class HdmiScanoutRgb565IO extends Bundle {
   val blue     = Output(UInt(8.W))
 }
 
-class HdmiScanoutRgb565(fbBase: Int = 0x100000, fbWidth: Int = 64, fbHeight: Int = 64) extends Module {
+class HdmiScanoutRgb565(fbBase: Int = 0x100000, fbWidth: Int = 64,
+                        fbHeight: Int = 64) extends Module {
   val io = IO(new HdmiScanoutRgb565IO)
 
   val startX = ((640 - fbWidth) / 2).U(10.W)

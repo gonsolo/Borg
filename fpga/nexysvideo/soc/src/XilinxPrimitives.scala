@@ -6,7 +6,8 @@ import chisel3.{ExtModule, IntParam, StringParam, DoubleParam}
 
 // Xilinx output block: sends 2 bits per clock tick (D1 on the rising edge, D2 on the falling)
 class ODDR extends ExtModule(Map(
-    "DDR_CLK_EDGE" -> StringParam("SAME_EDGE"), //SAME_EDGE: both bits are handed over together on the rising edge
+    //SAME_EDGE: both bits are handed over together on the rising edge
+    "DDR_CLK_EDGE" -> StringParam("SAME_EDGE"),
     "INIT" -> IntParam(0), // INIT: output starts at 0
     "SRTYPE" -> StringParam("SYNC") // SYNC: reset acts on a clock edge
 )) {
@@ -28,7 +29,8 @@ class OBUFDS extends ExtModule {
 
 // Xilinx clock block (MMCM): by default 25, 125 and 200 MHz from the 100 MHz board clock
 // VCO = 100 MHz x 10 = 1000 MHz, then each output divides it down
-class MMCME2_BASE(inPeriod: Double = 10.0, mult: Double = 10.0, div0: Double = 40.0, div1: Int = 8, div2: Int = 5) extends ExtModule(Map(
+class MMCME2_BASE(inPeriod: Double = 10.0, mult: Double = 10.0, div0: Double = 40.0,
+                  div1: Int = 8, div2: Int = 5) extends ExtModule(Map(
     "CLKIN1_PERIOD" -> DoubleParam(inPeriod),
     "CLKFBOUT_MULT_F" -> DoubleParam(mult),
     "DIVCLK_DIVIDE" -> IntParam(1),

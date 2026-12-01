@@ -84,11 +84,15 @@ class CpuSdramHdmiTest extends RawModule with MinimalSoCLogic {
   val sdramBackend = withClockAndReset(sysClock, pllRst) { Module(new SdramBackend(25)) }
   val bootDone = flashBoot.io.boot_done
 
-  sdramBackend.io.backend.addrIn     := Mux(bootDone, mem.io.backend.addrIn,     flashBoot.io.backend.addrIn)
-  sdramBackend.io.backend.dataIn     := Mux(bootDone, mem.io.backend.dataIn,     flashBoot.io.backend.dataIn)
-  sdramBackend.io.backend.byteEnIn   := Mux(bootDone, mem.io.backend.byteEnIn,   flashBoot.io.backend.byteEnIn)
+  sdramBackend.io.backend.addrIn     :=
+    Mux(bootDone, mem.io.backend.addrIn,     flashBoot.io.backend.addrIn)
+  sdramBackend.io.backend.dataIn     :=
+    Mux(bootDone, mem.io.backend.dataIn,     flashBoot.io.backend.dataIn)
+  sdramBackend.io.backend.byteEnIn   :=
+    Mux(bootDone, mem.io.backend.byteEnIn,   flashBoot.io.backend.byteEnIn)
   sdramBackend.io.backend.startRead  := Mux(bootDone, mem.io.backend.startRead,  false.B)
-  sdramBackend.io.backend.startWrite := Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
+  sdramBackend.io.backend.startWrite :=
+    Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
 
   mem.io.backend.dataOut := Mux(bootDone, sdramBackend.io.backend.dataOut, 0.U)
   mem.io.backend.done    := Mux(bootDone, sdramBackend.io.backend.done,    false.B)
@@ -175,7 +179,8 @@ class CpuSdramHdmiTest extends RawModule with MinimalSoCLogic {
   serClk.io.en := hdmiTick25; serClk.io.tmds := "b0000011111".U
   gpdi_dp := Cat(serClk.io.out, serR.io.out, serG.io.out, serB.io.out)
 
-  led := Cat(pllLocked, bootDone, flashBoot.io.debug_state, sdramBackend.io.backend.busy, uo_out_val(6))
+  led := Cat(pllLocked, bootDone, flashBoot.io.debug_state,
+             sdramBackend.io.backend.busy, uo_out_val(6))
 }
 
 object CpuSdramHdmiTestMain extends App {

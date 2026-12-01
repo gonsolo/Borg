@@ -21,9 +21,11 @@ class IOBUF extends ExtModule {
   * LiteDRAM's calibration registers through [[dramWindow]].
   */
 trait NexysBoard { self: RawModule =>
-  /** Where the scan-out reads its descriptor in the DDR3: Borg's BORG_SCANOUT_SPI (hardware/rdl/layout.txt). */
+  /** Where the scan-out reads its descriptor in the DDR3: Borg's
+    * BORG_SCANOUT_SPI (hardware/rdl/layout.txt). */
   def scanoutDesc: Long = 0x8000000L
-  /** The HDMI timing. 640x480 runs on clk125; the panel's 32.5 MHz gets its own MMCM (five clocks a pixel). */
+  /** The HDMI timing. 640x480 runs on clk125; the panel's 32.5 MHz gets
+    * its own MMCM (five clocks a pixel). */
   def videoMode: VideoMode = VideoMode.Vga640
 
   val clk        = IO(Input(Clock()))
@@ -101,11 +103,13 @@ trait NexysBoard { self: RawModule =>
   }
 
   // The FIFO's outputs need 8 of the clock's 16.7 ns: an MMCM takes the clock tree's delay out.
-  val usbMmcm = Module(new MMCME2_BASE(inPeriod = 16.667, mult = 16.0, div0 = 16.0, div1 = 16, div2 = 16))
+  val usbMmcm =
+    Module(new MMCME2_BASE(inPeriod = 16.667, mult = 16.0, div0 = 16.0, div1 = 16, div2 = 16))
   val usbBuf  = Module(new BUFG)
   val usbFb   = Module(new BUFG)
   usbMmcm.CLKIN1 := prog_clko
-  // An MMCM relocks only through a reset once its input is back: pulse one every 3.3 ms while unlocked.
+  // An MMCM relocks only through a reset once its input is back:
+  // pulse one every 3.3 ms while unlocked.
   val usbRetry = withClockAndReset(clkGen.io.clk25, !locked) {
     val n = RegInit(0.U(16.W))
     n := Mux(RegNext(RegNext(usbMmcm.LOCKED)), 0.U, n + 1.U)
@@ -120,7 +124,8 @@ trait NexysBoard { self: RawModule =>
   // The chip's clock only runs once the host opens the FIFO: assert at once, release on its edge.
   // Each host session restarts the chip's clock: the whole link and Borg start over with it.
   val usbLost = !usbMmcm.LOCKED
-  def resetIn(c: Clock, r: Bool): Bool = withClockAndReset(c, r.asAsyncReset) { ShiftRegister(false.B, 2, true.B, true.B) }
+  def resetIn(c: Clock, r: Bool): Bool = withClockAndReset(c, r.asAsyncReset) {
+    ShiftRegister(false.B, 2, true.B, true.B) }
   val usbReset  = resetIn(usbClk, usbLost)
 
   val rx = Module(new AsyncFifo(8, 4))
@@ -152,7 +157,9 @@ trait NexysBoard { self: RawModule =>
 
   val (pixClock, pixLocked) = if (videoMode == VideoMode.Vga640) (clkGen.io.clk125, locked) else {
     require(videoMode == VideoMode.Panel800)
-    val pixMmcm = Module(new MMCME2_BASE(inPeriod = 40.0, mult = 26.0, div0 = 4.0, div1 = 26, div2 = 26))   // 650 MHz VCO
+    // 650 MHz VCO
+    val pixMmcm =
+      Module(new MMCME2_BASE(inPeriod = 40.0, mult = 26.0, div0 = 4.0, div1 = 26, div2 = 26))
     val pixFb   = Module(new BUFG)
     val pixBuf  = Module(new BUFG)
     pixMmcm.CLKIN1  := clkGen.io.clk25

@@ -17,8 +17,9 @@ import _root_.circt.stage.ChiselStage
   *
   * @param xlen 32 = RV32I, 64 = RV64I with CLINT (OpenSBI/Linux boot without Borg)
   */
-class ulx3s_minimal_top(val CLOCK_MHZ: Int, override val xlen: Int = 32, scanoutOn: Boolean = true, fbSize: Int = 32,
-                         override val borgCfg: Option[borg.BorgConfig] = None) extends RawModule with MinimalSoCLogic {
+class ulx3s_minimal_top(val CLOCK_MHZ: Int, override val xlen: Int = 32, scanoutOn: Boolean = true,
+                        fbSize: Int = 32, override val borgCfg: Option[borg.BorgConfig] = None)
+    extends RawModule with MinimalSoCLogic {
   val clk_25mhz = IO(Input(Clock()))
   val rst_n     = IO(Input(Bool()))
 
@@ -142,12 +143,16 @@ class ulx3s_minimal_top(val CLOCK_MHZ: Int, override val xlen: Int = 32, scanout
   }
   val bootDone = flashBoot.io.boot_done
 
-  sdramBackend.io.backend.addrIn     := Mux(bootDone, mem.io.backend.addrIn,     flashBoot.io.backend.addrIn)
-  sdramBackend.io.backend.dataIn     := Mux(bootDone, mem.io.backend.dataIn,     flashBoot.io.backend.dataIn)
-  sdramBackend.io.backend.byteEnIn   := Mux(bootDone, mem.io.backend.byteEnIn,   flashBoot.io.backend.byteEnIn)
+  sdramBackend.io.backend.addrIn     :=
+    Mux(bootDone, mem.io.backend.addrIn,     flashBoot.io.backend.addrIn)
+  sdramBackend.io.backend.dataIn     :=
+    Mux(bootDone, mem.io.backend.dataIn,     flashBoot.io.backend.dataIn)
+  sdramBackend.io.backend.byteEnIn   :=
+    Mux(bootDone, mem.io.backend.byteEnIn,   flashBoot.io.backend.byteEnIn)
   sdramBackend.io.backend.lenIn      := Mux(bootDone, mem.io.backend.lenIn,      1.U)
   sdramBackend.io.backend.startRead  := Mux(bootDone, mem.io.backend.startRead,  false.B)
-  sdramBackend.io.backend.startWrite := Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
+  sdramBackend.io.backend.startWrite :=
+    Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
 
   mem.io.backend.dataOut := Mux(bootDone, sdramBackend.io.backend.dataOut, 0.U)
   mem.io.backend.done    := Mux(bootDone, sdramBackend.io.backend.done,    false.B)
@@ -305,7 +310,8 @@ object ULX3SMinimalLinuxBorgMain extends App {
   new java.io.File(targetDir).mkdirs()
 
   ChiselStage.emitSystemVerilogFile(
-    gen         = new ulx3s_minimal_top(clockMhz, xlen = 64, scanoutOn = false, borgCfg = Some(borg.BorgConfig.Cube)),
+    gen         = new ulx3s_minimal_top(clockMhz, xlen = 64, scanoutOn = false,
+                                        borgCfg = Some(borg.BorgConfig.Cube)),
     args        = Array("--target-dir", targetDir),
     firtoolOpts = Emit.firtoolOpts
   )

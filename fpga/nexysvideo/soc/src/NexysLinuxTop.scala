@@ -36,13 +36,15 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
 
   def soc_clk   = clkGen.io.clk25
   def soc_rst_n = run
-  lazy val soc_rst_reg_n: Bool = withClockAndReset(clkGen.io.clk25, boardReset) { RegNext(run, false.B) }
+  lazy val soc_rst_reg_n: Bool = withClockAndReset(clkGen.io.clk25, boardReset) {
+    RegNext(run, false.B) }
   lazy val soc_ui_in: UInt = withClockAndReset(clkGen.io.clk25, boardReset) {
     Cat(ShiftRegister(uart_tx_in, 2, true.B, true.B), 0.U(7.W))
   }
 
   // Hutt's caches and Borg each on the memory port; MemoryController keeps only the MMIO decode.
-  lazy val cpuPort = withClockAndReset(clkGen.io.clk25, !soc_rst_reg_n) { Module(new HuttGpuMem(dataAddrBits, instrAddrBits, ramBase)) }
+  lazy val cpuPort = withClockAndReset(clkGen.io.clk25, !soc_rst_reg_n) {
+    Module(new HuttGpuMem(dataAddrBits, instrAddrBits, ramBase)) }
   override def wireGpuMem(): Unit = {
     mem.io.gpuMem.req   := false.B
     mem.io.gpuMem.wr    := false.B

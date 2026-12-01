@@ -3,7 +3,8 @@
 
 package nexysvideo
 
-import chisel3.{Bool, Bundle, Clock, ExtModule, Flipped, IO, Input, Module, Output, UInt, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth, fromLongToLiteral, fromStringToLiteral}
+import chisel3.{Bool, Bundle, Clock, ExtModule, Flipped, IO, Input, Module, Output, UInt,
+  fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth, fromLongToLiteral, fromStringToLiteral}
 import chisel3.util.HasExtModulePath
 import chisel3.simulator.EphemeralSimulator._
 import borg.GpuMemIO
@@ -115,7 +116,8 @@ object LiteDramSimTests extends TestSuite {
         // The host's register accesses at window word w: offset 0x200 + 4 w.
         def access(w: Int, write: Boolean, v: Long = 0): Long = {
           val c = dut.io.ctrl
-          c.req.valid.poke(true.B); c.req.bits.addr.poke((0x200 + 4 * w).U); c.req.bits.write.poke(write.B)
+          c.req.valid.poke(true.B); c.req.bits.addr.poke((0x200 + 4 * w).U);
+          c.req.bits.write.poke(write.B)
           c.req.bits.size.poke(2.U); c.req.bits.data.poke(v.U)
           var t = 0
           while (!c.req.ready.peek().litToBoolean) { dut.clock.step(); t += 1; assert(t < 100) }
@@ -128,25 +130,29 @@ object LiteDramSimTests extends TestSuite {
         assert(access(31, false) == LiteDramWindow.Id)
         assert(access(0, false) == 0)
         assert(!dut.io.initDone.peek().litToBoolean)
-        access(64, true, 0x01)  // sdram_dfii_control: SEL (also its reset value), the controller drives the DRAM
+        // sdram_dfii_control: SEL (also its reset value), the controller drives the DRAM
+        access(64, true, 0x01)
         access(0, true, 1)      // ddrctrl_init_done
         assert(access(0, false) == 1)
         assert(dut.io.initDone.peek().litToBoolean)
 
-        def await(): Unit = { var t = 0; while (!g.ready.peek().litToBoolean) { dut.clock.step(); t += 1; assert(t < 20000) } }
+        def await(): Unit = { var t = 0;
+          while (!g.ready.peek().litToBoolean) { dut.clock.step(); t += 1; assert(t < 20000) } }
         var checked = 0
         for (_ <- 0 until 120) {
           val a = 0x1000L + 2 * rnd.nextInt(2048)
           if (rnd.nextInt(3) == 0) {
             val len   = 1 + rnd.nextInt(64)
             val beats = Seq.fill(len)(rnd.nextInt(1 << 16))
-            for ((h, i) <- beats.zipWithIndex) { ref(a + 2 * i) = h & 0xff; ref(a + 2 * i + 1) = h >> 8 }
+            for ((h, i) <- beats.zipWithIndex) {
+              ref(a + 2 * i) = h & 0xff; ref(a + 2 * i + 1) = h >> 8 }
             var i = 0
             var t = 0
             var busy = true
             while (busy) {
               t += 1; assert(t < 20000)
-              g.wr.poke(true.B); g.req.poke(false.B); g.addr.poke(a.U); g.wlen.poke(len.U); g.wdata.poke(beats(i).U)
+              g.wr.poke(true.B); g.req.poke(false.B); g.addr.poke(a.U); g.wlen.poke(len.U);
+              g.wdata.poke(beats(i).U)
               val acc = g.waccept.peek().litToBoolean
               busy = !g.ready.peek().litToBoolean
               dut.clock.step()

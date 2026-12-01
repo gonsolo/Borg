@@ -11,17 +11,20 @@ import memory.{FlashBootLoader, MigBackend}
 
 import _root_.circt.stage.ChiselStage
 
-// Minimal Nexys Video top: Hutt CPU + memory controller + UART + HDMI scan-out, on DDR3. No Borg GPU.
+// Minimal Nexys Video top: Hutt CPU + memory controller + UART +
+// HDMI scan-out, on DDR3. No Borg GPU.
 // Start-up order:
 // 1. Clocks lock
 // 2. The MIG calibrates DDR3
-// 3. The flash bootloader copies the program from flash into DDR3 (flash clock goes through STARTUPE2)
+// 3. The flash bootloader copies the program from flash into DDR3
+// (flash clock goes through STARTUPE2)
 // 4. The memory mux hands DDR3 from the bootloader to the memory controller
 // 5. The CPU leaves reset and runs the program
 // Board version of Andreas's ulx3s_minimal_top, with MigBackend + MIG in place of SdramBackend
 
 
-class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25, fbSize: Int = 32) extends RawModule with MinimalSoCLogic {
+class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25,
+                             fbSize: Int = 32) extends RawModule with MinimalSoCLogic {
     //Clock and Reset
     val clk = IO(Input(Clock()))
     val cpu_resetn = IO(Input(Bool()))
@@ -151,7 +154,8 @@ class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25, fbSize: Int = 32) extends 
     // MinimalSoCLogic board members
     def soc_clk = sysClock
 
-    // CPU held in reset until the clock is stable, the program is copied in, and the reset button is not pressed
+    // CPU held in reset until the clock is stable, the program is copied in,
+    // and the reset button is not pressed
     def soc_rst_n = pllLocked && bootDone && cpu_resetn
 
     // Same reset through a flip-flop on the falling edge
@@ -164,7 +168,8 @@ class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25, fbSize: Int = 32) extends 
 
     // HDMI scan-out: reads the 32x32 picture from DDR3 and outputs pixels
     val scanout = withClockAndReset(sysClock, pllRst) {
-        Module(new HdmiScanoutFp16(fbWidth = fbSize, fbHeight = fbSize, separatePixelClock = true, rgb565Store = false, doubleBuffer = true))  
+        Module(new HdmiScanoutFp16(fbWidth = fbSize, fbHeight = fbSize, separatePixelClock = true,
+                                   rgb565Store = false, doubleBuffer = true))
     }
     scanout.io.frontBuf := false.B   
     val fbAddr = 0x100000 // where the picture lives in memory 
@@ -188,10 +193,12 @@ class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25, fbSize: Int = 32) extends 
     // Memory mux: requests into MigBackend
     backend.io.backend.addrIn := Mux(bootDone, mem.io.backend.addrIn, flashBoot.io.backend.addrIn)
     backend.io.backend.dataIn := Mux(bootDone, mem.io.backend.dataIn, flashBoot.io.backend.dataIn)
-    backend.io.backend.byteEnIn := Mux(bootDone, mem.io.backend.byteEnIn, flashBoot.io.backend.byteEnIn)
+    backend.io.backend.byteEnIn :=
+      Mux(bootDone, mem.io.backend.byteEnIn, flashBoot.io.backend.byteEnIn)
     backend.io.backend.lenIn := Mux(bootDone, mem.io.backend.lenIn, 1.U)
     backend.io.backend.startRead := Mux(bootDone, mem.io.backend.startRead, false.B)
-    backend.io.backend.startWrite := Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
+    backend.io.backend.startWrite :=
+      Mux(bootDone, mem.io.backend.startWrite, flashBoot.io.backend.startWrite)
     
     // Replies to the memory controller: it only sees them after bootDone, otherwise 0
     mem.io.backend.dataOut := Mux(bootDone, backend.io.backend.dataOut, 0.U)
@@ -296,10 +303,12 @@ class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25, fbSize: Int = 32) extends 
     // LEDs (same layout as ulx3s_minimal_top)
     // LD7: clocks stable (pllLocked)
     // LD6: program copied from flash into DDR3 (bootDone)
-    // LD5-LD2: bootloader step, as a 4-bit number (stays at the first step until DDR3 is calibrated)
+    // LD5-LD2: bootloader step, as a 4-bit number (stays at the
+    // first step until DDR3 is calibrated)
     // LD1: memory busy (MigBackend busy)
     // LD0: UART transmit line (flickers when the CPU sends text)
-    led := Cat(pllLocked, bootDone, flashBoot.io.debug_state, backend.io.backend.busy, uo_out_val(6))
+    led := Cat(pllLocked, bootDone, flashBoot.io.debug_state,
+               backend.io.backend.busy, uo_out_val(6))
 }
 
 object NexysVideoMinimalMain extends App{
