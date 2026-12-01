@@ -1,4 +1,5 @@
 # The video, cut by cut: a frame label from slides.tex (or a page number), what plays, seconds.
-# A voice take plays under its slide for its length; footage replaces the slide; - is a silent slide.
-coldopen  footage/quake_grunt.mp4  10
-title     title.m4a
+# A voice take plays under its slide for its length; footage replaces the slide, with an optional
+# sound file under it; - is a silent slide.
+coldopen  footage/quake_grunt.mp4  10  sound/alte_kaserne_32m00.m4a
+title     -  5
