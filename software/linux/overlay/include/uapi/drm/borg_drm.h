@@ -44,7 +44,8 @@ struct drm_borg_mem {
 	__u32 length;
 };
 
-/* A buffer object in Borg's memory, at GPU address `gpu`: `size` is rounded up to pages; the handle is closed with DRM_IOCTL_GEM_CLOSE. */
+/* A buffer object in Borg's memory, at GPU address `gpu`: `size` is rounded up to pages; the
+ * handle is closed with DRM_IOCTL_GEM_CLOSE. */
 struct drm_borg_gem_create {
 	__u64 size;
 	__u32 handle;
@@ -68,12 +69,18 @@ struct drm_borg_gem_mmap {
 /* An enum, not #defines: bindgen turns enum constants into Rust constants. */
 enum {
 	DRM_IOCTL_BORG_INFO       = DRM_IOR(DRM_COMMAND_BASE + DRM_BORG_INFO, struct drm_borg_info),
-	DRM_IOCTL_BORG_REG_WRITES = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_REG_WRITES, struct drm_borg_reg_writes),
-	DRM_IOCTL_BORG_REG_READ   = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_REG_READ, struct drm_borg_reg_read),
-	DRM_IOCTL_BORG_MEM_WRITE  = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_MEM_WRITE, struct drm_borg_mem),
-	DRM_IOCTL_BORG_MEM_READ   = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_MEM_READ, struct drm_borg_mem),
-	DRM_IOCTL_BORG_GEM_CREATE = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_GEM_CREATE, struct drm_borg_gem_create),
-	DRM_IOCTL_BORG_GEM_MMAP   = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_GEM_MMAP, struct drm_borg_gem_mmap),
+	DRM_IOCTL_BORG_REG_WRITES = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_REG_WRITES,
+					    struct drm_borg_reg_writes),
+	DRM_IOCTL_BORG_REG_READ   = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_REG_READ,
+					     struct drm_borg_reg_read),
+	DRM_IOCTL_BORG_MEM_WRITE  = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_MEM_WRITE,
+					    struct drm_borg_mem),
+	DRM_IOCTL_BORG_MEM_READ   = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_MEM_READ,
+					    struct drm_borg_mem),
+	DRM_IOCTL_BORG_GEM_CREATE = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_GEM_CREATE,
+					     struct drm_borg_gem_create),
+	DRM_IOCTL_BORG_GEM_MMAP   = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_GEM_MMAP,
+					     struct drm_borg_gem_mmap),
 };
 
 #if defined(__cplusplus)

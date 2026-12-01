@@ -98,7 +98,8 @@ $(WRAPPER): $(MUSL_INSTALL)/lib/libc.a $(CRT_LIB) $(LINUX_HDRS)/linux/version.h
 	@echo '# with --disable-multilib (one baked-in double-float ABI variant only), so its' >> $@
 	@echo '# startfile/libgcc auto-lookup either fatally rejects this -march/-mabi at' >> $@
 	@echo '# link time, or (if bypassed via -nostartfiles) pulls a double-float libgcc.a' >> $@
-	@echo '# / libm.a incompatible with our soft-float objects. Fix: supply musl'"'"'s own' >> $@
+	@echo '# / libm.a incompatible with our soft-float objects. Fix: supply musl'"'"'s own' \
+	  >> $@
 	@echo '# crt objects + libc.a + libm.a, and a custom libcompiler_rt_rv64sf.a' >> $@
 	@echo '# (double/single/quad-float arithmetic, bswap, clz builtins, compiled from' >> $@
 	@echo '# LLVM compiler-rt source for this exact ISA) instead of the toolchain'"'"'s' >> $@
@@ -155,7 +156,8 @@ CRT_BUILTINS := adddf3 addtf3 bswapdi2 bswapsi2 clzdi2 clzsi2 comparedf2 \
                 floatunsidf floatunsisf floatunsitf muldf3 mulsf3 multf3 \
                 subdf3 subtf3 truncdfsf2 trunctfdf2 trunctfsf2 \
                 addsf3 subsf3 divsf3 comparesf2 fixsfsi fixsfdi fixunssfsi fixunssfdi \
-                floatdisf floatundisf negsf2 powisf2 powidf2 muldi3 popcountdi2 popcountsi2 ffsdi2 ffssi2 ctzdi2 ctzsi2
+                floatdisf floatundisf negsf2 powisf2 powidf2 muldi3 \
+                popcountdi2 popcountsi2 ffsdi2 ffssi2 ctzdi2 ctzsi2
 
 compiler-rt: $(CRT_LIB)
 
@@ -256,7 +258,8 @@ DRM_TEST   := $(ROOTFS)/bin/borg_drm_test
 .PHONY: $(DRM_TEST)
 $(DRM_TEST): $(WRAPPER)
 	mkdir -p $(ROOTFS)/bin
-	$(WRAPPER) -O2 -static -D__linux__ -I../linux/overlay/include/uapi -I$(LINUX_HDRS) -I$(LINUX_HDRS)/drm \
+	$(WRAPPER) -O2 -static -D__linux__ -I../linux/overlay/include/uapi \
+	    -I$(LINUX_HDRS) -I$(LINUX_HDRS)/drm \
 	    -o $@ ../linux/tests/borg_drm_test.c
 
 rootfs: $(BB_STRIPPED) $(BENCH) $(DRM_TEST)

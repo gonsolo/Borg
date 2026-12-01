@@ -1,4 +1,5 @@
-# Meson cross file: Hutt userspace (rv64ima, lp64 soft-float, no C) against the rootfs's static musl.
+# Meson cross file: Hutt userspace (rv64ima, lp64 soft-float, no C) against the rootfs's static
+# musl.
 # CROSS_ROOT is substituted by Makefile.
 [binaries]
 c = ['@WRAPPER@']

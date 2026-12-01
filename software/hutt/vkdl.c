@@ -16,7 +16,8 @@ void *dlopen(const char *file, int mode)
 
 void *dlsym(void *handle, const char *name)
 {
-   return handle == &libvulkan && strcmp(name, "vkGetInstanceProcAddr") == 0 ? (void *)vk_icdGetInstanceProcAddr : NULL;
+   return handle == &libvulkan && strcmp(name, "vkGetInstanceProcAddr") == 0 ?
+          (void *)vk_icdGetInstanceProcAddr : NULL;
 }
 
 int dlclose(void *handle)

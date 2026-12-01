@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0 or MIT
 
-//! Borg GPU: DRM driver. Userspace (Mesa borgvk) programs the GPU with register writes and
-//! moves data in and out of the carve-out's fixed layout; the kernel only validates offsets (against
-//! the register map generated from borg.rdl) and sequences the accesses. Buffer objects come from
-//! the rest of Borg's window, the device tree's `memory-region`, at an address Borg reads. The HDMI scan-out is a
-//! KMS display: its descriptor, in the carve-out, points at the framebuffer.
+//! Borg GPU: DRM driver. Userspace (Mesa borgvk) programs the GPU with register writes and moves
+//! data in and out of the carve-out's fixed layout; the kernel only validates offsets (against the
+//! register map generated from borg.rdl) and sequences the accesses. Buffer objects come from the
+//! rest of Borg's window, the device tree's `memory-region`, at an address Borg reads. The HDMI
+//! scan-out is a KMS display: its descriptor, in the carve-out, points at the framebuffer.
 
 mod reg_map;
 
@@ -60,11 +60,12 @@ struct BorgDisplay;
 
 impl kms::DisplayOps<BorgDrmDriver> for BorgDisplay {
     fn update(dev: &BorgDrmDevice, fb: Option<&kms::Framebuffer>) {
-        // Base, pitch, width | height << 16, format (1: BGRA8 bytes, XRGB8888; 0: off; bit 2: tiled,
-        // the pitch a row of tiles).
+        // Base, pitch, width | height << 16, format (1: BGRA8 bytes, XRGB8888; 0: off; bit 2:
+        // tiled, the pitch a row of tiles).
         let desc = match fb {
             Some(f) if f.format == DRM_FORMAT_XRGB8888 => {
-                let (pitch, tiled) = if f.modifier == MOD_TILED { (f.pitch * 4, 4) } else { (f.pitch, 0) };
+                let (pitch, tiled) =
+                    if f.modifier == MOD_TILED { (f.pitch * 4, 4) } else { (f.pitch, 0) };
                 [(f.dma_addr - DDR3_BASE) as u32, pitch, f.width | f.height << 16, 1 | tiled]
             }
             _ => [0; 4],
@@ -303,7 +304,10 @@ impl drm::Driver for BorgDrmDriver {
     const FEAT_RENDER: bool = true;
     const FEAT_MODESET: bool = true;
     const FBDEV_PROBE: Option<
-        unsafe extern "C" fn(*mut bindings::drm_fb_helper, *mut bindings::drm_fb_helper_surface_size) -> core::ffi::c_int,
+        unsafe extern "C" fn(
+            *mut bindings::drm_fb_helper,
+            *mut bindings::drm_fb_helper_surface_size
+        ) -> core::ffi::c_int,
     > = Some(bindings::drm_fbdev_dma_driver_fbdev_probe);
 
     kernel::declare_drm_ioctls! {

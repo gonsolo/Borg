@@ -160,7 +160,8 @@ $(NEXYS_OUT)/borg-nexys.dtb: linux/borg-nexys.dts
 	dtc -I dts -O dtb -o $@ $<
 
 # -B: OpenSBI does not notice a new devicetree or FW_TEXT_START by itself.
-$(NEXYS_OUT)/fw_payload.bin: $(NEXYS_OUT)/borg-nexys.dtb $(LINUX_IMAGE) $(wildcard opensbi/platform/borg/*)
+$(NEXYS_OUT)/fw_payload.bin: $(NEXYS_OUT)/borg-nexys.dtb $(LINUX_IMAGE) \
+    $(wildcard opensbi/platform/borg/*)
 	$(MAKE) -B -C $(OPENSBI_SRC) \
 	    CROSS_COMPILE=$(CROSS64)- \
 	    PLATFORM_DIR=$(BORG_PLATFORM_PARENT) \
@@ -179,4 +180,5 @@ $(NEXYS_OUT)/initrd.cpio: linux/nexys/init linux/nexys/initrd.list
 	truncate -s 16M $@
 
 nexys-run: nexys
-	python3 -I $(NEXYS_HOST)/hutt_run.py $(NEXYS_OUT)/fw_payload.bin --also $(NEXYS_INITRD)@0x01c00000
+	python3 -I $(NEXYS_HOST)/hutt_run.py $(NEXYS_OUT)/fw_payload.bin \
+	  --also $(NEXYS_INITRD)@0x01c00000

@@ -12,7 +12,8 @@
 
 static int fails;
 static uint8_t big[32768];
-#define CHECK(c, msg) do { if (!(c)) { printf("FAIL: %s (errno %d)\n", msg, errno); fails++; } } while (0)
+#define CHECK(c, msg) \
+  do { if (!(c)) { printf("FAIL: %s (errno %d)\n", msg, errno); fails++; } } while (0)
 
 int main(void) {
   int fd = -1;
@@ -42,12 +43,15 @@ int main(void) {
   rr.offset = info.reg_size;
   CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_READ, &rr) != 0, "register read past the block must fail");
   rr.offset = 2;
-  CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_READ, &rr) != 0 && errno == EINVAL, "unaligned register read must fail");
+  CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_READ, &rr) != 0 && errno == EINVAL,
+        "unaligned register read must fail");
   uint32_t bad[2] = {info.reg_size, 1};
   rw.writes = (uintptr_t)bad; rw.count = 1;
-  CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_WRITES, &rw) != 0 && errno == EINVAL, "write past the block must fail");
+  CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_WRITES, &rw) != 0 && errno == EINVAL,
+        "write past the block must fail");
   bad[0] = 0x1ac;
-  CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_WRITES, &rw) != 0 && errno == EINVAL, "write to the read-only status must fail");
+  CHECK(ioctl(fd, DRM_IOCTL_BORG_REG_WRITES, &rw) != 0 && errno == EINVAL,
+        "write to the read-only status must fail");
   m.offset = info.mem_size - 32;
   m.length = 64;
   CHECK(ioctl(fd, DRM_IOCTL_BORG_MEM_WRITE, &m) != 0, "memory write past the end must fail");
@@ -74,21 +78,26 @@ int main(void) {
   struct drm_borg_gem_create bad_gc = {.size = 0};
   CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &bad_gc) != 0 && errno == EINVAL, "size 0 must fail");
   bad_gc.size = 1ull << 40;
-  CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &bad_gc) != 0 && errno == EINVAL, "huge size must fail");
+  CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &bad_gc) != 0 && errno == EINVAL,
+        "huge size must fail");
   struct drm_borg_gem_create a = {.size = 8192}, b = {.size = 8192};
   struct drm_borg_gem_mmap am, bm;
-  CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &a) == 0 && ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &b) == 0, "two buffers");
-  CHECK(a.gpu >= info.mem_size && !(a.gpu & 4095) && (b.gpu >= a.gpu + 8192 || a.gpu >= b.gpu + 8192),
+  CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &a) == 0 &&
+        ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &b) == 0, "two buffers");
+  CHECK(a.gpu >= info.mem_size && !(a.gpu & 4095) &&
+        (b.gpu >= a.gpu + 8192 || a.gpu >= b.gpu + 8192),
         "GPU addresses past the fixed layout, apart");
   am.handle = a.handle; bm.handle = b.handle;
-  CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_MMAP, &am) == 0 && ioctl(fd, DRM_IOCTL_BORG_GEM_MMAP, &bm) == 0, "two offsets");
+  CHECK(ioctl(fd, DRM_IOCTL_BORG_GEM_MMAP, &am) == 0 &&
+        ioctl(fd, DRM_IOCTL_BORG_GEM_MMAP, &bm) == 0, "two offsets");
   uint8_t *pa = mmap(NULL, 8192, PROT_READ | PROT_WRITE, MAP_SHARED, fd, am.offset);
   uint8_t *pb = mmap(NULL, 8192, PROT_READ | PROT_WRITE, MAP_SHARED, fd, bm.offset);
   if (pa != MAP_FAILED && pb != MAP_FAILED) {
     memset(pa, 1, 8192); memset(pb, 2, 8192);
     CHECK(pa[8191] == 1 && pb[0] == 2, "buffers do not alias");
   } else CHECK(0, "map two buffers");
-  for (int i = 0; i < 300; i++) {   /* create and close many, 4 MB each: the memory is released on close */
+  for (int i = 0; i < 300; i++) {   /* create and close many, 4 MB each: the memory is released on
+                                       close */
     struct drm_borg_gem_create g = {.size = 4u << 20};
     if (ioctl(fd, DRM_IOCTL_BORG_GEM_CREATE, &g) != 0) { CHECK(0, "stress create"); break; }
     struct drm_borg_gem_mmap gmm = {.handle = g.handle};

@@ -16,11 +16,11 @@ CT      := $(OUT)/clear_test
 VKTOOLS ?= $(TOP)/Vulkan-Tools
 LHDRS   := $(TOP)/out/software/rootfs-build/linux-headers/include
 MESON_OPTS := -Dvulkan-drivers=borg -Dgallium-drivers= -Dplatforms= -Dllvm=disabled -Dglx=disabled \
-  -Dtools= -Dvideo-codecs= -Dborg-compiler=full -Dborg-small-nir=true -Dvulkan-layers= -Dglvnd=disabled \
-  -Dgbm=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dbuildtype=minsize \
-  -Db_ndebug=true -Dvalgrind=disabled -Dlibunwind=disabled -Dlmsensors=disabled -Dshader-cache=disabled \
-  -Dzstd=disabled -Dspirv-tools=disabled -Dutil-without-cpp=true -Dallow-fallback-for=libdrm \
-  -Ddefault_library=static
+  -Dtools= -Dvideo-codecs= -Dborg-compiler=full -Dborg-small-nir=true -Dvulkan-layers= \
+  -Dglvnd=disabled -Dgbm=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
+  -Dbuildtype=minsize -Db_ndebug=true -Dvalgrind=disabled -Dlibunwind=disabled \
+  -Dlmsensors=disabled -Dshader-cache=disabled -Dzstd=disabled -Dspirv-tools=disabled \
+  -Dutil-without-cpp=true -Dallow-fallback-for=libdrm -Ddefault_library=static
 
 .PHONY: all vkcube clean FORCE
 all: $(OUT)/borgvk_clear
@@ -34,7 +34,8 @@ $(RUST)/rustc-cross: rust/setup.sh rust/unwind_stub.c rust/hello.rs
 
 $(CROSS): $(CROSS_BASE) $(RUST)/rustc-cross
 	sed -e "s|^\[binaries\]|&\nrust = ['$(RUST)/rustc-cross']|" \
-	    -e "s|^c_link_args = .*|c_link_args = ['-static', '$(RUST)/lib/unwind_stub.o']|" $(CROSS_BASE) > $@
+	    -e "s|^c_link_args = .*|c_link_args = ['-static', '$(RUST)/lib/unwind_stub.o']|" \
+	    $(CROSS_BASE) > $@
 
 $(CT)/tri_%.h: clear_test/tri.%
 	mkdir -p $(CT)
@@ -44,14 +45,18 @@ $(CT)/borgvk_clear_test.o: clear_test/borgvk_clear_test.c $(CT)/tri_vert.h $(CT)
 	$(WRAPPER) -c -O2 -D_GNU_SOURCE -idirafter $(GCCINC) -I$(TOP)/mesa/include -I$(CT) -o $@ $<
 
 $(OUT)/borgvk_clear: $(CT)/borgvk_clear_test.o $(CROSS) FORCE
-	if [ ! -f $(MESA_B)/build.ninja ] || [ Makefile -nt $(MESA_B)/build.ninja ]; then env -u CC -u CXX -u PKG_CONFIG_PATH -u PKG_CONFIG_PATH_FOR_TARGET -u NIX_CFLAGS_COMPILE \
-	    meson setup $(if $(wildcard $(MESA_B)/build.ninja),--reconfigure) $(MESA_B) $(TOP)/mesa --cross-file $(CROSS) $(MESON_OPTS) '-Dborg-app-objects=["$<"]'; fi
+	if [ ! -f $(MESA_B)/build.ninja ] || [ Makefile -nt $(MESA_B)/build.ninja ]; then \
+	    env -u CC -u CXX -u PKG_CONFIG_PATH -u PKG_CONFIG_PATH_FOR_TARGET \
+	    -u NIX_CFLAGS_COMPILE meson setup \
+	    $(if $(wildcard $(MESA_B)/build.ninja),--reconfigure) $(MESA_B) $(TOP)/mesa \
+	    --cross-file $(CROSS) $(MESON_OPTS) '-Dborg-app-objects=["$<"]'; fi
 	env -u NIX_CFLAGS_COMPILE ninja -C $(MESA_B) src/borg/vulkan/borgvk_static
 	riscv64-none-elf-strip -o $@ $(MESA_B)/src/borg/vulkan/borgvk_static
 
 $(OUT)/cube/cube.o: $(VKTOOLS)/cube/cube.c
 	mkdir -p $(OUT)/cube
-	$(WRAPPER) -c -O2 -D_GNU_SOURCE -D__linux__ -DVK_USE_PLATFORM_DISPLAY_KHR -idirafter $(GCCINC) -I$(LHDRS) \
+	$(WRAPPER) -c -O2 -D_GNU_SOURCE -D__linux__ -DVK_USE_PLATFORM_DISPLAY_KHR \
+	    -idirafter $(GCCINC) -I$(LHDRS) \
 	    -I$(VKTOOLS)/cube -I$(TOP)/mesa/include -o $@ $<
 
 $(OUT)/cube/vkdl.o: vkdl.c
@@ -60,8 +65,12 @@ $(OUT)/cube/vkdl.o: vkdl.c
 
 vkcube: $(OUT)/vkcube
 $(OUT)/vkcube: $(OUT)/cube/cube.o $(OUT)/cube/vkdl.o $(CROSS) FORCE
-	if [ ! -f $(OUT)/mesa-cube/build.ninja ] || [ Makefile -nt $(OUT)/mesa-cube/build.ninja ]; then env -u CC -u CXX -u PKG_CONFIG_PATH -u PKG_CONFIG_PATH_FOR_TARGET -u NIX_CFLAGS_COMPILE \
-	    meson setup $(if $(wildcard $(OUT)/mesa-cube/build.ninja),--reconfigure) $(OUT)/mesa-cube $(TOP)/mesa --cross-file $(CROSS) $(MESON_OPTS) \
+	if [ ! -f $(OUT)/mesa-cube/build.ninja ] || \
+	    [ Makefile -nt $(OUT)/mesa-cube/build.ninja ]; then \
+	    env -u CC -u CXX -u PKG_CONFIG_PATH -u PKG_CONFIG_PATH_FOR_TARGET \
+	    -u NIX_CFLAGS_COMPILE meson setup \
+	    $(if $(wildcard $(OUT)/mesa-cube/build.ninja),--reconfigure) $(OUT)/mesa-cube \
+	    $(TOP)/mesa --cross-file $(CROSS) $(MESON_OPTS) \
 	    '-Dborg-app-objects=["$(OUT)/cube/cube.o", "$(OUT)/cube/vkdl.o"]'; fi
 	env -u NIX_CFLAGS_COMPILE ninja -C $(OUT)/mesa-cube src/borg/vulkan/borgvk_static
 	riscv64-none-elf-strip -o $@ $(OUT)/mesa-cube/src/borg/vulkan/borgvk_static

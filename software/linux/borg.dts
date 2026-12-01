@@ -62,14 +62,16 @@
         // entropy pool across boots), so randomness is only as fresh as the
         // last firmware build -- acceptable for a GPU demo/bring-up board,
         // not a production security posture.
-        rng-seed = [aa 50 b4 c3 9d 61 b2 1a 43 5f 88 85 6a 2d 75 74 c2 9e 32 df b5 a5 1b 9d 4a e2 46 2a b3 1e 76 aa];
+        rng-seed = [aa 50 b4 c3 9d 61 b2 1a 43 5f 88 85 6a 2d 75 74
+                    c2 9e 32 df b5 a5 1b 9d 4a e2 46 2a b3 1e 76 aa];
     };
 
     cpus {
         #address-cells = <1>;
         #size-cells    = <0>;
-        // mtime counts the 18.75 MHz core clock; claiming twice that doubles the tick period (375k cycles),
-        // since a tick costs about 150k+ cycles here and 187k livelocked the boot. Kernel time runs at half speed.
+        // mtime counts the 18.75 MHz core clock; claiming twice that doubles the tick period (375k
+        // cycles), since a tick costs about 150k+ cycles here and 187k livelocked the boot. Kernel
+        // time runs at half speed.
         timebase-frequency = <37500000>;
 
         cpu@0 {

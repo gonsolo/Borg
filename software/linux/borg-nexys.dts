@@ -40,7 +40,8 @@
         // ecall the earlycon uses -- name it explicitly instead of the
         // nonexistent ttyS0.
         bootargs = "earlycon=sbi console=hvc0";
-        // software/linux/nexys/: the shell over the built-in initramfs, loaded here (16 MB, zero padded).
+        // software/linux/nexys/: the shell over the built-in initramfs, loaded here (16 MB, zero
+        // padded).
         linux,initrd-start = <0x0 0x81c00000>;
         linux,initrd-end   = <0x0 0x82c00000>;
 
@@ -65,14 +66,16 @@
         // entropy pool across boots), so randomness is only as fresh as the
         // last firmware build -- acceptable for a GPU demo/bring-up board,
         // not a production security posture.
-        rng-seed = [aa 50 b4 c3 9d 61 b2 1a 43 5f 88 85 6a 2d 75 74 c2 9e 32 df b5 a5 1b 9d 4a e2 46 2a b3 1e 76 aa];
+        rng-seed = [aa 50 b4 c3 9d 61 b2 1a 43 5f 88 85 6a 2d 75 74
+                    c2 9e 32 df b5 a5 1b 9d 4a e2 46 2a b3 1e 76 aa];
     };
 
     cpus {
         #address-cells = <1>;
         #size-cells    = <0>;
-        // mtime counts the 25 MHz core clock; claiming twice that doubles the tick period (500k cycles),
-        // since a tick costs about 150k+ cycles here and 187k livelocked the boot. Kernel time runs at half speed.
+        // mtime counts the 25 MHz core clock; claiming twice that doubles the tick period (500k
+        // cycles), since a tick costs about 150k+ cycles here and 187k livelocked the boot. Kernel
+        // time runs at half speed.
         timebase-frequency = <50000000>;
 
         cpu@0 {
@@ -80,7 +83,8 @@
             reg          = <0>;
             status       = "okay";
             compatible   = "riscv";
-            // Linux reads the extension list (OpenSBI adds zicntr to it); the string is the old form.
+            // Linux reads the extension list (OpenSBI adds zicntr to it); the string is the old
+            // form.
             riscv,isa            = "rv64ima_zicsr_zifencei";
             riscv,isa-base       = "rv64i";
             riscv,isa-extensions = "i", "m", "a", "zicsr", "zifencei";

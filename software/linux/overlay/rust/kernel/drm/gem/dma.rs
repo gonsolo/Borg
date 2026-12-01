@@ -147,19 +147,35 @@ where
         }
     }
 
-    extern "C" fn get_sg_table_callback(obj: *mut bindings::drm_gem_object) -> *mut bindings::sg_table {
+    extern "C" fn get_sg_table_callback(
+        obj: *mut bindings::drm_gem_object
+    ) -> *mut bindings::sg_table {
         // SAFETY: As for `print_info_callback`.
-        unsafe { bindings::drm_gem_dma_get_sg_table(container_of!(obj, bindings::drm_gem_dma_object, base)) }
+        unsafe {
+            bindings::drm_gem_dma_get_sg_table(
+                container_of!(obj, bindings::drm_gem_dma_object, base)
+            )
+        }
     }
 
-    extern "C" fn vmap_callback(obj: *mut bindings::drm_gem_object, map: *mut bindings::iosys_map) -> core::ffi::c_int {
+    extern "C" fn vmap_callback(
+        obj: *mut bindings::drm_gem_object,
+        map: *mut bindings::iosys_map
+    ) -> core::ffi::c_int {
         // SAFETY: As for `print_info_callback`.
-        unsafe { bindings::drm_gem_dma_vmap(container_of!(obj, bindings::drm_gem_dma_object, base), map) }
+        unsafe {
+            bindings::drm_gem_dma_vmap(container_of!(obj, bindings::drm_gem_dma_object, base), map)
+        }
     }
 
-    extern "C" fn mmap_callback(obj: *mut bindings::drm_gem_object, vma: *mut bindings::vm_area_struct) -> core::ffi::c_int {
+    extern "C" fn mmap_callback(
+        obj: *mut bindings::drm_gem_object,
+        vma: *mut bindings::vm_area_struct
+    ) -> core::ffi::c_int {
         // SAFETY: As for `print_info_callback`.
-        unsafe { bindings::drm_gem_dma_mmap(container_of!(obj, bindings::drm_gem_dma_object, base), vma) }
+        unsafe {
+            bindings::drm_gem_dma_mmap(container_of!(obj, bindings::drm_gem_dma_object, base), vma)
+        }
     }
 }
 
@@ -180,7 +196,8 @@ impl<T: DriverObject, C: DeviceContext> gem::IntoGEMObject for Object<T, C> {
     }
 
     unsafe fn from_raw<'a>(obj: *mut bindings::drm_gem_object) -> &'a Self {
-        // SAFETY: The caller guarantees `obj` is the `base` of the `drm_gem_dma_object` of a `Self`.
+        // SAFETY: The caller guarantees `obj` is the `base` of the `drm_gem_dma_object` of a
+        // `Self`.
         unsafe {
             let obj = Opaque::cast_from(container_of!(obj, bindings::drm_gem_dma_object, base));
             &*container_of!(obj, Self, obj)
@@ -210,7 +227,9 @@ where
 pub fn use_reserved_memory(dev: &crate::device::Device<crate::device::Bound>) -> Result {
     let raw = dev.as_raw();
     // SAFETY: `raw` is a valid, bound device; its node may be null, which the helper rejects.
-    crate::error::to_result(unsafe { bindings::of_reserved_mem_device_init_by_idx(raw, (*raw).of_node, 0) })?;
+    crate::error::to_result(unsafe {
+        bindings::of_reserved_mem_device_init_by_idx(raw, (*raw).of_node, 0)
+    })?;
     crate::devres::register(dev, ReservedMem(raw), GFP_KERNEL)
 }
 

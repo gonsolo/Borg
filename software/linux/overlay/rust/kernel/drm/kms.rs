@@ -75,19 +75,21 @@ impl<D: drm::Driver, T: DisplayOps<D>> SimpleDisplay<D, T> {
         ..unsafe { core::mem::zeroed() }
     };
 
-    const CONNECTOR_HELPER: bindings::drm_connector_helper_funcs = bindings::drm_connector_helper_funcs {
-        get_modes: Some(Self::get_modes_callback),
-        // SAFETY: As above.
-        ..unsafe { core::mem::zeroed() }
-    };
+    const CONNECTOR_HELPER: bindings::drm_connector_helper_funcs =
+        bindings::drm_connector_helper_funcs {
+            get_modes: Some(Self::get_modes_callback),
+            // SAFETY: As above.
+            ..unsafe { core::mem::zeroed() }
+        };
 
-    const PIPE_FUNCS: bindings::drm_simple_display_pipe_funcs = bindings::drm_simple_display_pipe_funcs {
-        enable: Some(Self::enable_callback),
-        disable: Some(Self::disable_callback),
-        update: Some(Self::update_callback),
-        // SAFETY: As above; without `prepare_fb` the helper pins GEM framebuffers itself.
-        ..unsafe { core::mem::zeroed() }
-    };
+    const PIPE_FUNCS: bindings::drm_simple_display_pipe_funcs =
+        bindings::drm_simple_display_pipe_funcs {
+            enable: Some(Self::enable_callback),
+            disable: Some(Self::disable_callback),
+            update: Some(Self::update_callback),
+            // SAFETY: As above; without `prepare_fb` the helper pins GEM framebuffers itself.
+            ..unsafe { core::mem::zeroed() }
+        };
 
     /// A display of `width` x `height` pixels, set up by [`Self::init`].
     pub fn new(width: u32, height: u32) -> impl PinInit<Self> {
@@ -102,7 +104,12 @@ impl<D: drm::Driver, T: DisplayOps<D>> SimpleDisplay<D, T> {
 
     /// Sets up KMS on `dev` with this display showing `formats` in the layouts `modifiers` (ending
     /// in `DRM_FORMAT_MOD_INVALID`); before `dev` is registered.
-    pub fn init<C: DeviceContext>(&self, dev: &Device<D, C>, formats: &'static [u32], modifiers: &'static [u64]) -> Result {
+    pub fn init<C: DeviceContext>(
+        &self,
+        dev: &Device<D, C>,
+        formats: &'static [u32],
+        modifiers: &'static [u64]
+    ) -> Result {
         let raw = dev.as_raw();
         // SAFETY: `raw` is a valid device that is not registered yet; the pipe and connector live
         // as long as the device's data, which holds `self`.
@@ -122,7 +129,8 @@ impl<D: drm::Driver, T: DisplayOps<D>> SimpleDisplay<D, T> {
                 &Self::CONNECTOR_FUNCS,
                 bindings::DRM_MODE_CONNECTOR_HDMIA as i32,
             ))?;
-            (*conn).helper_private = (&Self::CONNECTOR_HELPER as *const bindings::drm_connector_helper_funcs).cast();
+            (*conn).helper_private =
+                (&Self::CONNECTOR_HELPER as *const bindings::drm_connector_helper_funcs).cast();
 
             to_result(bindings::drm_simple_display_pipe_init(
                 raw,

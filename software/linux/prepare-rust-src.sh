@@ -9,6 +9,12 @@ mkdir -p "$dest"
 cp -a --reflink=auto --no-preserve=ownership "$LINUX_SRC"/. "$dest"/
 chmod -R u+w "$dest"
 cp -r "$here"/overlay/. "$dest"/
-grep -q borg "$dest/drivers/gpu/drm/Kconfig" || sed -i 's|^source "drivers/gpu/drm/tyr/Kconfig"|&\nsource "drivers/gpu/drm/borg/Kconfig"|' "$dest/drivers/gpu/drm/Kconfig"
-grep -q borg "$dest/drivers/gpu/drm/Makefile" || sed -i 's|^obj-$(CONFIG_DRM_TYR) += tyr/|&\nobj-$(CONFIG_DRM_BORG) += borg/|' "$dest/drivers/gpu/drm/Makefile"
-grep -q borg_drm "$dest/rust/uapi/uapi_helper.h" || sed -i 's|^#include <uapi/drm/drm.h>|&\n#include <uapi/drm/borg_drm.h>|' "$dest/rust/uapi/uapi_helper.h"
+grep -q borg "$dest/drivers/gpu/drm/Kconfig" ||
+  sed -i 's|^source "drivers/gpu/drm/tyr/Kconfig"|&\nsource "drivers/gpu/drm/borg/Kconfig"|' \
+    "$dest/drivers/gpu/drm/Kconfig"
+grep -q borg "$dest/drivers/gpu/drm/Makefile" ||
+  sed -i 's|^obj-$(CONFIG_DRM_TYR) += tyr/|&\nobj-$(CONFIG_DRM_BORG) += borg/|' \
+    "$dest/drivers/gpu/drm/Makefile"
+grep -q borg_drm "$dest/rust/uapi/uapi_helper.h" ||
+  sed -i 's|^#include <uapi/drm/drm.h>|&\n#include <uapi/drm/borg_drm.h>|' \
+    "$dest/rust/uapi/uapi_helper.h"
