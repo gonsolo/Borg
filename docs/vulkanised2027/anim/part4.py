@@ -320,8 +320,8 @@ class Throughput(P4):
                   run_time=0.5)
         self.play(FadeOut(wgs2), *[q.animate.set_fill(RED, 0.25) for q in quad],
                   FadeIn(after_l), run_time=0.5)
-        self.cap(["Pack four workgroups into one quad", "atan2 vec4: from over 40 minutes",
-                  "to about two"])
+        self.cap(["Pack four workgroups into one quad,", "split dispatches into small parts:",
+                  "atan2 vec4 from over 40 minutes to about two"])
         self.play(*[FadeOut(m) for m in (quad, q_l, wg_l, t_name, before, before_l, after,
                                          after_l)], FadeOut(self.c), run_time=0.7)
         self.c = None
@@ -334,7 +334,7 @@ class Throughput(P4):
                                      stroke_width=2),
                                 txt(f"{m} min", 24, DIM).move_to([xm(m), -1.5, 0]))
                          for m in (0, 20, 40, 60)])
-        rows = [("explicit LOD, 128x128", 5.5, "5-6 minutes"),
+        rows = [("explicit LOD, 128x128", 4, "about 4 minutes"),
                 ("1 MiB storage buffer", 20, "20 minutes"),
                 ("1 MiB uniform buffer", 60, "about an hour")]
         self.play(Create(axis), FadeIn(ticks), run_time=0.7)
@@ -370,7 +370,7 @@ class Bugs(P4):
 
     def construct(self):
         self.setup_part()
-        self.cap(["Bugs found before silicon", "five the CTS caught on the simulator and board"])
+        self.cap(["Bugs found before silicon", "five found on the simulator, with the CTS"])
 
         # 1: textureGather at a cube corner.
         t = self.bug(1)
@@ -560,5 +560,5 @@ class Bugs(P4):
         tiles.arrange(RIGHT, buff=0.25).move_to([0, 0.8, 0])
         self.play(LaggedStart(*[FadeIn(tl, shift=UP * 0.2) for tl in tiles], lag_ratio=0.15),
                   run_time=1.2)
-        self.cap(["All found before silicon", "by running the CTS on the simulator and the board"])
+        self.cap(["All found before silicon", "on the simulator, with the CTS"])
         self.wait(2.0)

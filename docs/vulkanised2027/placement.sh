@@ -15,8 +15,8 @@ ffmpeg -hide_banner -loglevel error -y -i ../images/placement_animation.gif -fil
   [0:v]scale=1760:-2:flags=lanczos,tpad=stop_mode=clone:stop_duration=2,fps=30[g];
   color=c=0x121212:s=1920x1080:r=30[bg]; [bg][g]overlay=(W-w)/2:140:shortest=1,
   $(t $B 'WHAT BORG IS' 32 0xD8435A 59 50 1),
-  $(t $B 'The same Chisel, placed as a chip' 42 0xEDE7DC 80 920 "$in"),
-  $(t $R "OpenROAD's global placement in 100 steps; the colours are Chisel modules" \
+  $(t $B 'An earlier Borg, placed as a chip' 42 0xEDE7DC 80 920 "$in"),
+  $(t $R "OpenROAD's global placement (April 2026, with TinyQV); colours are Chisel modules" \
       32 0x8E8880 80 980 "$in"),format=yuv420p" \
   -c:v libx264 -crf 16 -preset slow build/placement.mp4
 echo "build/placement.mp4: $(ffprobe -v error -show_entries format=duration -of csv=p=0 \

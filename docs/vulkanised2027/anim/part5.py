@@ -145,7 +145,7 @@ class Lessons(Scene):
                   run_time=0.5)
 
         # 4. One source of truth for the ISA.
-        f = block("isa/opcodes", 2.6, 0.8, AMBER, "#1F1A12", 26, AMBER, BOLD) \
+        f = block("isa/rv_i", 2.6, 0.8, AMBER, "#1F1A12", 26, AMBER, BOLD) \
             .move_to([SX - 2.2, -0.1, 0])
         outs = VGroup(*[block(s, 2.8, 0.7, size=24) for s in
                         ("hardware decoder", "C header", "compiler encoder")]

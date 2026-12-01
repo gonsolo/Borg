@@ -40,13 +40,13 @@ class Captioned(Scene):
 
 
 REQS = [
-    ("Compute on every graphics queue", "workgroup dispatch, barrier, atomics"),
+    ("Compute next to graphics", "workgroup dispatch, barrier, atomics"),
     ("Derivatives, implicit LOD", "2x2 quad on four lanes"),
     ("Sampled images, samplers", "descriptor-table texture unit, 51 formats, mipmaps"),
     ("Colour attachment formats", "raw attachments, blending by read-back"),
     ("Depth, stencil, scissor, blend", "fixed function in the tile pipeline"),
     ("Occlusion queries", "exact passing-sample counts"),
-    ("4x MSAA", "multiple passes per tile"),
+    ("4x MSAA", "four samples kept per tile"),
     ("Vertex input, topologies", "hardware draw front end"),
 ]
 
@@ -95,7 +95,7 @@ class Compute(Captioned):
         cmp = block("compute", 2.3, 0.75, AMBER, size=26, color=AMBER).move_to([CX + 1.35, 1.9, 0])
         self.play(FadeIn(fam), FadeIn(fam_l), FadeIn(gfx), run_time=0.8)
         c = self.cap(None, ["A graphics queue implies compute",
-                            "every queue family with graphics", "must also run dispatches"], 1.6)
+                            "a queue family with graphics", "must also offer compute"], 1.6)
         self.play(GrowFromCenter(cmp), run_time=0.6)
         self.wait(2.4)
 
@@ -270,8 +270,8 @@ class Descriptors(Captioned):
             lab = txt(name, 24, DIM)
             return rows, lab
 
-        tex, tex_l = table("TEX_DESC_BASE", [0] * 4, 3)
-        smp, smp_l = table("SAMPLER_DESC_BASE", [0] * 4, 2)
+        tex, tex_l = table("texture table", [0] * 4, 3)
+        smp, smp_l = table("sampler table", [0] * 4, 2)
         tf = ["addr", "size", "format", "mips"]
         sf = ["filter", "wrap", "border", "cmp"]
         img = VGroup(*[Square(0.42, stroke_color=LINE, stroke_width=1.5, fill_color=PANEL,
@@ -297,10 +297,10 @@ class Descriptors(Captioned):
         self.wait(1.5)
 
         tu = block("texture unit", 2.7, 1.1, RED_HI, size=28, weight=BOLD).move_to([4.4, 1.85, 0])
-        ins = txt("TEX r20, u, v, ctl", 28, TEXT).next_to(tu, UP, buff=0.2)
+        ins = txt("texd r20, u, v, desc", 28, TEXT).next_to(tu, UP, buff=0.2)
         res = txt("r20–r23: colour", 24, AMBER).next_to(tu, DOWN, buff=0.25)
         self.play(FadeIn(tu), FadeIn(ins, shift=DOWN * 0.2), run_time=0.8)
-        c = self.cap(c, ["The texture unit reads them", "TEX names a descriptor;",
+        c = self.cap(c, ["The texture unit reads them", "texd names a descriptor;",
                          "the unit fetches the state,", "then the texels"], CY)
         for src in (tex[1], smp[0]):
             self.play(src.animate.set_stroke(AMBER, 3), run_time=0.25)

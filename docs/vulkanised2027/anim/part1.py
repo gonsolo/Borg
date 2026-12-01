@@ -91,7 +91,8 @@ class Stack(Scene):
         self.wait(2.6)
         self.play(LaggedStart(*[FadeIn(b, shift=DOWN * 0.3) for b in apps], lag_ratio=0.2),
                   run_time=1.0)
-        c = self.cap(c, ["Unmodified applications", "vkcube, vkQuake, the Vulkan CTS"], 1.56)
+        c = self.cap(c, ["Applications", "vkcube and the Vulkan CTS unmodified,",
+                         "vkQuake with small patches"], 1.56)
         self.wait(1.6)
 
         # One draw, top to bottom.
