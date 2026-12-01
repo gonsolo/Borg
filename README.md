@@ -8,7 +8,7 @@
 ## News
 
 - **2026-12-01** — [vkQuake on Borg](https://www.youtube.com/watch?v=8dGhg9MU6Tw): E1M1 played on
-  the Nexys Video, rendered by Borg through borgvk, its native Mesa Vulkan driver, in real time.
+  the Nexys Video at 2–3 fps, rendered by Borg through borgvk, its native Mesa Vulkan driver.
 - **2026-11-27** — borgvk passes the full Vulkan CTS 1.4.7.1 on Borg on the Nexys Video board:
   3,215,469 cases, 0 failures (194,155 Pass, the rest NotSupported or allowed warnings), with two
   test fixes pending upstream ([#664](https://github.com/KhronosGroup/VK-GL-CTS/pull/664),
