@@ -76,5 +76,6 @@ present: talk_video.pdf
 	./run-papers-video.sh talk_video.pdf
 
 clean:
-	rm -f talk.pdf talk_video.pdf talk.log talk.aux talk.nav talk.out talk.snm talk.toc talk.vrb \
+	rm -f talk.pdf talk_video.pdf talk.log talk.aux talk.nav talk.out talk.snm talk.toc \
+	  talk.vrb \
 		borg_hw_diagram.svg borg_hw_diagram.pdf

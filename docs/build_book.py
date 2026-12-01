@@ -103,7 +103,8 @@ def main():
             text=True,
         )
         if result.returncode != 0:
-            print(f"  WARNING: diagram generation failed:\n{result.stderr.strip()}", file=sys.stderr)
+            print(f"  WARNING: diagram generation failed:\n{result.stderr.strip()}",
+                  file=sys.stderr)
         else:
             print(f"  {result.stdout.strip()}")
 

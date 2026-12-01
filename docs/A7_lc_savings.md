@@ -97,7 +97,8 @@ to the RDL source removes them.
 
 ### Tier 3: Architectural Restructuring — ~150–250 LUTs
 
-| ~~A1~~ | ~~**TinyQVDecode**~~ | ~~Compressed decode → BRAM LUT~~ | ~~~100–150~~ | ~~Medium~~ | ~~+1 BRAM~~ |
+| ~~A1~~ | ~~**TinyQVDecode**~~ | ~~Compressed decode → BRAM LUT~~ | ~~~100–150~~
+| ~~Medium~~ | ~~+1 BRAM~~ |
 | **A1b** | **TinyQVDecode** | **Remove C extension entirely** | **~400–500** | **Low** | **0** |
 | A2 | **QspiController** | Share flash+PSRAM controller | ~80–120 | High | 0 |
 | ~~A3~~ | ~~**UART**~~ | ~~Make UART optional~~ | ~~~250~~ | ⚠️ **Not recommended** | 0 |

@@ -160,8 +160,8 @@ Borg currently uses standard RISC-V R-type and R4-type instruction
 encoding for its floating-point operations:
 
 ```text
-R-type:   [31:25] funct7  [24:20] rs2  [19:15] rs1  [14:12] funct3  [11:7] rd   [6:0] opcode
-R4-type:  [31:27] rs3 [26:25] funct2   [24:20] rs2  [19:15] rs1  [14:12] funct3  [11:7] rd   [6:0] opcode
+R-type:  [31:25] funct7             [24:20] rs2 [19:15] rs1 [14:12] funct3 [11:7] rd [6:0] opcode
+R4-type: [31:27] rs3 [26:25] funct2 [24:20] rs2 [19:15] rs1 [14:12] funct3 [11:7] rd [6:0] opcode
 ```
 
 The register fields are 5 bits wide, addressing 32 registers (f0–f31).

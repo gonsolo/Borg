@@ -553,7 +553,8 @@ in v2 the window words are `CSRRS` reads of `uniform0 + u`, the loads are
     SEQ_VERT_ADDR/LEN, SEQ_FRAG_ADDR/LEN, FRAG_PC = 1
     SEQ_BIN_BASE, SEQ_BIN_ROW_BYTES, SEQ_SETUP_BASE (records)
     SEQ_FB_BASE, SEQ_TILES_PER_ROW, SEQ_CLEAR_LO/HI, FLUSH_FORMAT, DEPTH_CFG, CULL_CFG
-    DRAW_CFG            = 1 | topology << 1 | index_type << 3 | restart << 5 | record_shift << 6 | points << 10
+    DRAW_CFG            = 1 | topology << 1 | index_type << 3 | restart << 5 | record_shift << 6
+                          | points << 10
     DRAW_VERTEX_COUNT   = vertices (or indices) per instance
     DRAW_INSTANCE_COUNT = 1 or more
     DRAW_FIRST_VERTEX, DRAW_FIRST_INSTANCE, DRAW_VERTEX_OFFSET, DRAW_INDEX_BASE

@@ -26,7 +26,8 @@ view: poster.pdf
 	papers poster.pdf
 
 compress: poster.pdf
-	gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/printer -dNOPAUSE -dQUIET -dBATCH -sOutputFile=poster_compressed.pdf poster.pdf
+	gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/printer -dNOPAUSE -dQUIET \
+	  -dBATCH -sOutputFile=poster_compressed.pdf poster.pdf
 
 viewabstract:
 	@test -f abstract.pdf || $(MAKE) abstract

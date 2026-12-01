@@ -103,9 +103,11 @@ Each instruction executes in a fixed sequence of FSM states:
 
 ```
 sFetchReq → sFetchResp → sExec ─┬─ ALU/branch/JAL/JALR/LUI/AUIPC/CSR → sFetchReq
-                                 └─ load/store ─┬─ TLB hit  → sMemReq → sMemResp → sFetchReq
-                                                └─ TLB miss → sPtwReq → sPtwResp ─┬─ leaf PTE → sMemReq / sFetchReq
-                                                                                   └─ non-leaf → sPtwReq (loop)
+                                 └─ load/store
+                                    ├─ TLB hit  → sMemReq → sMemResp → sFetchReq
+                                    └─ TLB miss → sPtwReq → sPtwResp
+                                                            ├─ leaf PTE → sMemReq / sFetchReq
+                                                            └─ non-leaf → sPtwReq (loop)
 ```
 
 - `sFetchReq`: Check interrupts; assert `instr.req.valid` (via TLB if MMU enabled); advance on
