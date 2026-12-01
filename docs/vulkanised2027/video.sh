@@ -18,10 +18,10 @@ fades() { echo "fade=t=in:d=0.3,fade=t=out:st=$(echo "$1 - 0.3" | bc):d=0.3"; }
 slide() { local p; p=$(page "$1"); pdftoppm -f "$p" -l "$p" -r 240 -png -singlefile \
   build/slides.pdf "$2"; }
 n=0
-music=
+mf=(); ml=(); mr=()
 while read -r frame media secs sound parts <&3; do
   [[ -z $frame || $frame == \#* ]] && continue
-  [[ $frame == music ]] && { music=$media; loud=$secs; bed=$sound; mparts=$parts; continue; }
+  [[ $frame == music ]] && { mf+=("$media"); ml+=("$secs"); mr+=("${sound:--}"); continue; }
   n=$((n + 1)); cut=$out/cut$(printf %03d $n).mp4
   [[ -n ${MUSIC_ONLY:-} ]] && continue   # only the music again, on the cuts of the last run
   case $media in
@@ -55,35 +55,26 @@ done 3< video.list
 [[ -n ${MUSIC_ONLY:-} ]] || ls $out/cut*.mp4 | sed 's|^build/video/|file |' > $out/cuts.txt
 [[ -n ${MUSIC_ONLY:-} ]] ||
   ffmpeg -hide_banner -loglevel error -y -f concat -i $out/cuts.txt -c copy $out/cuts.mp4
-if [[ -n $music ]]; then   # loud until $loud, then muffled at $bed; out over the last 3 s
+if [[ ${#mf[@]} -gt 0 ]]; then   # the tracks one after another, 3 s crossfades, out at the end
   d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $out/cuts.mp4)
-  IFS=, read -ra ps <<< "$mparts"; g="[1:a]asplit=${#ps[@]}"
-  for k in "${!ps[@]}"; do g+="[p$k]"; done; g+=";"
-  for k in "${!ps[@]}"; do a=${ps[k]%-*}; b=${ps[k]#*-}
-    g+="[p$k]atrim=start=$a${b:+:end=$b},asetpts=PTS-STARTPTS[q$k];"; done
-  m=q0; for ((k = 1; k < ${#ps[@]}; k++)); do g+="[$m][q$k]acrossfade=d=2[x$k];"; m=x$k; done
-  # Dark: lower and slower, filtered, crushed, in a long cold hall, over a drone and a rumble.
-  g+="[$m]aresample=48000,asetrate=48000*0.78,aresample=48000,highpass=f=60,lowpass=f=4500,"
-  g+="equalizer=f=2000:t=o:w=1.5:g=4,"
-  g+="volume=2.6,asoftclip=type=atan,acrusher=bits=10:mix=0.25,asplit[d1][d2];"
-  g+="[d2][2:a]afir=dry=0:wet=1[rev];[d1]aecho=0.6:0.75:3|7|13:0.4|0.35|0.3[met];"
-  g+="[3:a]volume=0.3,tremolo=f=0.12:d=0.6,pan=stereo|c0=c0|c1=c0[dr];"
-  g+="[4:a]lowpass=f=110,volume=0.5,pan=stereo|c0=c0|c1=c0[rum];"
-  g+="[met][rev]amix=inputs=2:weights=1 1.3:normalize=0[mr];"
-  g+="[mr][dr][rum]amix=inputs=3:duration=first:normalize=0,"
-  g+="acompressor=threshold=-18dB:ratio=3:attack=20:release=250,loudnorm=I=-16:TP=-1.5[dk];"
-  up="clip((t-$loud+1)/2,0,1)"
-  g+="[dk]asplit[f][b];[f]volume='1-$up':eval=frame[fv];"
-  g+="[b]highshelf=f=3000:g=-8,volume='$bed*$up':eval=frame[bv];"
-  g+="[fv][bv]amix=inputs=2:normalize=0,afade=t=out:st=$(echo "$d - 3" | bc):d=3,apad[m];"
-  g+="[0:a][m]amix=inputs=2:duration=first:normalize=0[a]"
-  [[ -f $out/ir.wav ]] || ffmpeg -hide_banner -loglevel error -y \
-    -f lavfi -i anoisesrc=d=6:c=pink:r=48000:a=0.5 -af \
-    "afade=t=out:st=0:d=6:curve=exp,lowpass=f=3000,highpass=f=80,pan=stereo|c0=c0|c1=c0" \
-    $out/ir.wav
-  ffmpeg -hide_banner -loglevel error -y -i $out/cuts.mp4 -i "$music" -i $out/ir.wav \
-    -f lavfi -i "sine=f=36.7:r=48000" -f lavfi -i "anoisesrc=c=brown:r=48000:a=0.3" \
-    -filter_complex "$g" \
+  ins=(); g=""; t=0; n=${#mf[@]}
+  for k in "${!mf[@]}"; do
+    ins+=(-i "${mf[k]}"); r=${mr[k]}; a=0
+    if [[ $r == - ]]; then
+      b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "${mf[k]}")
+    else a=${r%-*}; b=${r#*-}; fi
+    len=$(echo "$b - $a" | bc); fin=$([[ $k == 0 ]] && echo 0.3 || echo 3)
+    g+="[$((k + 1)):a]atrim=start=$a:end=$b,asetpts=PTS-STARTPTS,aresample=48000,"
+    g+="aformat=channel_layouts=stereo,loudnorm=I=-16:TP=-1.5,volume=${ml[k]},"
+    g+="highshelf=f=3000:g=$([[ ${ml[k]} == 1 ]] && echo 0 || echo -6),"
+    g+="afade=t=in:d=$fin,afade=t=out:st=$(echo "$len - 3" | bc):d=3,"
+    g+="adelay=$(echo "$t * 1000 / 1" | bc):all=1[m$k];"
+    t=$(echo "$t + $len - 3" | bc)
+  done
+  for k in "${!mf[@]}"; do g+="[m$k]"; done
+  g+="amix=inputs=$n:duration=longest:normalize=0,afade=t=out:st=$(echo "$d - 3" | bc):d=3,"
+  g+="apad[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]"
+  ffmpeg -hide_banner -loglevel error -y -i $out/cuts.mp4 "${ins[@]}" -filter_complex "$g" \
     -map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -movflags +faststart build/video.mp4
 else
   mv $out/cuts.mp4 build/video.mp4
