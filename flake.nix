@@ -229,7 +229,8 @@
           ln -sf ${pythonEnv}/bin/python3 $HOME/bin/python3-borg-rdl
           cat > $HOME/bin/python3-librelane << 'WRAPPER_EOF'
           #!${pkgs.bash}/bin/bash
-          export PYTHONPATH="$(source <(head -n -1 ${pkgs.librelane}/bin/librelane); echo "$PYTHONPATH")"
+          export PYTHONPATH="$(source <(head -n -1 ${pkgs.librelane}/bin/librelane); \
+            echo "$PYTHONPATH")"
           exec ${pythonEnv}/bin/python3 "$@"
           WRAPPER_EOF
           chmod +x $HOME/bin/python3-librelane
@@ -242,13 +243,17 @@
           export PKG_CONFIG_PATH="$_wl_pc''${PKG_CONFIG_PATH:+:''${PKG_CONFIG_PATH}}"
 
           # Meson cross file for borgvk on riscv64 Linux.
-          export BORG_RV64_PCPATH="${pkgs.pkgsCross.riscv64.libdrm.dev}/lib/pkgconfig:${pkgs.pkgsCross.riscv64.expat.dev}/lib/pkgconfig:${pkgs.pkgsCross.riscv64.zlib.dev}/lib/pkgconfig:${pkgs.pkgsCross.riscv64.zstd.dev}/lib/pkgconfig"
+          export BORG_RV64_PCPATH="${pkgs.pkgsCross.riscv64.libdrm.dev}/lib/pkgconfig:\
+          ${pkgs.pkgsCross.riscv64.expat.dev}/lib/pkgconfig:\
+          ${pkgs.pkgsCross.riscv64.zlib.dev}/lib/pkgconfig:\
+          ${pkgs.pkgsCross.riscv64.zstd.dev}/lib/pkgconfig"
           cat > "$(pwd)/mesa/riscv64-cross.txt" <<CROSSEOF
           [binaries]
           c = '${pkgs.pkgsCross.riscv64.buildPackages.gcc}/bin/riscv64-unknown-linux-gnu-gcc'
           cpp = '${pkgs.pkgsCross.riscv64.buildPackages.gcc}/bin/riscv64-unknown-linux-gnu-g++'
           ar = '${pkgs.pkgsCross.riscv64.buildPackages.binutils}/bin/riscv64-unknown-linux-gnu-ar'
-          strip = '${pkgs.pkgsCross.riscv64.buildPackages.binutils}/bin/riscv64-unknown-linux-gnu-strip'
+          strip = '${pkgs.pkgsCross.riscv64.buildPackages.binutils}/bin/\
+          riscv64-unknown-linux-gnu-strip'
           pkg-config = '${pkgs.pkg-config}/bin/pkg-config'
 
           [built-in options]

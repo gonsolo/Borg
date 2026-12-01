@@ -11,11 +11,13 @@ RESET   := \033[0m
 all: help
 help:
 	@echo "commands: "
-	@echo -e "$(BOLD)  librelane:\t\t\tFull wafer.space signoff (GF180MCU, 1x1 slot) -- THE tapeout flow.$(RESET)"
+	@echo -e "$(BOLD)  librelane:\t\t\tFull wafer.space signoff (GF180MCU, \
+	1x1 slot) -- THE tapeout flow.$(RESET)"
 	@echo -e "  ------------------------------------------------------------------------------"
 	@echo -e "  isa-copy-check:\t\tFail if mesa's copy of the ISA spec differs."
 	@echo -e "  no-generated-check:\t\tFail if a generated file is tracked."
-	@echo -e "  rdl:\t\t\t\tGenerate the register block, borg_isa.h, borg_tex_format.h and borg_layout.h."
+	@echo -e "  rdl:\t\t\t\tGenerate the register block, borg_isa.h, \
+	borg_tex_format.h and borg_layout.h."
 	@echo -e "  generate_verilog:\t\tGenerate Verilog from Chisel source."
 	@echo -e "  test-chisel-borg:\t\tRun Borg tests (Chisel)."
 	@echo -e "  test-chisel-core:\t\tRun Hutt CPU tests (Chisel)."
@@ -31,7 +33,8 @@ help:
 	@echo -e "  book:\t\t\t\tBuild the documentation book."
 	@echo -e "  clean:\t\t\tRemove all build artifacts."
 	@echo -e "  clean-gh-runs:\t\tClean up GitHub workflow runs."
-	@echo -e "  opensbi:\t\t\tBuild OpenSBI FW_PAYLOAD for Borg (requires ext/opensbi + linux Image)."
+	@echo -e "  opensbi:\t\t\tBuild OpenSBI FW_PAYLOAD for Borg (requires ext/opensbi + linux \
+	Image)."
 	@echo -e "  linux:\t\t\tBuild Linux kernel for Borg (requires ext/linux)."
 	@echo -e "  flash-linux:\t\t\tWrap + flash OpenSBI+Linux payload to SPI flash @ 0x400000."
 
