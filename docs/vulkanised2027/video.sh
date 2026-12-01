@@ -57,7 +57,7 @@ done 3< video.list
   ffmpeg -hide_banner -loglevel error -y -f concat -i $out/cuts.txt -c copy $out/cuts.mp4
 if [[ ${#mf[@]} -gt 0 ]]; then   # the tracks one after another, 3 s crossfades, out at the end
   d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $out/cuts.mp4)
-  ins=(); g=""; t=0; n=${#mf[@]}
+  ins=(); g=""; t=0; nm=${#mf[@]}
   for k in "${!mf[@]}"; do
     ins+=(-i "${mf[k]}"); r=${mr[k]}; a=0
     if [[ $r == - ]]; then
@@ -72,7 +72,7 @@ if [[ ${#mf[@]} -gt 0 ]]; then   # the tracks one after another, 3 s crossfades,
     t=$(echo "$t + $len - 3" | bc)
   done
   for k in "${!mf[@]}"; do g+="[m$k]"; done
-  g+="amix=inputs=$n:duration=longest:normalize=0,afade=t=out:st=$(echo "$d - 3" | bc):d=3,"
+  g+="amix=inputs=$nm:duration=longest:normalize=0,afade=t=out:st=$(echo "$d - 3" | bc):d=3,"
   g+="apad[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]"
   ffmpeg -hide_banner -loglevel error -y -i $out/cuts.mp4 "${ins[@]}" -filter_complex "$g" \
     -map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -movflags +faststart build/video.mp4

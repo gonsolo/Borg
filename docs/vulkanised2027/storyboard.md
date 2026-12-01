@@ -27,21 +27,30 @@ Both tell the same story as `abstract.tex`, updated to today. Wording: no "confo
 - CTS numbers: the full run 10-29 is old; a clean full run on the board from one commit comes
   next. Only its numbers go on a slide.
 
-## Video (about 22 min)
+## Video (12.5 min, no voice)
 
-Part (minutes): on screen
+Decided 12-01: no voice. Manim animations carry the story, with short captions; a vim shot of
+the real source once per part; the user's own music underneath. `video.list` is the cut list,
+`make video` builds it. Footage is real time: each frame Borg rendered stays as long as it did.
 
-0. vkQuake on the board, no words (0.2): footage: `footage/quake_grunt.mp4`, E1M1 on the Nexys
-   Video, real time
-1. What Borg is (2): the stack, the back ends, the targets
-2. What Vulkan 1.0 asks of hardware (5): the requirement/mechanism table, one slide per row that
-   matters
-3. A driver and compiler for 32 registers (5.5): borgvk, the opcode file, the hoist, one heap
-   everywhere
-4. Running the CTS against the hardware (6.5): the simulator, the board over USB, byte-identical,
-   a live run, bugs
-5. Lessons and what is next (2): the lessons list, the full run, Linux, tapeout
-6. Links (0.5): repo, book, QR codes
+Part (seconds): scenes, in `anim/part<N>.py` unless named otherwise
+
+0. Cold open and title (19): vkQuake E1M1 on the Nexys Video, played by hand at 160x96, freezing
+   on a Grunt's shot under a worn BORG (`coldopen.sh`); the title slide in Vulkanised's artwork.
+1. What Borg is (80): Stack (the GPU, Hutt, Linux, borgvk and borgc, the applications); the
+   `Borg.scala` shot; Backends (`part1b.py`: one command stream to the simulator, the board over
+   USB and Linux on the board).
+2. What Vulkan 1.0 asks of hardware (175): Requirements, Compute, Quads, the BorgLane DDX/DDY
+   shot, Descriptors, DrawFrontEnd.
+3. A driver and compiler for 32 registers (178): DriverCompiler, IsaSource, the `rv_i` shot,
+   Hoist, OneHeap.
+4. Running the CTS against the hardware (200): Simulator, Board, the `cts_par.sh` shot,
+   Throughput, Bugs.
+5. Lessons and what is next (90): Lessons, Next.
+6. Links (11): Links (`part6.py`), with QR codes to the repository and the book.
+
+Each part opens with its section page from `slides.tex` (Vulkanised's streaks); the other slides
+are no longer in the video.
 
 ### 2. What Vulkan 1.0 asks of hardware
 - A graphics queue implies compute: workgroups on the same core; the precision tests run as
@@ -83,17 +92,25 @@ Bottom: lessons, QR codes to the repository, the book and the video.
 
 ## Production
 
-- Slides and poster in LaTeX next to `abstract.tex` (beamer, tikzposter), one `make`.
-- Recording: OBS, slides plus voice; footage of the board recorded with a camera. The voice is
-  the speaker's own, recorded per section with retakes, then `clean_voice.sh take.wav out.wav`
-  (rumble and noise out, de-essing, compression, -16 LUFS, 48 kHz).
-- Live parts: a terminal running `cts_par.sh` on the board (quick list: 114 cases in 16 s).
+- `make video` renders what is missing and cuts it together: `anim/render.sh` (manim scenes,
+  one at a time, outside the Nix shell), `coldopen.sh`, the vim camera moves
+  (`anim/vimpan.py`, `anim/moves.list`), then `video.sh` (cuts, music). `MUSIC_ONLY=1 ./video.sh`
+  remixes only the music on the last cuts.
+- Vim shots: `anim/vimshots.sh` runs the user's vim in a hidden tmux window for each line of
+  `anim/shots.list` and draws its screen with Adwaita Mono and GNOME's palette
+  (`anim/vimshot.py`), at 2880 px wide, into `footage/vim/`.
+- Music: 16 s of Home Fries, Alte Kaserne (2026), at full volume under the cold open; then eight
+  tracks of the album Im Raum (Gon Solo) as a quiet bed, 3 s crossfades, each normalized
+  (`sound/`, the `music` lines of `video.list`). Both are the user's own.
+- Fonts: Lato and Cinzel (SIL OFL) in `fonts/`.
+- Slides and poster in LaTeX next to `abstract.tex` (beamer, tikzposter); `make slides poster`.
 
 ## Open
 
-- The clean full CTS run on the board for the numbers (needs a go; after the unified memory work).
-- Footage: the Nexys Video with vkcube full screen on HDMI, filmed with a camera.
-
-Decided 11-10: Rust is in the talk (the driver's language); voice only, no camera.
-Decided 12-01: no voice. On-screen text, animation (manim), footage and music carry the video.
-Footage is real time: each frame Borg rendered stays on screen as long as it did on the board.
+- Facts to check in the animations: example values the scenes invent (Quads' u values, the
+  hashes and listings in Bugs, the bytes in Lessons) are marked as examples only by context.
+- The clean full CTS run on the board for numbers (a "Where it stands" scene after Bugs).
+- Footage: vkcube full screen on HDMI on the Nexys Video; the walk clip
+  (`footage/quake_walk.mp4`) is not placed yet.
+- The submission deadline and format from the coordinator.
+- `narration.md` is from the voiced plan and no longer used.
