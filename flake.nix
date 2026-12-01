@@ -18,17 +18,21 @@
       packageOverrides = _: super: {
         cocotb = super.cocotb.overridePythonAttrs (old: rec {
           version = "2.1.0";
-          meta = old.meta // {problems = builtins.removeAttrs (old.meta.problems or {}) ["unsupportedPython"];};
+          meta = old.meta // {
+            problems = builtins.removeAttrs (old.meta.problems or {}) ["unsupportedPython"];
+          };
           src = pkgs.fetchFromGitHub {
             owner = "cocotb";
             repo = "cocotb";
             tag = "v${version}";
             hash = "sha256-MND6d+5ymlGT597kt6rWN9ylmoGvexIylzsgjY0NRe8=";
           };
-          # The version comes from VERSION; the tarball's .git_archival.txt has a tag it cannot parse.
+          # The version comes from VERSION; the tarball's .git_archival.txt has a tag it cannot
+          # parse.
           nativeBuildInputs = old.nativeBuildInputs ++ [super.setuptools-git-versioning];
           postPatch = old.postPatch + "rm -f .git_archival.txt\n";
-          propagatedBuildInputs = old.propagatedBuildInputs ++ [super.pytest]; # imported by cocotb 2.1
+          propagatedBuildInputs =
+            old.propagatedBuildInputs ++ [super.pytest]; # imported by cocotb 2.1
           doCheck = false;
         });
       };
@@ -117,7 +121,8 @@
   in {
     devShells.${system} = {
       default = pkgs.mkShell {
-        # The kernel does its own hardening; the wrapper's -fzero-call-used-regs is rejected for riscv64.
+        # The kernel does its own hardening; the wrapper's -fzero-call-used-regs is rejected for
+        # riscv64.
         hardeningDisable = ["all"];
         nativeBuildInputs = [
           pkgs.bash-completion
@@ -152,7 +157,8 @@
           pkgs.rustfmt
           pkgs.rust-bindgen
           pkgs.rust-cbindgen
-          # Kernel LLVM=1 build with Rust: clang/lld/llvm must match rustc's LLVM and bindgen's libclang.
+          # Kernel LLVM=1 build with Rust: clang/lld/llvm must match rustc's LLVM and bindgen's
+          # libclang.
           pkgs.llvmPackages_21.clang-unwrapped
           pkgs.llvmPackages_21.lld
           pkgs.llvmPackages_21.llvm

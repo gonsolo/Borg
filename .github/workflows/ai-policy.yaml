@@ -16,7 +16,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
-          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && [ -n "${{ github.event.before }}" ]; then
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] &&
+              [ -n "${{ github.event.before }}" ]; then
             range="${{ github.event.before }}..${{ github.sha }}"
           else
             range="${{ github.sha }}~1..${{ github.sha }}"

@@ -42,7 +42,8 @@ help:
 # BorgOnlyTop has no such parameter; its clock is the signoff constraint
 # CLOCK_PERIOD in asic/wafer.space/librelane/config.yaml (125 ns = 8 MHz).
 
-HAND_CHISEL = $(shell find hardware/borg/src hardware/soc/src hardware/hutt/src hardware/riscv/src hardware/memory/src \
+HAND_CHISEL = $(shell find hardware/borg/src hardware/soc/src hardware/hutt/src hardware/riscv/src \
+                        hardware/memory/src \
                         fpga/ulx3s/soc/src asic/wafer/src \
                         -name '*.scala' -not -path '*/generated/*' 2>/dev/null)
 
@@ -55,7 +56,8 @@ HAND_CHISEL = $(shell find hardware/borg/src hardware/soc/src hardware/hutt/src 
 	@# firtool appends a tab+source-location to "// synthesis translate_on" lines,
 	@# which some Verilog front ends do not recognise as the end of a
 	@# translate-off region. Strip the trailing annotation.
-	@sed -i 's|// synthesis translate_on\t.*|// synthesis translate_on|g' out/hardware/borg/verilog/*.sv
+	@sed -i 's|// synthesis translate_on\t.*|// synthesis translate_on|g' \
+	  out/hardware/borg/verilog/*.sv
 	@touch $@
 
 # Convenience alias: ensures rdl and the verilog stamp are up to date.
@@ -70,7 +72,8 @@ generate_verilog: .verilog_stamp
 .verilog_wafer_stamp: $(HAND_CHISEL) $(RDL_SRC) | rdl
 	$(MILL) asic.wafer.runMain asic.wafer.BorgOnlyMain
 	@python3 scripts/init_bram_zero.py out/hardware/borg/verilog_wafer
-	@sed -i 's|// synthesis translate_on\t.*|// synthesis translate_on|g' out/hardware/borg/verilog_wafer/*.sv
+	@sed -i 's|// synthesis translate_on\t.*|// synthesis translate_on|g' \
+	  out/hardware/borg/verilog_wafer/*.sv
 	@touch $@
 
 generate_verilog_wafer: .verilog_wafer_stamp
@@ -83,7 +86,8 @@ generate_verilog_wafer: .verilog_wafer_stamp
 .verilog_wafer_1x1_stamp: $(HAND_CHISEL) $(RDL_SRC) | rdl
 	$(MILL) asic.wafer.runMain asic.wafer.BorgOnly1x1Main
 	@python3 scripts/init_bram_zero.py out/hardware/borg/verilog_wafer_1x1
-	@sed -i 's|// synthesis translate_on\t.*|// synthesis translate_on|g' out/hardware/borg/verilog_wafer_1x1/*.sv
+	@sed -i 's|// synthesis translate_on\t.*|// synthesis translate_on|g' \
+	  out/hardware/borg/verilog_wafer_1x1/*.sv
 	@touch $@
 
 generate_verilog_wafer_1x1: .verilog_wafer_1x1_stamp
@@ -147,7 +151,8 @@ generate_hdmi_sdram_test: rdl
 
 # CPU SDRAM HDMI Test emission
 generate_cpu_sdram_hdmi_test: rdl
-	TARGET_DIR=out/ulx3s/cpu_sdram_hdmi_test $(MILL) fpga.ulx3s.soc.runMain soc.CpuSdramHdmiTestMain
+	TARGET_DIR=out/ulx3s/cpu_sdram_hdmi_test \
+	  $(MILL) fpga.ulx3s.soc.runMain soc.CpuSdramHdmiTestMain
 
 # Minimal CPU+SDRAM debug harness — fast iteration (~6s build)
 # Use 25 MHz to match what the full ulx3s design uses and stay within timing.
@@ -165,12 +170,14 @@ rust-project:
 
 # A fresh checkout (CI) has no mesa build.
 mesa/build-borg/build.ninja:
-	meson setup mesa/build-borg mesa -Dvulkan-drivers=borg -Dgallium-drivers= -Dplatforms=x11,wayland \
+	meson setup mesa/build-borg mesa -Dvulkan-drivers=borg -Dgallium-drivers= \
+	  -Dplatforms=x11,wayland \
 	  -Dcpp_rtti=false -Dtools=drm-shim -Dbuild-tests=false
 
 # The driver build without Mesa's tests; this one adds the borgc and borgvk Rust unit tests.
 mesa/build-borg-test/build.ninja:
-	meson setup mesa/build-borg-test mesa -Dvulkan-drivers=borg -Dgallium-drivers= -Dplatforms=x11,wayland \
+	meson setup mesa/build-borg-test mesa -Dvulkan-drivers=borg -Dgallium-drivers= \
+	  -Dplatforms=x11,wayland \
 	  -Dcpp_rtti=false -Dtools=drm-shim -Dbuild-tests=true
 
 test-borgvk: mesa/build-borg/build.ninja mesa/build-borg-test/build.ninja
@@ -182,7 +189,8 @@ test-chisel-borg:
 
 # Lint the QSPI CPU SoC (QspiSocTop: Hutt + MemoryController + Borg).
 lint: .verilog_stamp
-	verilator --lint-only -Wall -Iout/hardware/borg/verilog --top-module QspiSocTop lint.vlt $$(sed 's|^\.\./||' out/hardware/borg/verilog/soc_files.txt)
+	verilator --lint-only -Wall -Iout/hardware/borg/verilog --top-module QspiSocTop lint.vlt \
+	  $$(sed 's|^\.\./||' out/hardware/borg/verilog/soc_files.txt)
 
 # Lint the RTL that is actually taped out: BorgOnlyTop on the wafer.space 1x1
 # slot. `lint` above checks the CPU SoC, which contains no link bridge at all,
@@ -191,7 +199,9 @@ lint: .verilog_stamp
 # bit is a design fact (e.g. BorgLinkSlave's gpuMem.wdata[31:16]: a write word
 # is one halfword by contract, and Borg sends wider words as two).
 lint-wafer: .verilog_wafer_1x1_stamp
-	verilator --lint-only -Wall -Iout/hardware/borg/verilog_wafer_1x1 --top-module BorgOnlyTop1x1 lint.vlt $$(sed 's|^\.\./||' out/hardware/borg/verilog_wafer_1x1/wafer_files.txt)
+	verilator --lint-only -Wall -Iout/hardware/borg/verilog_wafer_1x1 \
+	  --top-module BorgOnlyTop1x1 lint.vlt \
+	  $$(sed 's|^\.\./||' out/hardware/borg/verilog_wafer_1x1/wafer_files.txt)
 
 test-chisel-core: rdl
 	$(MILL) hardware.hutt.test
@@ -242,18 +252,22 @@ rdl: $(RDL_SRC) $(RDL_DIR)/layout.txt
 	@$(RDL_PYTHON) $(RDL_DIR)/generate.py $(RDL_SCALA_OUT) $(RDL_C_OUT)
 	@# _Static_assert is a C11 keyword — no header needed. Strip the assert.h
 	@# include that PeakRDL-cheader emits so the generated file is self-contained.
-	@sed -i '/#include <assert.h>/d; s/static_assert(/_Static_assert(/g' $(RDL_C_OUT)/borg_regs.h
+	@sed -i '/#include <assert.h>/d; s/static_assert(/_Static_assert(/g' \
+	  $(RDL_C_OUT)/borg_regs.h
 	@python3-borg-rdl scripts/isa_gen.py hardware/borg/isa --c $(RDL_C_OUT)/borg_isa.h
-	@python3-borg-rdl scripts/tex_format_gen.py hardware/borg/isa/tex_formats.txt --c $(RDL_C_OUT)/borg_tex_format.h
+	@python3-borg-rdl scripts/tex_format_gen.py hardware/borg/isa/tex_formats.txt \
+	  --c $(RDL_C_OUT)/borg_tex_format.h
 	@python3-borg-rdl scripts/layout_gen.py $(RDL_DIR)/layout.txt --c $(RDL_C_OUT)/borg_layout.h
 
 # mesa/src/borg/isa is a byte-exact copy of hardware/borg/isa and its two generators.
-ISA_COPY := $(filter-out %/__pycache__,$(wildcard hardware/borg/isa/*)) scripts/isa_gen.py scripts/tex_format_gen.py
+ISA_COPY := $(filter-out %/__pycache__,$(wildcard hardware/borg/isa/*)) scripts/isa_gen.py \
+            scripts/tex_format_gen.py
 isa-copy-check:
 	@for f in $(ISA_COPY); do cmp -s $$f mesa/src/borg/isa/$$(basename $$f) || \
 	  { echo "mesa/src/borg/isa/$$(basename $$f) differs from $$f"; exit 1; }; done
 	@for f in $$(ls mesa/src/borg/isa | grep -v -e '^meson.build$$' -e '^__pycache__$$'); do \
-	  echo " $(notdir $(ISA_COPY)) " | grep -q " $$f " || { echo "mesa/src/borg/isa/$$f has no original"; exit 1; }; done
+	  echo " $(notdir $(ISA_COPY)) " | grep -q " $$f " || \
+	  { echo "mesa/src/borg/isa/$$f has no original"; exit 1; }; done
 
 # Generated files are built, not tracked, in Borg and in mesa's src/borg.
 no-generated-check:
@@ -273,7 +287,8 @@ clean:
 	$(MAKE) -C simulation clean
 
 clean-gh-runs:
-	gh run list --limit 200 --json databaseId --jq '.[8:] | .[].databaseId' | xargs -I {} gh run delete {}
+	gh run list --limit 200 --json databaseId --jq '.[8:] | .[].databaseId' | \
+	  xargs -I {} gh run delete {}
 
 # ---------------------------------------------------------------------------
 # Linux-on-Borg targets — delegate to software/Makefile.
@@ -289,7 +304,10 @@ linux:
 flash-linux:
 	$(MAKE) -C software flash-linux
 
-.PHONY: all generate_verilog generate_verilog_ulx3s generate_verilog_ulx3s_loopback generate_verilog_ulx3s_external generate_verilog_ulx3s_padloop generate_verilog_wafer generate_verilog_wafer_1x1 librelane lint-wafer help lint test-all review clean rdl isa-copy-check no-generated-check \
+.PHONY: all generate_verilog generate_verilog_ulx3s generate_verilog_ulx3s_loopback \
+	generate_verilog_ulx3s_external generate_verilog_ulx3s_padloop generate_verilog_wafer \
+	generate_verilog_wafer_1x1 librelane lint-wafer help lint test-all review clean rdl \
+	isa-copy-check no-generated-check \
 	test-cocotb-soc-core-rtl test-cocotb-soc-borg-rtl \
 	test-chisel-borg test-chisel-core test-borgvk rust-project \
 	book clean-gh-runs scripts/test_summary.sh build-vkcube \
