@@ -57,7 +57,8 @@ def width(fields, name):
 
 def load_opcodes(d, fields, replaces):
     ops, pseudo = [], []
-    files = sorted(p for p in d.iterdir() if p.is_file() and "." not in p.name and p.name != "LICENSE")
+    files = sorted(p for p in d.iterdir()
+                   if p.is_file() and "." not in p.name and p.name != "LICENSE")
     for path in files:
         for n, line in enumerate(open(path), 1):
             toks = line.split("#", 1)[0].split()
@@ -88,7 +89,8 @@ def load_opcodes(d, fields, replaces):
                     sys.exit(f"{where}: {v:#x} does not fit {hi}..{lo}")
                 match |= v << lo
                 mask |= w << lo
-            for hi, lo in [(p[0], p[1]) for a in args for p in fields[a]] + [(hi, lo) for hi, lo, _ in fixed]:
+            for hi, lo in [(p[0], p[1]) for a in args
+                           for p in fields[a]] + [(hi, lo) for hi, lo, _ in fixed]:
                 w = ((1 << (hi - lo + 1)) - 1) << lo
                 if used & w:
                     sys.exit(f"{where}: {name} covers bits {hi}..{lo} twice")
@@ -162,7 +164,8 @@ def gen_c(d, fields, consts, ops, pseudo, csrs):
         n = op["ident"]
         o.append(f"#define BORG_MATCH_{n} {op['match']:#010x}U")
         o.append(f"#define BORG_MASK_{n} {op['mask']:#010x}U")
-        body = " | ".join([f"BORG_MATCH_{n}"] + [place(fields, a, f"(uint32_t)({a})", "U") for a in op["args"]])
+        body = " | ".join([f"BORG_MATCH_{n}"]
+                          + [place(fields, a, f"(uint32_t)({a})", "U") for a in op["args"]])
         o.append(f"#define BORG_INSTR_{n}({', '.join(op['args'])}) ({body})")
     o.append("")
     for p in pseudo:
@@ -210,7 +213,8 @@ def gen_scala(d, fields, consts, ops, pseudo, csrs, package, obj):
         o.append(f"  def {op['ident']}({params}): BigInt = BigInt({body})")
     o.append("}")
     if csrs:
-        o += ["", "object Csr {"] + [f"  val {snake_camel(name)} = {num:#05x}" for num, name in csrs] + ["}"]
+        o += ["", "object Csr {"] + [f"  val {snake_camel(name)} = {num:#05x}"
+                                     for num, name in csrs] + ["}"]
     return "\n".join(o) + "\n"
 
 

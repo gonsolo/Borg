@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rerun the driver corpus cases and compare the recorded hashes and the result table with ref/.
-# QUICK=1 runs quick.txt, one case per chunk, and only checks that no hash or status appears that ref/ lacks.
+# QUICK=1 runs quick.txt, one case per chunk, and only checks that no hash or status appears that
+# ref/ lacks.
 # Hashes depend on which cases share a process, so compare only runs of the same case list.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,11 +15,13 @@ BORGVK_CORPUS_DIR="$NEW" JOBS=10 CHUNK=${CHUNK:-$CH} TMO=1800 \
 cat "$NEW"/*.log | sort -u | grep -vf "$HERE/ref/unstable.txt" > "$NEW.lines" || true
 sed 's/ (.*//' "$NEW.run/results.txt" | sort > "$NEW.status"
 for rc in "$NEW.run"/run_*.rc; do
-  [[ "$(cat "$rc")" == 124 || "$(cat "$rc")" == 137 ]] && { echo "INVALID: $(basename "$rc") timed out"; exit 2; }
+  [[ "$(cat "$rc")" == 124 || "$(cat "$rc")" == 137 ]] &&
+    { echo "INVALID: $(basename "$rc") timed out"; exit 2; }
 done
 st=0
 if [[ "${2:-}" == "--update" ]]; then
-  mkdir -p "$HERE/ref"; cp "$NEW.lines" "$HERE/ref/lines.txt"; cp "$NEW.status" "$HERE/ref/status.txt"; exit 0
+  mkdir -p "$HERE/ref"; cp "$NEW.lines" "$HERE/ref/lines.txt";
+  cp "$NEW.status" "$HERE/ref/status.txt"; exit 0
 fi
 echo "hash lines: $(comm -12 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) identical, $(comm -23 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) missing, $(comm -13 "$HERE/ref/lines.txt" "$NEW.lines" | wc -l) new"
 if [[ -n "${QUICK:-}" ]]; then

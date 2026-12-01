@@ -23,9 +23,12 @@ gitget() {   # url commit dir
   git clone -q "$1" "$3/src"
   git -C "$3/src" checkout -q "$2"
 }
-gitget https://github.com/KhronosGroup/SPIRV-Tools.git 0b0454c42c6b6f6746434bd5c78c5c70f65d9c51 spirv-tools
-gitget https://github.com/KhronosGroup/glslang.git      a5c5fb61180e8703ca85f36d618f98e16dc317e2 glslang
-gitget https://github.com/KhronosGroup/SPIRV-Headers.git 2bf02308656f97898c5f7e433712f21737c61e4e spirv-headers
+gitget https://github.com/KhronosGroup/SPIRV-Tools.git 0b0454c42c6b6f6746434bd5c78c5c70f65d9c51 \
+  spirv-tools
+gitget https://github.com/KhronosGroup/glslang.git      a5c5fb61180e8703ca85f36d618f98e16dc317e2 \
+  glslang
+gitget https://github.com/KhronosGroup/SPIRV-Headers.git 2bf02308656f97898c5f7e433712f21737c61e4e \
+  spirv-headers
 gitget https://github.com/madler/zlib.git               v1.2.11 zlib
 gitget https://github.com/glennrp/libpng.git            v1.6.27 libpng
 cp libpng/src/scripts/pnglibconf.h.prebuilt libpng/src/pnglibconf.h

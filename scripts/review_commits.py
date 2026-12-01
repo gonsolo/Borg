@@ -72,7 +72,8 @@ def ask(prompt: str, choices: str) -> str:
 
 
 def show(rev: str, stat_only: bool = False):
-    args = ["git", "-c", "color.ui=always", "show", "--stat" if stat_only else "--patch-with-stat", rev]
+    args = ["git", "-c", "color.ui=always", "show",
+            "--stat" if stat_only else "--patch-with-stat", rev]
     env = dict(os.environ, LESS=os.environ.get("LESS", "FRX"))
     subprocess.run(args, cwd=ROOT, env=env)
 
@@ -96,7 +97,8 @@ def view_in_vim(rev: str):
     subprocess.run([editor, *flags, "-"], input=patch, text=True, cwd=ROOT)
 
 
-def rewrite_todo(todo_path: str, reword: list[str], exec_cmd: str, none_list: list[str], none_cmd: str):
+def rewrite_todo(todo_path: str, reword: list[str], exec_cmd: str, none_list: list[str],
+                 none_cmd: str):
     """GIT_SEQUENCE_EDITOR body: reword flagged picks, append the trailer exec."""
     out = []
     for line in Path(todo_path).read_text().splitlines():
@@ -125,15 +127,17 @@ def run_rebase(base: str, seq_args: str):
         pc = ROOT / ".githooks" / "post-commit"
         if pc.exists():
             (Path(hooks) / "post-commit").symlink_to(pc)
-        r = subprocess.run(["git", "-c", f"core.hooksPath={hooks}", "rebase", "-i", base], cwd=ROOT, env=env)
+        r = subprocess.run(["git", "-c", f"core.hooksPath={hooks}", "rebase", "-i", base], cwd=ROOT,
+                           env=env)
     wrapper.unlink(missing_ok=True)
     return r.returncode == 0
 
 
 def policy_problems(rng: str) -> list[str]:
-    chk = subprocess.run([sys.executable, str(Path(__file__).with_name("check_ai_policy.py")), "--repo", str(ROOT),
-                          "--range", rng], capture_output=True, text=True)
-    return [l for l in (chk.stdout + chk.stderr).splitlines() if l.strip() and "need a 'Reviewed-by" not in l]
+    chk = subprocess.run([sys.executable, str(Path(__file__).with_name("check_ai_policy.py")),
+                          "--repo", str(ROOT), "--range", rng], capture_output=True, text=True)
+    return [l for l in (chk.stdout + chk.stderr).splitlines()
+            if l.strip() and "need a 'Reviewed-by" not in l]
 
 
 def submodule_bumps(base: str, head: str) -> list[tuple[str, str]]:
@@ -149,17 +153,21 @@ def submodule_bumps(base: str, head: str) -> list[tuple[str, str]]:
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("range", nargs="?", default="main..HEAD")
-    ap.add_argument("--rewrite-todo", nargs=5, metavar=("TODO", "REWORD", "EXEC", "NONE", "NONE_EXEC"), help=argparse.SUPPRESS)
+    ap.add_argument("--rewrite-todo", nargs=5,
+                    metavar=("TODO", "REWORD", "EXEC", "NONE", "NONE_EXEC"), help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.rewrite_todo:
         todo, reword, exec_cmd, none, none_cmd = a.rewrite_todo
-        rewrite_todo(todo, [r for r in reword.split(",") if r], exec_cmd, [r for r in none.split(",") if r], none_cmd)
+        rewrite_todo(todo, [r for r in reword.split(",") if r], exec_cmd,
+                     [r for r in none.split(",") if r], none_cmd)
         return
 
-    os.environ.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="submodule.recurse", GIT_CONFIG_VALUE_0="false",
-                      GIT_CONFIG_KEY_1="submodule.mesa.ignore", GIT_CONFIG_VALUE_1="all")
+    os.environ.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="submodule.recurse",
+                      GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="submodule.mesa.ignore",
+                      GIT_CONFIG_VALUE_1="all")
     if not sys.stdin.isatty():
         sys.exit("review_commits.py needs a terminal: a review is done by a human.")
     if git("status", "--porcelain", "--untracked-files=no"):
@@ -261,8 +269,8 @@ def main():
         sys.exit(f"rebase failed; fix with 'git rebase --abort' or resolve, nothing was pushed. Back: git rebase --abort; git switch {cur}; git branch -D {reviewed}")
 
     # 2. policy check on the rewritten range.
-    chk = subprocess.run([sys.executable, str(Path(__file__).with_name("check_ai_policy.py")), "--repo", str(ROOT),
-                          "--range", f"{base}..HEAD"])
+    chk = subprocess.run([sys.executable, str(Path(__file__).with_name("check_ai_policy.py")),
+                          "--repo", str(ROOT), "--range", f"{base}..HEAD"])
     if chk.returncode:
         sys.exit(f"policy check failed -- fix the commit messages, nothing was pushed. Back: git switch {cur}; git branch -D {reviewed}")
 
@@ -270,14 +278,16 @@ def main():
     unpushed = False
     for path, sha in submodule_bumps(base, "HEAD"):
         sub = ROOT / path
-        if (sub / ".git").exists() and not git("branch", "-r", "--contains", sha, check=False, cwd=sub):
+        if (sub / ".git").exists() and not git("branch", "-r", "--contains", sha, check=False,
+                                               cwd=sub):
             print(f"\nWARNING: {path}: {sha[:11]} is not on the submodule's remote; push it first.")
             unpushed = True
 
     # 4. merge, delete, push: each only on a yes.
     print(f"\nReviewed-by added to {base}..HEAD on {reviewed}; {cur} is unchanged.")
     if ask(f"Fast-forward main to {reviewed}?", "yn") == "n":
-        sys.exit(f"Nothing merged or pushed. Later: git switch main && git merge --ff-only {reviewed}")
+        sys.exit(
+            f"Nothing merged or pushed. Later: git switch main && git merge --ff-only {reviewed}")
     where = worktree_of("main")
     if where in (None, ROOT):
         git("switch", "main")
@@ -291,7 +301,8 @@ def main():
     if unpushed:
         sys.exit("Not pushed: a submodule commit is not on its remote (see the warning above).")
     if ask("Push main to origin?", "yn") == "y":
-        subprocess.run(["git", "-c", "http.https://github.com/.extraheader=", "push", "origin", "main"], cwd=ROOT)
+        subprocess.run(["git", "-c", "http.https://github.com/.extraheader=", "push", "origin",
+                        "main"], cwd=ROOT)
     else:
         print("Not pushed.")
 

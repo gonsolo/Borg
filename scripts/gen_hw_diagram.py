@@ -33,23 +33,37 @@ except ImportError:
 # Configuration — map subdirectory names to display groups + colours
 # ---------------------------------------------------------------------------
 GROUPS = {
-    "software":  {"label": "Software Stack",         "color": "#b45309", "fontcolor": "#fef3c7", "fillcolor": "#78350f"},
-    "soc":       {"label": "SoC (Top Level)",       "color": "#1a1a2e", "fontcolor": "#e2e8f0", "fillcolor": "#16213e"},
-    "memory":    {"label": "Memory Subsystem",       "color": "#1e3a5f", "fontcolor": "#e2e8f0", "fillcolor": "#1e3a5f"},
-    "borg":      {"label": "Borg GPU",               "color": "#0f3460", "fontcolor": "#e2e8f0", "fillcolor": "#0f3460"},
-    "link":      {"label": "Inter-Tile Link",        "color": "#7c2d12", "fontcolor": "#e2e8f0", "fillcolor": "#7c2d12"},
-    "hutt":      {"label": "Hutt RISC-V CPU",        "color": "#533483", "fontcolor": "#e2e8f0", "fillcolor": "#533483"},
-    "rdl":       {"label": "Register Descriptions",  "color": "#2d6a4f", "fontcolor": "#e2e8f0", "fillcolor": "#2d6a4f"},
+    "software":  {"label": "Software Stack",         "color": "#b45309",
+                  "fontcolor": "#fef3c7", "fillcolor": "#78350f"},
+    "soc":       {"label": "SoC (Top Level)",       "color": "#1a1a2e",
+                  "fontcolor": "#e2e8f0", "fillcolor": "#16213e"},
+    "memory":    {"label": "Memory Subsystem",       "color": "#1e3a5f",
+                  "fontcolor": "#e2e8f0", "fillcolor": "#1e3a5f"},
+    "borg":      {"label": "Borg GPU",               "color": "#0f3460",
+                  "fontcolor": "#e2e8f0", "fillcolor": "#0f3460"},
+    "link":      {"label": "Inter-Tile Link",        "color": "#7c2d12",
+                  "fontcolor": "#e2e8f0", "fillcolor": "#7c2d12"},
+    "hutt":      {"label": "Hutt RISC-V CPU",        "color": "#533483",
+                  "fontcolor": "#e2e8f0", "fillcolor": "#533483"},
+    "rdl":       {"label": "Register Descriptions",  "color": "#2d6a4f",
+                  "fontcolor": "#e2e8f0", "fillcolor": "#2d6a4f"},
 }
 
 NODE_COLORS = {
-    "software":  {"style": "filled,rounded", "fillcolor": "#451a03", "fontcolor": "#fcd34d", "color": "#d97706"},
-    "soc":       {"style": "filled,rounded", "fillcolor": "#1e3a5f", "fontcolor": "#93c5fd", "color": "#3b82f6"},
-    "memory":    {"style": "filled,rounded", "fillcolor": "#1a3a4f", "fontcolor": "#7dd3fc", "color": "#0ea5e9"},
-    "borg":      {"style": "filled,rounded", "fillcolor": "#1e3a5f", "fontcolor": "#6ee7b7", "color": "#10b981"},
-    "link":      {"style": "filled,rounded", "fillcolor": "#431407", "fontcolor": "#fdba74", "color": "#f97316"},
-    "hutt":      {"style": "filled,rounded", "fillcolor": "#2d1b69", "fontcolor": "#c4b5fd", "color": "#8b5cf6"},
-    "rdl":       {"style": "filled,rounded", "fillcolor": "#064e3b", "fontcolor": "#6ee7b7", "color": "#10b981"},
+    "software":  {"style": "filled,rounded", "fillcolor": "#451a03",
+                  "fontcolor": "#fcd34d", "color": "#d97706"},
+    "soc":       {"style": "filled,rounded", "fillcolor": "#1e3a5f",
+                  "fontcolor": "#93c5fd", "color": "#3b82f6"},
+    "memory":    {"style": "filled,rounded", "fillcolor": "#1a3a4f",
+                  "fontcolor": "#7dd3fc", "color": "#0ea5e9"},
+    "borg":      {"style": "filled,rounded", "fillcolor": "#1e3a5f",
+                  "fontcolor": "#6ee7b7", "color": "#10b981"},
+    "link":      {"style": "filled,rounded", "fillcolor": "#431407",
+                  "fontcolor": "#fdba74", "color": "#f97316"},
+    "hutt":      {"style": "filled,rounded", "fillcolor": "#2d1b69",
+                  "fontcolor": "#c4b5fd", "color": "#8b5cf6"},
+    "rdl":       {"style": "filled,rounded", "fillcolor": "#064e3b",
+                  "fontcolor": "#6ee7b7", "color": "#10b981"},
 }
 
 # Modules we consider "top-level connectors" and want highlighted. Other
@@ -402,9 +416,12 @@ def build_graph(hw_data: dict, groups: set[str] | None = None) -> graphviz.Digra
 
     # Draw edges
     edge_styles = {
-        "instantiates": {"color": "#3b82f6", "penwidth": "1.8", "arrowhead": "vee", "style": "solid"},
-        "generated regs": {"color": "#10b981", "penwidth": "1.4", "arrowhead": "diamond", "style": "dashed"},
-        "software uses regs": {"color": "#d97706", "penwidth": "1.4", "arrowhead": "open", "style": "dashed"},
+        "instantiates": {"color": "#3b82f6", "penwidth": "1.8", "arrowhead": "vee",
+                         "style": "solid"},
+        "generated regs": {"color": "#10b981", "penwidth": "1.4", "arrowhead": "diamond",
+                           "style": "dashed"},
+        "software uses regs": {"color": "#d97706", "penwidth": "1.4", "arrowhead": "open",
+                               "style": "dashed"},
     }
 
     for (src, dst, kind) in sorted(edges):
@@ -434,11 +451,15 @@ def build_graph(hw_data: dict, groups: set[str] | None = None) -> graphviz.Digra
 
 def main():
     parser = argparse.ArgumentParser(description="Generate Borg hardware architecture diagram")
-    parser.add_argument("--hw-root", default="hardware", help="Path to hardware root (default: hardware)")
-    parser.add_argument("--output", default="docs/hw_diagram", help="Output file base (no extension)")
-    parser.add_argument("--format", choices=["svg", "png", "pdf"], default="svg", help="Output format")
+    parser.add_argument("--hw-root", default="hardware",
+                        help="Path to hardware root (default: hardware)")
+    parser.add_argument("--output", default="docs/hw_diagram",
+                        help="Output file base (no extension)")
+    parser.add_argument("--format", choices=["svg", "png", "pdf"], default="svg",
+                        help="Output format")
     parser.add_argument("--view", action="store_true", help="Open the diagram after generation")
-    parser.add_argument("--list-modules", action="store_true", help="Print discovered modules and exit")
+    parser.add_argument("--list-modules", action="store_true",
+                        help="Print discovered modules and exit")
     parser.add_argument(
         "--groups",
         default=None,
@@ -459,7 +480,8 @@ def main():
 
     total_files = sum(len(v) for v in hw_data.values())
     total_modules = sum(len(f["defined"]) for files in hw_data.values() for f in files)
-    print(f"   Found {total_files} Scala files across {len(hw_data)} groups, {total_modules} modules")
+    print(
+        f"   Found {total_files} Scala files across {len(hw_data)} groups, {total_modules} modules")
 
     if args.list_modules:
         for group, files in hw_data.items():

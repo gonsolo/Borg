@@ -95,7 +95,8 @@ declare -a SUITE_START; for (( i=0; i<N; i++ )); do SUITE_START[$i]=$SECONDS; do
 render_all() {
     local i done_count=0
     for (( i=0; i<N; i++ )); do
-        [[ "${SUITE_STATE[$i]}" != "pending" && "${SUITE_STATE[$i]}" != "running" ]] && (( done_count++ )) || true
+        [[ "${SUITE_STATE[$i]}" != "pending" && "${SUITE_STATE[$i]}" != "running" ]] &&
+          (( done_count++ )) || true
     done
     for (( i=0; i<N; i++ )); do
         local state="${SUITE_STATE[$i]}"
@@ -181,7 +182,8 @@ for (( i=0; i<N; i++ )); do
     finish_suite "$i" "$code"
     move_up; render_all
     # Abort early if setup fails — nothing else can run
-    [[ ${SUITE_STATE[$i]} == "fail" ]] && { echo -e "\n  ${RED}${BOLD}Setup failed — aborting.${RESET}"; exit 1; }
+    [[ ${SUITE_STATE[$i]} == "fail" ]] &&
+      { echo -e "\n  ${RED}${BOLD}Setup failed — aborting.${RESET}"; exit 1; }
 done
 
 # ── WAVE 0: parallel suites ───────────────────────────────────────────────────
@@ -192,7 +194,8 @@ done
 render_all
 
 WAVE0_DONE=0
-WAVE0_COUNT=0; for (( i=0; i<N; i++ )); do [[ "${SUITE_WAVE[$i]}" -eq 0 ]] && (( WAVE0_COUNT++ )) || true; done
+WAVE0_COUNT=0; for (( i=0; i<N; i++ )); do
+  [[ "${SUITE_WAVE[$i]}" -eq 0 ]] && (( WAVE0_COUNT++ )) || true; done
 
 while (( WAVE0_DONE < WAVE0_COUNT )); do
     sleep 0.08

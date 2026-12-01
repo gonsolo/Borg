@@ -27,8 +27,8 @@
 #
 # The cases are run in small chunks taken from a queue by JOBS workers, each chunk a
 # scripts/cts_one.sh --list run with its own scratch dir ($OUT/run_cNNNNN); chunk wall times
-# (slowest first) are in $OUT/chunk_times.txt, the summary and a per-case result table land in $OUT/summary.txt
-# and $OUT/results.txt.  Same env overrides as cts_one.sh (VK_GL_CTS,
+# (slowest first) are in $OUT/chunk_times.txt, the summary and a per-case result table land in
+# $OUT/summary.txt and $OUT/results.txt.  Same env overrides as cts_one.sh (VK_GL_CTS,
 # MESA_ROOT ...); OUT here is the parent directory.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,7 +44,8 @@ if [[ -n "${CASELIST:-}" ]]; then
   sort -u "$CASELIST" > "$OUT/all.txt"
 elif [[ -n "${FRACTION:-}" ]]; then
   M="$VK_GL_CTS/external/vulkancts/mustpass/main"
-  ( cd "$OUT" && "$DEQP_DIR/deqp-vk" --deqp-caselist-file="$M/vk-default.txt" --deqp-fraction="$FRACTION" \
+  ( cd "$OUT" && "$DEQP_DIR/deqp-vk" --deqp-caselist-file="$M/vk-default.txt" \
+      --deqp-fraction="$FRACTION" \
       --deqp-fraction-mandatory-caselist-file="$M/vk-fraction-mandatory-tests.txt" \
       --deqp-runmode=txt-caselist --deqp-archive-dir="$DEQP_DIR" >/dev/null 2>&1 ) || true
   sed -n 's/^TEST: //p' "$OUT"/*cases.txt | grep -E '^dEQP-VK\.' > "$OUT/all.txt" || true
@@ -53,7 +54,8 @@ elif [[ -n "${MUSTPASS_NATIVE:-}" ]]; then
   # VK_GL_CTS is a checkout of the very release whose mustpass list is wanted: use the
   # names as listed.
   rx="^$(printf '%s' "$1" | sed -e 's/[.]/\\./g' -e 's/[*]/.*/g')\$"
-  ver="$(ls "$VK_GL_CTS"/external/vulkancts/mustpass | { grep -E '^[0-9]' || true; } | sort -V | tail -1)"
+  ver="$(ls "$VK_GL_CTS"/external/vulkancts/mustpass | { grep -E '^[0-9]' || true; } |
+    sort -V | tail -1)"
   if [[ -n "$ver" ]]; then
     git -C "$VK_GL_CTS" show "HEAD:external/vulkancts/mustpass/$ver/vk-default.txt" \
       | grep -E "$rx" | sort -u > "$OUT/all.txt" || true
@@ -73,13 +75,17 @@ if [[ -n "${MUSTPASS:-}" && -z "${MUSTPASS_NATIVE:-}" ]]; then
   # The mustpass file of that release, names as they were then; the pipeline group has
   # since gained a ".monolithic." level.  Keep what matches the pattern and still exists.
   rx="^$(printf '%s' "$1" | sed -e 's/[.]/\\./g' -e 's/[*]/.*/g')\$"
-  git -C "$VK_GL_CTS" show "vulkan-cts-$MUSTPASS:external/vulkancts/mustpass/${MUSTPASS%.*}/vk-default.txt" \
-    | sed 's/^dEQP-VK\.pipeline\./dEQP-VK.pipeline.monolithic./' | grep -E "$rx" | sort -u > "$OUT/mustpass.txt" || true
+  git -C "$VK_GL_CTS" show \
+    "vulkan-cts-$MUSTPASS:external/vulkancts/mustpass/${MUSTPASS%.*}/vk-default.txt" \
+    | sed 's/^dEQP-VK\.pipeline\./dEQP-VK.pipeline.monolithic./' \
+    | grep -E "$rx" | sort -u > "$OUT/mustpass.txt" || true
   if [[ -n "${MUSTPASS_GROUPS:-}" ]]; then
     # Later CTS releases restructured many groups, so names no longer match: take every case
     # of this CTS that lies in a group (first MUSTPASS_GROUP_DEPTH name fields) the list touches.
-    awk -F. -v d="${MUSTPASS_GROUP_DEPTH:-4}" 'function g(n,  i,s){s=$1;for(i=2;i<=d;i++)s=s"."$i;return s}
-      NR==FNR{k[g($0)]=1;next} (g($0) in k)' "$OUT/mustpass.txt" <(sort -u "$OUT/all.txt") > "$OUT/all_mp.txt"
+    awk -F. -v d="${MUSTPASS_GROUP_DEPTH:-4}" \
+      'function g(n,  i,s){s=$1;for(i=2;i<=d;i++)s=s"."$i;return s}
+      NR==FNR{k[g($0)]=1;next} (g($0) in k)' "$OUT/mustpass.txt" <(sort -u "$OUT/all.txt") \
+      > "$OUT/all_mp.txt"
     echo "mustpass $MUSTPASS by group (depth ${MUSTPASS_GROUP_DEPTH:-4}): $(wc -l < "$OUT/mustpass.txt") listed, $(wc -l < "$OUT/all_mp.txt") cases in their groups"
   else
     sort -u "$OUT/all.txt" | comm -12 - "$OUT/mustpass.txt" > "$OUT/all_mp.txt"
@@ -118,7 +124,8 @@ run_chunk() {   # $1 = chunk file; its run directory is named after it
   local d="$OUT/run_$(basename "$1")"
   [[ -e "$OUT/STOP" ]] && return 255   # xargs starts no further chunk
   local t0=$(date +%s)
-  CTS_PAR_WORKER=1 OUT="$d" timeout -k 10 "${TMO:-900}" "$HERE/cts_one.sh" --list "$1" > "$d.log" 2>&1
+  CTS_PAR_WORKER=1 OUT="$d" timeout -k 10 "${TMO:-900}" \
+    "$HERE/cts_one.sh" --list "$1" > "$d.log" 2>&1
   local rc=$?
   echo $rc > "$d.rc"
   echo "$(( $(date +%s) - t0 )) $(basename "$1") $(wc -l < "$1")" >> "$OUT/chunk_times.txt"
@@ -149,14 +156,16 @@ collect() {     # per-case results of the run directories given
 }
 start=$(date +%s)
 : > "$OUT/chunk_times.txt"; : > "$OUT/chunk_cycles.txt"
-find "$OUT/chunks" -type f -name 'c*' 2>/dev/null | sort | xargs -r -P "$JOBS" -I{} bash -c 'run_chunk {}' || true
+find "$OUT/chunks" -type f -name 'c*' 2>/dev/null | sort |
+  xargs -r -P "$JOBS" -I{} bash -c 'run_chunk {}' || true
 collect "$OUT"/run_c* > "$OUT/results.txt"
 # A one-case chunk that hit the limit has its answer: a second run would only hit it again.
 for rc in "$OUT"/run_c*.rc; do
   [[ "$(cat "$rc")" == 124 || "$(cat "$rc")" == 137 ]] || continue
   chunk="$OUT/chunks/$(basename "${rc%.rc}" | sed s/^run_//)"
   [[ "$(wc -l < "$chunk")" == 1 ]] || continue
-  grep -q " $(cat "$chunk") " "$OUT/results.txt" || echo "Timeout $(cat "$chunk") (time limit)" >> "$OUT/results.txt"
+  grep -q " $(cat "$chunk") " "$OUT/results.txt" ||
+    echo "Timeout $(cat "$chunk") (time limit)" >> "$OUT/results.txt"
 done
 # A crash takes the rest of its chunk with it: run the cases that have no result one by one.
 awk '{print $2}' "$OUT/results.txt" | sort -u > "$OUT/have.txt"
@@ -165,19 +174,24 @@ if [[ -s "$OUT/missing.txt" && ! -e "$OUT/STOP" ]]; then
   echo "$(wc -l < "$OUT/missing.txt") cases without a result (a crash in their chunk): run singly"
   mkdir -p "$OUT/singles"
   split -l 1 -d -a 5 "$OUT/missing.txt" "$OUT/singles/s"
-  find "$OUT/singles" -type f -name 's*' | sort | TMO="${CASE_TIMEOUT:-120}" xargs -r -P "$JOBS" -I{} bash -c 'TMO='"${CASE_TIMEOUT:-120}"' run_chunk {}'
+  find "$OUT/singles" -type f -name 's*' | sort |
+    TMO="${CASE_TIMEOUT:-120}" xargs -r -P "$JOBS" -I{} \
+      bash -c 'TMO='"${CASE_TIMEOUT:-120}"' run_chunk {}'
   collect "$OUT"/run_s* >> "$OUT/results.txt"
   awk '{print $2}' "$OUT/results.txt" | sort -u > "$OUT/have.txt"
-  comm -23 "$OUT/missing.txt" "$OUT/have.txt" | awk '{print "Crash", $1, "(no result)"}' >> "$OUT/results.txt"
+  comm -23 "$OUT/missing.txt" "$OUT/have.txt" |
+    awk '{print "Crash", $1, "(no result)"}' >> "$OUT/results.txt"
   for rc in "$OUT"/run_s*.rc; do   # a single that hit the time limit is a Timeout, not a Crash
     [[ "$(cat "$rc")" == 124 || "$(cat "$rc")" == 137 ]] || continue
     c=$(cat "$OUT/singles/$(basename "${rc%.rc}" | sed s/^run_//)")
     sed -i "s|^Crash $c (no result)|Timeout $c (time limit)|" "$OUT/results.txt"
   done
-  for rc in "$OUT"/run_s*.rc; do   # a single that ended cleanly without running: the case is not in the tree
+  for rc in "$OUT"/run_s*.rc; do   # a single that ended cleanly without running: the case is not
+                                   # in the tree
     [[ "$(cat "$rc")" == 0 ]] || continue
     c=$(cat "$OUT/singles/$(basename "${rc%.rc}" | sed s/^run_//)")
-    sed -i "s|^Crash $c (no result)|NotPresent $c (not in the test tree on this device)|" "$OUT/results.txt"
+    sed -i "s|^Crash $c (no result)|NotPresent $c (not in the test tree on this device)|" \
+      "$OUT/results.txt"
   done
 fi
 elapsed=$(( $(date +%s) - start ))

@@ -94,7 +94,8 @@ def generate_diagram(states, descriptions, transitions):
     dot = graphviz.Digraph(
         name="BorgSequencer FSM",
         format="svg",
-        node_attr={"shape": "box", "style": "filled,rounded", "fontname": "Helvetica", "fontsize": "12"},
+        node_attr={"shape": "box", "style": "filled,rounded", "fontname": "Helvetica",
+                   "fontsize": "12"},
         edge_attr={"fontname": "Helvetica", "fontsize": "10"}
     )
     
@@ -105,13 +106,15 @@ def generate_diagram(states, descriptions, transitions):
     pass2_states = states[16:]
 
     with dot.subgraph(name="cluster_pass1") as p1:
-        p1.attr(label="Pass 1: Geometry & Setup", color="#3b82f6", fontcolor="#93c5fd", style="rounded")
+        p1.attr(label="Pass 1: Geometry & Setup", color="#3b82f6", fontcolor="#93c5fd",
+                style="rounded")
         for s in pass1_states:
             color = "#1e3a8a" if s != 'sIdle' else "#065f46"
             p1.node(s, s, fillcolor=color, fontcolor="#e2e8f0")
 
     with dot.subgraph(name="cluster_pass2") as p2:
-        p2.attr(label="Pass 2: Tile Rendering", color="#10b981", fontcolor="#6ee7b7", style="rounded")
+        p2.attr(label="Pass 2: Tile Rendering", color="#10b981", fontcolor="#6ee7b7",
+                style="rounded")
         for s in pass2_states:
             color = "#064e3b" if s != 'sDone' else "#7f1d1d"
             p2.node(s, s, fillcolor=color, fontcolor="#e2e8f0")
@@ -149,19 +152,23 @@ def update_markdown(states, descriptions):
         desc = descriptions.get(s, "").strip()
         if not desc and s == 'sIdle': desc = "Wait for MMIO trigger to begin rendering."
         if not desc and s == 'sWaitDMA': desc = "Wait for DMA transfer to complete."
-        if not desc and s == 'sRunVert': desc = "Trigger vertex shader execution on BorgCore at PC=0"
-        if not desc and s == 'sRunSetup': desc = "Trigger setup shader execution on BorgCore at PC=0"
+        if not desc and s == 'sRunVert':
+            desc = "Trigger vertex shader execution on BorgCore at PC=0"
+        if not desc and s == 'sRunSetup':
+            desc = "Trigger setup shader execution on BorgCore at PC=0"
         if not desc and s == 'sBinTri': desc = "Trigger BorgBinner for this triangle"
         if not desc and s == 'sStoreSetup': desc = "Store 31 uniform values to DRAM setup store"
         if not desc and s == 'sWaitBinCount': desc = "Latch the count data for the tile"
-        if not desc and s == 'sClearTile': desc = "Pulse tileCtrlClear for 16-cycle BRAM clear sequence"
+        if not desc and s == 'sClearTile':
+            desc = "Pulse tileCtrlClear for 16-cycle BRAM clear sequence"
         if not desc and s == 'sWaitBinEntry': desc = "Wait for DMA snoop to capture binEntryData"
         if not desc and s == 'sEnqueueTile': desc = "Enqueue tile coordinates for rasterizer"
         if not desc and s == 'sIteratePixels': desc = "Start rasterizer iteration over pixels"
         if not desc and s == 'sWaitRast': desc = "Wait for tileComplete (all pixels shaded)"
         if not desc and s == 'sWaitFlush': desc = "Trigger flusher: writes tile SRAM -> DRAM"
         if not desc and s == 'sWaitFlushSync': desc = "Wait for flusher to finish"
-        if not desc and s == 'sDone': desc = "Sequencer complete — pulse done for one cycle, return to idle"
+        if not desc and s == 'sDone':
+            desc = "Sequencer complete — pulse done for one cycle, return to idle"
         
         table += f"|`{s}`|{pass_name}|{desc}|\n"
         
@@ -169,7 +176,8 @@ def update_markdown(states, descriptions):
     
     # Replace existing table if we added it before, or insert it.
     if "## Sequencer FSM States" in content:
-        content = re.sub(r'## Sequencer FSM States.*?## Hardware Components', table + '## Hardware Components', content, flags=re.DOTALL)
+        content = re.sub(r'## Sequencer FSM States.*?## Hardware Components',
+                         table + '## Hardware Components', content, flags=re.DOTALL)
     else:
         # Insert before Hardware Components
         content = content.replace("## Hardware Components", table + "## Hardware Components")

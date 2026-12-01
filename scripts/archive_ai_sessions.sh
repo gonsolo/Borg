@@ -41,11 +41,15 @@ mkdir -p "$dest/commits"
 
 # Residual secret scan of the scrubbed output (warn only).
 hits=$(git -C "$dest" status --porcelain sessions | awk '{print $2}' | while read -r p; do
-  grep -lE 'BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}' "$dest/$p" 2>/dev/null
+  grep -lE \
+    'BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}' \
+    "$dest/$p" 2>/dev/null
 done | wc -l)
-[ "$hits" -gt 0 ] && echo "secret-scan: $hits file(s) matched after scrubbing" >> "$dest/commits/$sha.txt"
+[ "$hits" -gt 0 ] &&
+  echo "secret-scan: $hits file(s) matched after scrubbing" >> "$dest/commits/$sha.txt"
 
 git -C "$dest" add -A >/dev/null 2>&1
-git -C "$dest" commit -q -m "Borg $(echo "$sha" | cut -c1-12) $subject" -m "Borg-Commit: $sha" >/dev/null 2>&1
+git -C "$dest" commit -q -m "Borg $(echo "$sha" | cut -c1-12) $subject" -m "Borg-Commit: $sha" \
+  >/dev/null 2>&1
 git -C "$dest" gc --auto --quiet >/dev/null 2>&1
 exit 0

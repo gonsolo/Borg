@@ -31,7 +31,8 @@ def header(path, license):
         src = path.resolve().relative_to(ROOT)
     except ValueError:
         src = path.name
-    return ["// SPDX-FileCopyrightText: © 2026 Andreas Wendleder", f"// SPDX-License-Identifier: {license}",
+    return ["// SPDX-FileCopyrightText: © 2026 Andreas Wendleder",
+            f"// SPDX-License-Identifier: {license}",
             f"// GENERATED from {src} by scripts/tex_format_gen.py; do not edit.", ""]
 
 
@@ -46,12 +47,14 @@ def scala(path, rs):
     o = header(path, "CERN-OHL-S-2.0") + ["package borg", "", "object TexFormatTable {",
         "  /** (code, name, texel bytes, numeric type, (offset, width) of R, G, B, A). */",
         "  val rows: Seq[(Int, String, Int, String, Seq[(Int, Int)])] = Seq("]
-    o += [f'    ({code}, "{n}", {b}, "{k}", Seq({", ".join(f"({x}, {w})" for x, w in ch)})),' for code, n, b, k, ch in rs]
+    o += [f'    ({code}, "{n}", {b}, "{k}", Seq({", ".join(f"({x}, {w})" for x, w in ch)})),'
+          for code, n, b, k, ch in rs]
     return o + ["  )", "}"]
 
 
 def rust(path, rs):
-    o = header(path, "MIT") + ["// Name = code, texel bytes; included by src/borg/layout/tex_format.rs.", "formats! {"]
+    o = header(path, "MIT") + [
+        "// Name = code, texel bytes; included by src/borg/layout/tex_format.rs.", "formats! {"]
     o += [f"    {n} = {code}, {b};" for code, n, b, *_ in rs]
     return o + ["}"]
 

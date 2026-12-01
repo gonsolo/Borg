@@ -17,11 +17,12 @@ ACT0, ISS0, TEXREQ, TEX1 = 11, 15, 19, 20
 KINDS = ['fragment', 'vertex/compute', 'setup', 'raster']
 WAITS = ['register', 'branch', 'drain', 'empty', 'unit']
 # drain = empty + unit (BorgCore): the flame graph's exclusive causes leave it out.
-CAUSES = [(WREG, 'register dependency'), (WBRANCH, 'branch'), (WEMPTY, 'unit busy, write-back gap or barrier'),
-          (WUNIT, 'unit result pending')]
-TEX = ['descriptors', 'LOD', 'lane setup', 'level offset', 'tap address', 'fetch', 'filter', 'answer']
-SEQ = {0: 'idle', 1: 'pass 1: shade, set up, bin', 2: 'pass 2: tiles', 3: 'done', 10: 'pass 2: tiles',
-       13: 'clear', 11: 'pass 2: tiles'}
+CAUSES = [(WREG, 'register dependency'), (WBRANCH, 'branch'),
+          (WEMPTY, 'unit busy, write-back gap or barrier'), (WUNIT, 'unit result pending')]
+TEX = ['descriptors', 'LOD', 'lane setup', 'level offset', 'tap address', 'fetch', 'filter',
+       'answer']
+SEQ = {0: 'idle', 1: 'pass 1: shade, set up, bin', 2: 'pass 2: tiles', 3: 'done',
+       10: 'pass 2: tiles', 13: 'clear', 11: 'pass 2: tiles'}
 
 
 def phase(fsm):
@@ -53,7 +54,8 @@ def main():
     win = min((y[0] - x[0] for x, y in zip(recs[:2000], recs[1:2001])), default=64)
     us = lambda c: c / a.mhz
     ev, folded, tot = [], defaultdict(int), defaultdict(int)
-    meta = lambda tid, name: ev.append({'ph': 'M', 'pid': 1, 'tid': tid, 'name': 'thread_name', 'args': {'name': name}})
+    meta = lambda tid, name: ev.append({'ph': 'M', 'pid': 1, 'tid': tid, 'name': 'thread_name',
+                                        'args': {'name': name}})
     ev.append({'ph': 'M', 'pid': 1, 'name': 'process_name', 'args': {'name': 'Borg'}})
     for tid, name in enumerate(['pass', 'draw', 'tile'], 1):
         meta(tid, name)
@@ -66,7 +68,8 @@ def main():
             open_slices[tid] = (key, cur[1], c1, label)
             return
         if cur:
-            ev.append({'ph': 'X', 'pid': 1, 'tid': tid, 'name': cur[3], 'ts': us(cur[1]), 'dur': us(cur[2] - cur[1])})
+            ev.append({'ph': 'X', 'pid': 1, 'tid': tid, 'name': cur[3], 'ts': us(cur[1]),
+                       'dur': us(cur[2] - cur[1])})
         open_slices[tid] = (key, c0, c1, label)
 
     acc, acc_start, acc_n = None, None, 0
@@ -81,11 +84,13 @@ def main():
         ev.append({'ph': 'C', 'pid': 1, 'name': 'core active by program', 'ts': ts,
                    'args': {k: pct(acc[ACT0 + i]) for i, k in enumerate(KINDS)}})
         ev.append({'ph': 'C', 'pid': 1, 'name': 'core issue and waits', 'ts': ts,
-                   'args': dict({'issue': pct(acc[ISSUED])}, **{w: pct(acc[WREG + i]) for i, w in enumerate(WAITS)})})
+                   'args': dict({'issue': pct(acc[ISSUED])},
+                                **{w: pct(acc[WREG + i]) for i, w in enumerate(WAITS)})})
         ev.append({'ph': 'C', 'pid': 1, 'name': 'texture unit phase', 'ts': ts,
                    'args': {t: pct(acc[TEX1 + i]) for i, t in enumerate(TEX)}})
         ev.append({'ph': 'C', 'pid': 1, 'name': 'flusher, DMA, memory', 'ts': ts,
-                   'args': {'flusher': pct(acc[FLUSH]), 'DMA': pct(acc[DMA]), 'memory busy': pct(acc[MEM])}})
+                   'args': {'flusher': pct(acc[FLUSH]), 'DMA': pct(acc[DMA]),
+                            'memory busy': pct(acc[MEM])}})
         acc = None
 
     prev_end = None
@@ -127,8 +132,8 @@ def main():
             folded[f'{stack};core idle;other'] += rest
         for i, t in enumerate(TEX):
             tot['texture: ' + t] += n[TEX1 + i]
-        for name, idx in (('sequencer busy', BUSY), ('core running', CORE), ('flusher', FLUSH), ('DMA', DMA),
-                          ('memory busy', MEM), ('issued', ISSUED)):
+        for name, idx in (('sequencer busy', BUSY), ('core running', CORE), ('flusher', FLUSH),
+                          ('DMA', DMA), ('memory busy', MEM), ('issued', ISSUED)):
             tot[name] += n[idx]
         for i, k in enumerate(KINDS):
             tot['active ' + k] += n[ACT0 + i]

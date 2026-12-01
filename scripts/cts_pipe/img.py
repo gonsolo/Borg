@@ -28,15 +28,19 @@ def decode(b):
     bpp=4 if ct==6 else 3
     return unf(zlib.decompress(idat),w,h,bpp),w,h,bpp
 imgs={}
-for m in re.finditer(r'<Image Name="(\w+)"[^>]*Width="(\d+)" Height="(\d+)"[^>]*>([^<]*)</Image>',t):
+for m in re.finditer(r'<Image Name="(\w+)"[^>]*Width="(\d+)" Height="(\d+)"[^>]*>([^<]*)</Image>',
+                     t):
     n=m.group(1); imgs[n]=decode(m.group(4)); rows,w,h,bpp=imgs[n]
     cols=sorted(set(tuple(r[x*bpp:x*bpp+bpp]) for r in rows for x in range(w)))
     print(n,w,h,"colours:",cols[:6])
     if len(sys.argv)>2 and sys.argv[2]=='v' and n!="ErrorMask":
         for y in range(0,h,max(1,h//8)):
-            print(''.join('%02x%02x%02x%02x '%tuple(rows[y][x*bpp:x*bpp+4]) for x in range(0,w,max(1,w//4))) if bpp==4 else '')
+            print(''.join('%02x%02x%02x%02x '%tuple(rows[y][x*bpp:x*bpp+4])
+                          for x in range(0,w,max(1,w//4))) if bpp==4 else '')
 if len(sys.argv)>2 and sys.argv[2]=='diff':
     a,w,h,bpp=imgs['Result']; r=imgs['Reference'][0]
-    bad=[(x,y,tuple(a[y][x*bpp:x*bpp+bpp]),tuple(r[y][x*bpp:x*bpp+bpp])) for y in range(h) for x in range(w) if a[y][x*bpp:x*bpp+bpp]!=r[y][x*bpp:x*bpp+bpp]]
+    bad=[(x,y,tuple(a[y][x*bpp:x*bpp+bpp]),tuple(r[y][x*bpp:x*bpp+bpp])) for y in range(h)
+         for x in range(w) if a[y][x*bpp:x*bpp+bpp]!=r[y][x*bpp:x*bpp+bpp]]
     xs=[b[0] for b in bad]; ys=[b[1] for b in bad]
-    print(len(bad),'bad;',bad[:6],'; x range',min(xs,default=''),max(xs,default=''),'y range',min(ys,default=''),max(ys,default=''))
+    print(len(bad),'bad;',bad[:6],'; x range',min(xs,default=''),max(xs,default=''),
+          'y range',min(ys,default=''),max(ys,default=''))

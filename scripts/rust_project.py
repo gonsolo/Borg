@@ -15,7 +15,8 @@ if os.path.islink(out):
     os.remove(out)
 with open(out, "w") as f:
     json.dump(project, f, indent=2)
-exclude = subprocess.check_output(["git", "-C", f"{root}/mesa", "rev-parse", "--git-path", "info/exclude"], text=True).strip()
+exclude = subprocess.check_output(["git", "-C", f"{root}/mesa", "rev-parse", "--git-path",
+                                   "info/exclude"], text=True).strip()
 exclude = os.path.join(f"{root}/mesa", exclude)
 if "/rust-project.json" not in open(exclude).read().split():
     with open(exclude, "a") as f:

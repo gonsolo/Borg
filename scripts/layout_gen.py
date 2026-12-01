@@ -6,7 +6,9 @@ import sys
 
 
 def generate(src):
-    vals, out = {}, ["// Generated from hardware/rdl/layout.txt by scripts/layout_gen.py; do not edit.", "#pragma once"]
+    vals, out = {}, [
+        "// Generated from hardware/rdl/layout.txt by scripts/layout_gen.py; do not edit.",
+        "#pragma once"]
     for raw in open(src):
         line = raw.rstrip()
         if not line or line.startswith("#"):

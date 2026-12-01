@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Run ONE Vulkan CTS case (dEQP-VK) against borgvk on the direct simulator (Borg alone).
 #
-#   scripts/cts_one.sh <case-name>            # e.g. dEQP-VK.pipeline.monolithic.sampler.view_type.1d.format.b8g8r8_snorm.min_filter.linear
+#   scripts/cts_one.sh <case-name>            # e.g.
+#       dEQP-VK.pipeline.monolithic.sampler.view_type.1d.format.b8g8r8_snorm.min_filter.linear
 #   scripts/cts_one.sh 'dEQP-VK.pipeline.monolithic.sampler.view_type.1d.*'   # a pattern
-#   scripts/cts_one.sh --list FILE            # run every case in FILE (one per line), one deqp-vk process
+#   scripts/cts_one.sh --list FILE            # run every case in FILE (one per line), one deqp-vk
+#                                             # process
 #
 # Env overrides:
 #   VK_GL_CTS    CTS checkout          (default $HOME/src/VK-GL-CTS-1.4.7.1 built with deqp-vk)
@@ -28,7 +30,8 @@ SHIM="$MESA_ROOT/build-borg/src/borg/drm/libborg_drm_shim.so"
 mkdir -p "$OUT"
 if [[ "$1" == "--list" ]]; then
   if [[ -z "${CTS_PAR_WORKER:-}" && $(grep -c . "$2") -gt 2 ]]; then
-    echo "cts_one.sh runs a list serially; use: CASELIST=$2 JOBS=12 scripts/cts_par.sh <label>" >&2; exit 2
+    echo "cts_one.sh runs a list serially; use: CASELIST=$2 JOBS=12 scripts/cts_par.sh <label>" >&2;
+    exit 2
   fi
   cp "$2" "$OUT/cases.txt"
 else
@@ -55,9 +58,11 @@ start=$(date +%s)
 if [[ "$1" == "--list" ]]; then
   sel=(--deqp-caselist-file="$OUT/cases.txt")
 else
-  sel=(--deqp-case="$1")      # a name, or a pattern such as 'dEQP-VK.pipeline.monolithic.sampler.view_type.1d.*'
+  sel=(--deqp-case="$1")      # a name, or a pattern such as
+                              # 'dEQP-VK.pipeline.monolithic.sampler.view_type.1d.*'
 fi
-LD_PRELOAD="$SHIM${LD_PRELOAD:+:$LD_PRELOAD}" ./deqp-vk "${sel[@]}" ${DEQP_ARGS:-} --deqp-log-filename="$OUT/result.qpa" \
+LD_PRELOAD="$SHIM${LD_PRELOAD:+:$LD_PRELOAD}" ./deqp-vk "${sel[@]}" ${DEQP_ARGS:-} \
+  --deqp-log-filename="$OUT/result.qpa" \
   > "$OUT/deqp.log" 2>&1 || true
 elapsed=$(( $(date +%s) - start ))
 

@@ -22,8 +22,10 @@ env = dict(os.environ, BORGC_VFETCH="1")
 
 
 def entries(path):
-    dis = subprocess.run(["spirv-dis", path], capture_output=True, text=True, errors="replace").stdout
-    return [(STAGES[m[1]], m[2]) for m in re.finditer(r'OpEntryPoint (\w+) %\w+ "([^"]+)"', dis) if m[1] in STAGES]
+    dis = subprocess.run(["spirv-dis", path], capture_output=True, text=True,
+                         errors="replace").stdout
+    return [(STAGES[m[1]], m[2]) for m in re.finditer(r'OpEntryPoint (\w+) %\w+ "([^"]+)"', dis)
+            if m[1] in STAGES]
 
 
 def one(path):
@@ -37,7 +39,8 @@ def one(path):
     return lines
 
 
-paths = sorted(os.path.join(d, f) for d, _, fs in os.walk(spv_dir) for f in fs if f.endswith(".spv"))
+paths = sorted(os.path.join(d, f) for d, _, fs in os.walk(spv_dir) for f in fs
+               if f.endswith(".spv"))
 with ThreadPoolExecutor(os.cpu_count()) as ex:
     res = [l for ls in ex.map(one, paths) for l in ls]
 open(out, "w").write("\n".join(res) + "\n")
