@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/96c7c82ade771bd1efc43a84c18c0747755140a7";
+    nixpkgs.url = "github:NixOS/nixpkgs/8ffbc60b79e394393670d18a3c9a6b3d72aac6eb"; # nixos-26.11
     alejandra.url = "github:kamadorueda/alejandra/4.0.0";
     alejandra.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -11,7 +11,20 @@
     alejandra,
   }: let
     system = "x86_64-linux";
-    pkgs = import nixpkgs {inherit system;};
+    # Only the overlays and config written here, none from the user's home.
+    pkgs = import nixpkgs {
+      inherit system;
+      overlays = [
+        # nixos-26.11's pdk-ciel 3.2.0 pins click<8.5, but the release has click 8.5.1; librelane
+        # already relaxes the same pin.
+        (_: prev: {
+          pdk-ciel = prev.pdk-ciel.overridePythonAttrs (old: {
+            pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["click"];
+          });
+        })
+      ];
+      config = {};
+    };
 
     # cocotb 2.1.0 supports Python 3.14; nixpkgs still has 2.0.1.
     python3 = pkgs.python3.override {
@@ -66,6 +79,19 @@
       p.pyyaml # Mesa build
       p.pikepdf # docs/orconf2026: scripts/add_video_annotation.py
     ]);
+
+    # Named interpreters: a bare python3 on PATH can be any input's own.
+    #  python3-borg-rdl:  pythonEnv, for `make rdl`.
+    #  python3-librelane: pythonEnv plus librelane's own PYTHONPATH, for padring.py.
+    pythonBorgRdl = pkgs.runCommand "python3-borg-rdl" {} ''
+      mkdir -p $out/bin
+      ln -s ${pythonEnv}/bin/python3 $out/bin/python3-borg-rdl
+    '';
+    pythonLibrelane = pkgs.writeShellScriptBin "python3-librelane" ''
+      export PYTHONPATH="$(source <(head -n -1 ${pkgs.librelane}/bin/librelane); \
+        echo "$PYTHONPATH")"
+      exec ${pythonEnv}/bin/python3 "$@"
+    '';
 
     # TeX Live for docs/hpg2026 and docs/orconf2026 only, kept out of the default shell (CI).
     borgTexlive = pkgs.texlive.combine {
@@ -146,6 +172,8 @@
           pkgs.jdk21
           pkgs.klayout
           pkgs.librelane
+          pythonBorgRdl
+          pythonLibrelane
           pkgs.magic-vlsi
           pkgs.mill
           pkgs.meson # Mesa
@@ -222,19 +250,6 @@
           export JAVA_HOME=${pkgs.jdk21}
           export LIBCLANG_PATH="${pkgs.llvmPackages.libclang.lib}/lib"
 
-          # Named interpreters: a bare python3 on PATH can be any input's own.
-          #  python3-borg-rdl:  pythonEnv, for `make rdl`.
-          #  python3-librelane: pythonEnv plus librelane's own PYTHONPATH, for padring.py.
-          mkdir -p $HOME/bin
-          ln -sf ${pythonEnv}/bin/python3 $HOME/bin/python3-borg-rdl
-          cat > $HOME/bin/python3-librelane << 'WRAPPER_EOF'
-          #!${pkgs.bash}/bin/bash
-          export PYTHONPATH="$(source <(head -n -1 ${pkgs.librelane}/bin/librelane); \
-            echo "$PYTHONPATH")"
-          exec ${pythonEnv}/bin/python3 "$@"
-          WRAPPER_EOF
-          chmod +x $HOME/bin/python3-librelane
-          export PATH="$HOME/bin:$PATH"
 
           # Nix keeps wayland.xml in wayland-scanner; point wayland-client's pkgdatadir there.
           _wl_pc=$(mktemp -d)
