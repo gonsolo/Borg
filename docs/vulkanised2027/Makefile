@@ -32,10 +32,10 @@ video: slides $(shell grep -o 'build/vim/[^ ]*\.mp4' video.list)
 	./coldopen.sh
 	./video.sh
 
-# A vim shot panned close up, 8 s (anim/vimshots.sh makes the shots).
-build/vim/%.mp4: footage/vim/%.png anim/vimpan.py
+# A camera move over a vim shot, 8 s, from anim/moves.list (anim/vimshots.sh makes the shots).
+build/vim/%.mp4: footage/vim/%.png anim/vimpan.py anim/moves.list
 	mkdir -p build/vim
-	python3 anim/vimpan.py $< $@ 8
+	python3 anim/vimpan.py $< $@ 8 $$(awk '$$1 == "$*" {$$1 = ""; print}' anim/moves.list)
 
 build/%.pdf: %.tex
 	latexmk -pdf -interaction=nonstopmode -outdir=build $<

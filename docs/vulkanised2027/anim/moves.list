@@ -1,0 +1,6 @@
+# Camera moves over the vim shots: a name, then the start and end windows, each its top-left
+# cell (column, row) and its width in columns.
+01_borg       0 0 100    0 0 56
+07_quads      16 0 84    0 0 60
+10_isa        0 0 60     0 0 100
+15_cts        0 0 90     0 18 90

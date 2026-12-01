@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""A vim shot a bit close up, panned slowly from left to right.
+"""A camera move over a vim shot: from one window to another, eased.
 
-usage: vimpan.py <shot.png> <out.mp4> <seconds> [top row] [columns]
-The window shows that many columns (default 84) from the top row (default 0), using the cell size
-vimshot.py stores in the PNG.
+usage: vimpan.py <shot.png> <out.mp4> <seconds> [col row cols  col row cols]
+A window is its top-left cell and its width in columns (16:9); the cell size is the one vimshot.py
+stores in the PNG. Default: 84 columns from the top-left, panned to the right edge.
 """
 import subprocess, sys
 
@@ -13,13 +13,20 @@ from PIL import Image
 W, H, FPS = 1920, 1080, 30
 
 shot_path, out, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])
-row, cols = (float(a) for a in (sys.argv[4:6] + ['0', '84'][len(sys.argv[4:6]):]))
 shot = Image.open(shot_path)
 cw, ch = float(shot.info['cellw']), float(shot.info['cellh'])
 shot = shot.convert('RGB')
-w = cols * cw; h = w * H / W                        # the window, in the shot's pixels
-y0 = min(row * ch, shot.height - h)
-x_end = shot.width - w
+mv = [float(a) for a in sys.argv[4:10]] or [0, 0, 84, (shot.width / cw) - 84, 0, 84]
+
+
+def window(c, r, n):
+    """A window in the shot's pixels, kept inside the shot."""
+    w = min(n * cw, shot.width); h = w * H / W
+    x = min(max(c * cw, 0), shot.width - w); y = min(max(r * ch, 0), shot.height - h)
+    return x, y, w, h
+
+
+a, b = window(*mv[:3]), window(*mv[3:])
 
 ff = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
                        '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
@@ -28,8 +35,8 @@ ff = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f
 n = round(secs * FPS)
 for i in range(n):
     u = i / (n - 1)
-    u = u * u * (3 - 2 * u) * 0.3 + u * 0.7         # mostly even, soft at both ends
-    x0 = u * x_end
-    f = shot.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + w, y0 + h))
+    u = u * u * (3 - 2 * u) * 0.6 + u * 0.4         # soft at both ends
+    x, y, w, h = (p + (q - p) * u for p, q in zip(a, b))
+    f = shot.resize((W, H), Image.LANCZOS, box=(x, y, x + w, y + h))
     ff.stdin.write(np.asarray(f, np.uint8).tobytes())
 ff.stdin.close(); ff.wait()
