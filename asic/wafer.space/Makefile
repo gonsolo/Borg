@@ -188,7 +188,8 @@ sim-link: clone-pdk defines ## Borg link pad-level tests at RTL (SLOT=1x1 defaul
 .PHONY: sim-link
 
 sim-link-gl: clone-pdk defines ## Borg link pad-level tests, gate level (after copy-final)
-	cd cocotb; GL=1 PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} SRAM=${SRAM} \
+	cd cocotb; GL=1 PDK_ROOT=${PDK_ROOT} PDK=${PDK} SLOT=${SLOT} PAD=${PAD} SCL=${SCL} \
+	  SRAM=${SRAM} \
 	  $(COCOTB_PY) chip_link_tb.py
 .PHONY: sim-link-gl
 

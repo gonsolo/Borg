@@ -45,12 +45,14 @@ if args.verbose:
                     print(
                         f"{indent}  {name:<28} 0x{base:03X}–0x{end:03X}  {child.size:>3}B × {dim}")
                 else:
-                    print(f"{indent}  {child.inst_name:<28} 0x{child.address_offset:03X}    {child.size:>3}B")
+                    print(f"{indent}  {child.inst_name:<28} 0x{child.address_offset:03X}    "
+                          f"{child.size:>3}B")
                 
                 for field in child.fields():
                     sw = field.get_property('sw')
                     hw = field.get_property('hw')
-                    print(f"{indent}    .{field.inst_name:<24} [{field.high:>2}:{field.low:<2}]  sw={sw} hw={hw}")
+                    print(f"{indent}    .{field.inst_name:<24} [{field.high:>2}:{field.low:<2}]  "
+                          f"sw={sw} hw={hw}")
             elif isinstance(child, (systemrdl.node.AddrmapNode, systemrdl.node.RegfileNode)):
                 print(f"\n{indent}  [{child.inst_name}] @ 0x{child.address_offset:08X}")
                 walk(child, depth+1)

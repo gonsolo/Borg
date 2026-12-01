@@ -65,23 +65,35 @@ help:
 	@echo "make program-hdmi     - build if needed, then load onto the board"
 	@echo "make ddr3             - Chisel -> Verilog -> bitstream (DDR3 write/read-back test)"
 	@echo "make program-ddr3     - build if needed, then load onto the board"
-	@echo "make litedram         - generate the open DDR3 controller (litedram_gen, LiteDram.yml)"
-	@echo "make litedram-sim     - the same on LiteDRAM's DDR3 model, under GpuMemMig (LiteDramSimTests)"
-	@echo "make link             - bitstream: Borg alone, the host's device over USB (borg_ftdi)"
+	@echo "make litedram         - generate the open DDR3 controller (litedram_gen, \
+	LiteDram.yml)"
+	@echo "make litedram-sim     - the same on LiteDRAM's DDR3 model, \
+	under GpuMemMig (LiteDramSimTests)"
+	@echo "make link             - bitstream: Borg alone, \
+	the host's device over USB (borg_ftdi)"
 	@echo "make program-link     - build if needed, then load onto the board"
-	@echo "make vkquake QUAKE=<dir with id1/pak0.pak> [VKQUAKE=<binary>] - e1m1 on the link bitstream"
-	@echo "make linux            - bitstream: Hutt running Linux with Borg (software: make -C ../../software nexys)"
+	@echo "make vkquake QUAKE=<dir with id1/pak0.pak> [VKQUAKE=<binary>] - e1m1 on the link \
+	bitstream"
+	@echo "make linux            - bitstream: Hutt running Linux with Borg (software: make -C \
+	../../software nexys)"
 	@echo "make program-linux    - build if needed, then load onto the board"
-	@echo "make minimal          - Chisel -> Verilog -> bitstream (minimal SoC: CPU + UART + HDMI on DDR3)"
+	@echo "make minimal          - Chisel -> Verilog -> bitstream (minimal SoC: CPU + UART + \
+	HDMI on DDR3)"
 	@echo "make program-minimal  - build if needed, then load onto the board"
-	@echo "make borg             - Chisel -> Verilog -> bitstream (full SoC: CPU + Borg GPU + UART + HDMI on DDR3)"
+	@echo "make borg             - Chisel -> Verilog -> bitstream (full SoC: CPU + Borg GPU + \
+	UART + HDMI on DDR3)"
 	@echo "make program-borg     - build if needed, then load onto the board"
-	@echo "make flash-slow-test  - write a 1 MB test file into flash (bootloader takes ~5-10 s to copy it)"
-	@echo "make flash-uart-hello - write Andreas's uart_hello program into flash (sends 'Z' over UART)"
-	@echo "make flash-sdram-fb   - write Andreas's sdram_fb program into flash (red square on HDMI)"
+	@echo "make flash-slow-test  - write a 1 MB test file into flash (bootloader takes ~5-10 s \
+	to copy it)"
+	@echo "make flash-uart-hello - write Andreas's uart_hello program into flash (sends 'Z' \
+	over UART)"
+	@echo "make flash-sdram-fb   - write Andreas's sdram_fb program into flash (red square on \
+	HDMI)"
 	@echo "make flash-uart-test  - write the UART check into flash (message, ID 'A', DDR3 P/F)"
-	@echo "make flash-firmware   - build Andreas's Borg firmware for $(SOC_MHZ) MHz and write it into flash"
-	@echo "make flash-replay     - build Andreas's replay firmware (one captured vkcube frame, no host) and write it into flash"
+	@echo "make flash-firmware   - build Andreas's Borg firmware for $(SOC_MHZ) MHz and write \
+	it into flash"
+	@echo "make flash-replay     - build Andreas's replay firmware (one captured vkcube frame, \
+	no host) and write it into flash"
 	@echo "make clean            - delete build outputs"
 
 # Regenerate Verilog only when a Chisel file has changed.
@@ -170,7 +182,8 @@ vkquake:
 	$(MAKE) -C host borg_ftdi
 	$(MAKE) -C $(ROOT) mesa/build-borg/build.ninja
 	ninja -C $(ROOT)/mesa/build-borg
-	VK_DRIVER_FILES=$(abspath $(ROOT))/mesa/build-borg/src/borg/vulkan/borg_devenv_icd.x86_64.json \
+	VK_DRIVER_FILES=$(abspath $(ROOT))/mesa/build-borg/src/borg/vulkan/\
+	borg_devenv_icd.x86_64.json \
 	VK_LOADER_LAYERS_DISABLE='~implicit~' SDL_AUDIODRIVER=dummy \
 	BORGVK_HW=1 BORG_HW_RAW=$(abspath host/borg_ftdi) \
 	$(VKQUAKE) -basedir $(abspath $(QUAKE)) -window -width 320 -height 200 \
@@ -210,7 +223,8 @@ program-borg: $(BORG_BIT)
 # Copying 1 MB takes ~5-10 s, so LD6 (bootDone) comes on late only if flash reads work.
 $(BUILD_DIR)/slow_test.bin:
 	mkdir -p $(BUILD_DIR)
-	python3 -c "import struct; fw=bytes([0x6f,0,0,0])+bytes(0x100000-4); open('$@','wb').write(struct.pack('<I',len(fw))+fw)"
+	python3 -c "import struct; fw=bytes([0x6f,0,0,0])+bytes(0x100000-4); \
+	open('$@','wb').write(struct.pack('<I',len(fw))+fw)"
 
 flash-slow-test: $(BUILD_DIR)/slow_test.bin flash.tcl
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log flash.log \
@@ -225,7 +239,8 @@ $(BUILD_DIR)/uart_hello_fw.bin: $(UART_HELLO_SRC)
 	  $(BUILD_DIR)/uart_hello.o
 	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/uart_hello.elf \
 	  $(BUILD_DIR)/uart_hello_raw.bin
-	python3 -c "import struct; d=open('$(BUILD_DIR)/uart_hello_raw.bin','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
+	python3 -c "import struct; d=open('$(BUILD_DIR)/uart_hello_raw.bin','rb').read(); \
+	open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
 flash-uart-hello: $(BUILD_DIR)/uart_hello_fw.bin flash.tcl
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log flash.log \
@@ -239,7 +254,8 @@ $(BUILD_DIR)/sdram_fb_fw.bin: $(SDRAM_FB_SRC)
 	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/sdram_fb.elf \
 	  $(BUILD_DIR)/sdram_fb.o
 	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/sdram_fb.elf $(BUILD_DIR)/sdram_fb_raw.bin
-	python3 -c "import struct; d=open('$(BUILD_DIR)/sdram_fb_raw.bin','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
+	python3 -c "import struct; d=open('$(BUILD_DIR)/sdram_fb_raw.bin','rb').read(); \
+	open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
 flash-sdram-fb: $(BUILD_DIR)/sdram_fb_fw.bin flash.tcl
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log flash.log \
@@ -252,7 +268,8 @@ $(BUILD_DIR)/uart_test_fw.bin: $(UART_TEST_SRC)
 	riscv32-none-elf-ld -melf32lriscv -Ttext=0x0 -o $(BUILD_DIR)/uart_test.elf \
 	  $(BUILD_DIR)/uart_test.o
 	riscv32-none-elf-objcopy -O binary $(BUILD_DIR)/uart_test.elf $(BUILD_DIR)/uart_test_raw.bin
-	python3 -c "import struct; d=open('$(BUILD_DIR)/uart_test_raw.bin','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
+	python3 -c "import struct; d=open('$(BUILD_DIR)/uart_test_raw.bin','rb').read(); \
+	open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
 flash-uart-test: $(BUILD_DIR)/uart_test_fw.bin flash.tcl
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log flash.log \
@@ -268,7 +285,8 @@ $(FIRMWARE_DIR)/kernel.bin:
 # Add the 4-byte size header the bootloader reads first.
 $(BUILD_DIR)/firmware_fw.bin: $(FIRMWARE_DIR)/kernel.bin
 	mkdir -p $(BUILD_DIR)
-	python3 -c "import struct; d=open('$<','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
+	python3 -c "import struct; d=open('$<','rb').read(); \
+	open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
 flash-firmware: $(BUILD_DIR)/firmware_fw.bin flash.tcl
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log flash.log \
@@ -283,7 +301,8 @@ $(FIRMWARE_DIR)/replay.bin:
 
 $(BUILD_DIR)/replay_fw.bin: $(FIRMWARE_DIR)/replay.bin
 	mkdir -p $(BUILD_DIR)
-	python3 -c "import struct; d=open('$<','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
+	python3 -c "import struct; d=open('$<','rb').read(); \
+	open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header')"
 
 flash-replay: $(BUILD_DIR)/replay_fw.bin flash.tcl
 	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log flash.log \
@@ -306,7 +325,8 @@ $(LITEDRAM_SIM_V): LiteDram.yml
 	cd $(BUILD_DIR)/litedram-sim && \
 	  { litedram_gen $(abspath $<) --sim --name litedram_sim --no-compile > gen.log 2>&1 || \
 	    test -f $(abspath $@); }
-	sed -i '1i /* verilator lint_off WIDTHEXPAND */ /* verilator lint_off WIDTHTRUNC */ /* verilator lint_off CASEINCOMPLETE */' $@
+	sed -i '1i /* verilator lint_off WIDTHEXPAND */ /* verilator lint_off WIDTHTRUNC */ '\
+	'/* verilator lint_off CASEINCOMPLETE */' $@
 
 clean:
 	rm -rf $(BUILD_DIR) .verilog_stamp_*

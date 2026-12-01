@@ -9,7 +9,8 @@ t=riscv64gc-unknown-linux-gnu
 : "${RUST_LIB_SRC:?run inside the nix devshell}"
 mkdir -p "$r/std-build/src"
 cd "$r/std-build"
-printf '[package]\nname = "dummy"\nversion = "0.0.0"\nedition = "2021"\n[lib]\npath = "src/lib.rs"\n' > Cargo.toml
+printf '[package]\nname = "dummy"\nversion = "0.0.0"\nedition = "2021"\n'\
+'[lib]\npath = "src/lib.rs"\n' > Cargo.toml
 : > src/lib.rs
 cc=$(command -v riscv64-unknown-linux-gnu-gcc)
 RUSTC_BOOTSTRAP=1 __CARGO_TESTS_ONLY_SRC_ROOT="$RUST_LIB_SRC" \

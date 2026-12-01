@@ -41,7 +41,8 @@ insert("rust/kernel/drm/driver.rs",
        "pub(crate) const FEAT_MODESET: u32 = bindings::drm_driver_feature_DRIVER_MODESET;\n"
        "pub(crate) const FEAT_ATOMIC: u32 = bindings::drm_driver_feature_DRIVER_ATOMIC;\n")
 insert("rust/kernel/drm/driver.rs", "    const FEAT_RENDER: bool = false;\n",
-       "\n    /// Sets the `DRIVER_MODESET` and `DRIVER_ATOMIC` features: the driver has a display\n"
+       "\n    /// Sets the `DRIVER_MODESET` and `DRIVER_ATOMIC` features: "
+       "the driver has a display\n"
        "    /// ([`drm::kms`]).\n"
        "    const FEAT_MODESET: bool = false;\n\n"
        "    /// The fbdev emulation's probe, for a console on the display.\n"
@@ -52,7 +53,8 @@ insert("rust/kernel/drm/driver.rs", "    const FEAT_RENDER: bool = false;\n",
        "        ) -> core::ffi::c_int,\n"
        "    > = None;\n")
 insert("rust/kernel/drm/device.rs",
-       "        if T::FEAT_RENDER {\n            features |= drm::driver::FEAT_RENDER;\n        }\n",
+       "        if T::FEAT_RENDER {\n"
+       "            features |= drm::driver::FEAT_RENDER;\n        }\n",
        "\n        if T::FEAT_MODESET {\n"
        "            features |= drm::driver::FEAT_MODESET | drm::driver::FEAT_ATOMIC;\n        }\n")
 f = f"{src}/rust/kernel/drm/device.rs"

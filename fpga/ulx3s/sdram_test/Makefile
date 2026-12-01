@@ -1,7 +1,8 @@
 all: load
 
 sdram_test.json: sdram_test.v sdram_pnru.v ecp5pll.sv
-	yosys -p "read_verilog -sv ecp5pll.sv; read_verilog sdram_pnru.v sdram_test.v; synth_ecp5 -top sdram_test -json sdram_test.json"
+	yosys -p "read_verilog -sv ecp5pll.sv; read_verilog sdram_pnru.v sdram_test.v; \
+	synth_ecp5 -top sdram_test -json sdram_test.json"
 
 sdram_test.config: sdram_test.json sdram_test.lpf
 	nextpnr-ecp5 --85k --package CABGA381 \

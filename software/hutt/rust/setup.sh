@@ -46,7 +46,8 @@ directory = "$RUST_LIB_SRC/vendor"
 EOT
 
 rm -rf hello/target; mkdir -p hello/src; cp "$here/hello.rs" hello/src/main.rs
-printf '[package]\nname="hello"\nversion="0.1.0"\nedition="2021"\n[profile.release]\nopt-level="s"\npanic="abort"\n' > hello/Cargo.toml
+printf '[package]\nname="hello"\nversion="0.1.0"\nedition="2021"\n'\
+'[profile.release]\nopt-level="s"\npanic="abort"\n' > hello/Cargo.toml
 (cd hello && RUSTC=$out/rustc-w RUSTC_BOOTSTRAP=1 CARGO_TARGET_RV64IMA_HUTT_LINUX_MUSL_LINKER=$cc \
   RUSTFLAGS="-Lnative=$out/lib -Clink-arg=$out/lib/unwind_stub.o" \
   cargo build --release --offline --config ../vendor.toml -Zbuild-std=std,panic_abort \
@@ -60,6 +61,8 @@ cp hello/target/$t/release/deps/*.rlib hello/target/$t/release/deps/*.rmeta \
 for f in "$real"/*; do [ "$(basename "$f")" = lib ] || ln -sf "$f" sysroot/; done
 for f in "$real"/lib/*; do [ "$(basename "$f")" = rustlib ] || ln -sf "$f" sysroot/lib/; done
 for f in "$real"/lib/rustlib/*; do ln -sf "$f" sysroot/lib/rustlib/; done
-printf '#!/bin/sh\nexport RUSTC_BOOTSTRAP=1\nexec %s/bin/rustc -Zunstable-options --sysroot %s/sysroot --target %s/%s.json -Cpanic=abort -Clinker=%s -Lnative=%s/lib -Clink-arg=%s/lib/unwind_stub.o "$@"\n' \
+printf '#!/bin/sh\nexport RUSTC_BOOTSTRAP=1\n'\
+'exec %s/bin/rustc -Zunstable-options --sysroot %s/sysroot --target %s/%s.json -Cpanic=abort '\
+'-Clinker=%s -Lnative=%s/lib -Clink-arg=%s/lib/unwind_stub.o "$@"\n' \
   "$real" "$out" "$out" "$t" "$cc" "$out" "$out" > rustc-cross; chmod +x rustc-cross
 echo "rust cross ready: $out/rustc-cross"

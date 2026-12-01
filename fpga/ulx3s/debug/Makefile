@@ -8,7 +8,8 @@ all: $(TOP).bit
 
 $(TOP).json: $(TOP).v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) $(TOP) ..."
-	yosys -q -p "read_verilog $(TOP).v; synth_ecp5 -top $(TOP) -json $(TOP).json; stat -top $(TOP)"
+	yosys -q -p "read_verilog $(TOP).v; synth_ecp5 -top $(TOP) -json $(TOP).json; \
+	stat -top $(TOP)"
 
 $(TOP).config: $(TOP).json
 	@echo -e "$(BOLD)[PNR]$(RESET) $(TOP) ..."
@@ -59,7 +60,8 @@ bare: bare_spi_test.bit
 
 bare_spi_test.json: bare_spi_test.v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) bare_spi_test ..."
-	yosys -q -p "read_verilog bare_spi_test.v; synth_ecp5 -top bare_spi_test -json bare_spi_test.json"
+	yosys -q -p "read_verilog bare_spi_test.v; \
+	synth_ecp5 -top bare_spi_test -json bare_spi_test.json"
 
 bare_spi_test.config: bare_spi_test.json
 	@echo -e "$(BOLD)[PNR]$(RESET) bare_spi_test ..."
@@ -100,7 +102,8 @@ pin-loopback: pin_loopback_test.bit
 
 pin_loopback_test.json: pin_loopback_test.v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) pin_loopback_test ..."
-	yosys -q -p "read_verilog pin_loopback_test.v; synth_ecp5 -top pin_loopback_test -json pin_loopback_test.json"
+	yosys -q -p "read_verilog pin_loopback_test.v; \
+	synth_ecp5 -top pin_loopback_test -json pin_loopback_test.json"
 
 pin_loopback_test.config: pin_loopback_test.json
 	@echo -e "$(BOLD)[PNR]$(RESET) pin_loopback_test ..."
@@ -121,7 +124,8 @@ load-pin-loopback: pin_loopback_test.bit
 
 pin_loopback_test_v2.json: pin_loopback_test.v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) pin_loopback_test_v2 ..."
-	yosys -q -p "read_verilog pin_loopback_test.v; synth_ecp5 -top pin_loopback_test -json pin_loopback_test_v2.json"
+	yosys -q -p "read_verilog pin_loopback_test.v; \
+	synth_ecp5 -top pin_loopback_test -json pin_loopback_test_v2.json"
 
 pin_loopback_test_v2.config: pin_loopback_test_v2.json
 	@echo -e "$(BOLD)[PNR]$(RESET) pin_loopback_test_v2 ..."
@@ -134,7 +138,8 @@ pin_loopback_test_v2.bit: pin_loopback_test_v2.config
 	ecppack pin_loopback_test_v2.config pin_loopback_test_v2.bit
 
 load-pin-loopback-v2: pin_loopback_test_v2.bit
-	@echo -e "$(BOLD)[LOAD]$(RESET) Loading pin_loopback_test_v2 (swapped GP/GN hypothesis) into SRAM ..."
+	@echo -e "$(BOLD)[LOAD]$(RESET) Loading pin_loopback_test_v2 (swapped GP/GN hypothesis) \
+	into SRAM ..."
 	openFPGALoader -b ulx3s pin_loopback_test_v2.bit
 	@echo -e "  Same jumper, no rewiring. Press btn[0] and check led[0]/led[1] again."
 
@@ -142,7 +147,8 @@ link-loom: link_loom_test.bit
 
 link_loom_test.json: link_loom_test.v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) link_loom_test ..."
-	yosys -q -p "read_verilog link_loom_test.v; synth_ecp5 -top link_loom_test -json link_loom_test.json"
+	yosys -q -p "read_verilog link_loom_test.v; \
+	synth_ecp5 -top link_loom_test -json link_loom_test.json"
 
 link_loom_test.config: link_loom_test.json
 	@echo -e "$(BOLD)[PNR]$(RESET) link_loom_test ..."
@@ -244,7 +250,8 @@ gen-hdmi-test-3pll:
 
 hdmi_test_pattern_3pll.json: gen-hdmi-test-3pll
 	@echo -e "$(BOLD)[SYNTH]$(RESET) hdmi_test_pattern_3pll ..."
-	yosys -q -p "read -sv $$(find $(HDMI_TEST_3PLL_VDIR) -maxdepth 1 -name '*.sv' | tr '\n' ' '); \
+	yosys -q -p "read -sv $$(find $(HDMI_TEST_3PLL_VDIR) -maxdepth 1 -name '*.sv' \
+	               | tr '\n' ' '); \
 	             read_verilog -sv -lib $(CURDIR)/../primitives/ecp5_prims.v; \
 	             synth_ecp5 -top HdmiTestPattern3Pll -json hdmi_test_pattern_3pll.json; \
 	             stat -top HdmiTestPattern3Pll"
@@ -262,7 +269,8 @@ hdmi_test_pattern_3pll.bit: hdmi_test_pattern_3pll.config
 load-hdmi-test-3pll: gen-hdmi-test-3pll hdmi_test_pattern_3pll.bit
 	@echo -e "$(BOLD)[LOAD]$(RESET) Loading hdmi_test_pattern_3pll into SRAM ..."
 	openFPGALoader -b ulx3s hdmi_test_pattern_3pll.bit
-	@echo -e "Expected: LED[7] locked, LED[6] slow blink, LED[5] fast flicker; colour bars on HDMI monitor."
+	@echo -e "Expected: LED[7] locked, LED[6] slow blink, LED[5] fast flicker; \
+	colour bars on HDMI monitor."
 
 flash-hdmi-test-3pll: gen-hdmi-test-3pll hdmi_test_pattern_3pll.bit
 	@echo -e "$(BOLD)[FLASH]$(RESET) Writing hdmi_test_pattern_3pll to onboard flash ..."
@@ -281,7 +289,8 @@ gen-hdmi-sdram-test:
 
 hdmi_sdram_test.json: gen-hdmi-sdram-test
 	@echo -e "$(BOLD)[SYNTH]$(RESET) hdmi_sdram_test ..."
-	yosys -q -p "read -sv $$(find $(HDMI_SDRAM_TEST_VDIR) -maxdepth 1 -name '*.sv' | tr '\n' ' '); \
+	yosys -q -p "read -sv $$(find $(HDMI_SDRAM_TEST_VDIR) -maxdepth 1 -name '*.sv' \
+	               | tr '\n' ' '); \
 	             read_verilog -sv -lib $(CURDIR)/../primitives/ecp5_prims.v; \
 	             synth_ecp5 -top HdmiSdramTest -json hdmi_sdram_test.json; \
 	             stat -top HdmiSdramTest"
@@ -313,7 +322,8 @@ gen-cpu-sdram-hdmi-test:
 
 cpu_sdram_hdmi_test.json: gen-cpu-sdram-hdmi-test
 	@echo -e "$(BOLD)[SYNTH]$(RESET) cpu_sdram_hdmi_test ..."
-	yosys -q -p "read -sv $$(find $(CPU_SDRAM_HDMI_TEST_VDIR) -maxdepth 1 -name '*.sv' | tr '\n' ' '); \
+	yosys -q -p "read -sv $$(find $(CPU_SDRAM_HDMI_TEST_VDIR) -maxdepth 1 -name '*.sv' \
+	               | tr '\n' ' '); \
 	             read_verilog -sv -lib $(CURDIR)/../primitives/ecp5_prims.v; \
 	             synth_ecp5 -abc9 -top CpuSdramHdmiTest -json cpu_sdram_hdmi_test.json; \
 	             stat -top CpuSdramHdmiTest"
@@ -339,7 +349,8 @@ uart-wire-loop: uart_wire_loop.bit
 
 uart_wire_loop.json: uart_wire_loop.v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) uart_wire_loop ..."
-	yosys -q -p "read_verilog uart_wire_loop.v; synth_ecp5 -top uart_wire_loop -json uart_wire_loop.json"
+	yosys -q -p "read_verilog uart_wire_loop.v; \
+	synth_ecp5 -top uart_wire_loop -json uart_wire_loop.json"
 
 uart_wire_loop.config: uart_wire_loop.json
 	@echo -e "$(BOLD)[PNR]$(RESET) uart_wire_loop ..."
@@ -359,7 +370,8 @@ padloop-loom: padloop_loom_test.bit
 
 padloop_loom_test.json: padloop_loom_test.v
 	@echo -e "$(BOLD)[SYNTH]$(RESET) padloop_loom_test ..."
-	yosys -q -p "read_verilog padloop_loom_test.v; synth_ecp5 -top padloop_loom_test -json padloop_loom_test.json"
+	yosys -q -p "read_verilog padloop_loom_test.v; \
+	synth_ecp5 -top padloop_loom_test -json padloop_loom_test.json"
 
 padloop_loom_test.config: padloop_loom_test.json
 	@echo -e "$(BOLD)[PNR]$(RESET) padloop_loom_test ..."

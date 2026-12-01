@@ -210,7 +210,8 @@ class LinkMaster:
                                  self.beats, d, v, p)
             if self.trace == "beats" and (v or _up or _err or self.dn_v):
                 self.log.warning(
-                    "beat %d: dn_d=0x%04x dn_v=%d | up_d=0x%04x v=%d p=%d link_up=%d err=%d cred=%d",
+                    "beat %d: dn_d=0x%04x dn_v=%d | up_d=0x%04x v=%d p=%d link_up=%d "
+                    "err=%d cred=%d",
                     self.beats, self.dn_d, self.dn_v, d, v, p, _up, _err,
                     self._bit(raw, self.lanes.dn_cred))
             # Credit returns are toggle-encoded.

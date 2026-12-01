@@ -106,7 +106,8 @@ linux: $(LINUX_OUT)/.config | rootfs
 
 $(LINUX_OUT)/.config: $(LINUX_DEFCONFIG)
 	@mkdir -p $(LINUX_OUT)
-	sed 's|^CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE="$(abspath $(CURDIR)/../out/software/rootfs)"|' \
+	sed 's|^CONFIG_INITRAMFS_SOURCE=.*|'\
+	'CONFIG_INITRAMFS_SOURCE="$(abspath $(CURDIR)/../out/software/rootfs)"|' \
 	    $(LINUX_DEFCONFIG) > $(LINUX_OUT)/allconfig.frag
 	$(MAKE) -C $(LINUX_SRC) \
 	    ARCH=riscv \
@@ -139,7 +140,9 @@ flash-linux: $(FW_WRAPPED)
 	@echo "[flash-linux] done — attach tio now."
 
 $(FW_WRAPPED): $(FW_PAYLOAD_BIN)
-	@python3 -c "import struct; d=open('$<','rb').read(); open('$@','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> $@')"
+	@python3 -c "import struct; d=open('$<','rb').read(); \
+	open('$@','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> $@')"
 
 $(FW_PAYLOAD_BIN): opensbi
 

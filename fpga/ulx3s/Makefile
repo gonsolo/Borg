@@ -20,7 +20,8 @@ help:
 	@echo ""
 	@echo -e "$(BOLD)Hardware programming:$(RESET)"
 	@echo -e "  flash:\t\tFlash ECP5 bitstream to onboard config flash."
-	@echo -e "  minimal-boot:\t\tBuild + flash a minimal firmware — tests FlashBootLoader (D.3)."
+	@echo -e "  minimal-boot:\t\tBuild + flash a minimal firmware — tests FlashBootLoader \
+	(D.3)."
 	@echo ""
 	@echo -e "$(BOLD)Utilities:$(RESET)"
 	@echo -e "  print_resources:\tCheck LUT, DFF, BRAM usage."
@@ -142,7 +143,9 @@ uart_hello_fw.bin: uart_hello.s
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o uart_hello.o uart_hello.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o uart_hello.elf uart_hello.o
 	riscv64-unknown-elf-objcopy -O binary uart_hello.elf uart_hello_raw.bin
-	@python3 -c "import struct; d=open('uart_hello_raw.bin','rb').read(); open('uart_hello_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> uart_hello_fw.bin')"
+	@python3 -c "import struct; d=open('uart_hello_raw.bin','rb').read(); \
+	open('uart_hello_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> uart_hello_fw.bin')"
 
 flash-uart-hello: uart_hello_fw.bin
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing uart_hello firmware @ 0x400000 ..."
@@ -153,7 +156,9 @@ sdram_fb_fw.bin: sdram_fb.s
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o sdram_fb.o sdram_fb.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o sdram_fb.elf sdram_fb.o
 	riscv64-unknown-elf-objcopy -O binary sdram_fb.elf sdram_fb_raw.bin
-	@python3 -c "import struct; d=open('sdram_fb_raw.bin','rb').read(); open('sdram_fb_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> sdram_fb_fw.bin')"
+	@python3 -c "import struct; d=open('sdram_fb_raw.bin','rb').read(); \
+	open('sdram_fb_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> sdram_fb_fw.bin')"
 
 flash-sdram-fb: sdram_fb_fw.bin
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing sdram_fb firmware @ 0x400000 ..."
@@ -165,7 +170,9 @@ sdram_rw_test_fw.bin: sdram_rw_test.s
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o sdram_rw_test.o sdram_rw_test.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o sdram_rw_test.elf sdram_rw_test.o
 	riscv64-unknown-elf-objcopy -O binary sdram_rw_test.elf sdram_rw_test_raw.bin
-	@python3 -c "import struct; d=open('sdram_rw_test_raw.bin','rb').read(); open('sdram_rw_test_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> sdram_rw_test_fw.bin')"
+	@python3 -c "import struct; d=open('sdram_rw_test_raw.bin','rb').read(); \
+	open('sdram_rw_test_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> sdram_rw_test_fw.bin')"
 
 flash-sdram-rw-test: sdram_rw_test_fw.bin
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing sdram_rw_test firmware @ 0x400000 ..."
@@ -210,10 +217,13 @@ sdram_torture_fw.bin: $(SDRAM_TORTURE_DIR)/sdram_torture.c $(SDRAM_TORTURE_DIR)/
 	riscv64-unknown-elf-ld -T $(SDRAM_TORTURE_DIR)/link.ld -o sdram_torture.elf \
 		start.o trap.o sdram_torture.o
 	riscv64-unknown-elf-objcopy -O binary sdram_torture.elf sdram_torture_raw.bin
-	@python3 -c "import struct; d=open('sdram_torture_raw.bin','rb').read(); open('sdram_torture_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> sdram_torture_fw.bin')"
+	@python3 -c "import struct; d=open('sdram_torture_raw.bin','rb').read(); \
+	open('sdram_torture_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> sdram_torture_fw.bin')"
 
 flash-sdram-torture: sdram_torture_fw.bin
-	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing sdram_torture firmware @ 0x400000 (needs the RV64+CLINT minimal-linux bitstream already loaded) ..."
+	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing sdram_torture firmware @ 0x400000 (needs the \
+	RV64+CLINT minimal-linux bitstream already loaded) ..."
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash -o 0x400000 sdram_torture_fw.bin
 
 hdmi_test_fw.bin: hdmi_test_fb.s
@@ -221,7 +231,9 @@ hdmi_test_fw.bin: hdmi_test_fb.s
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o hdmi_test_fb.o hdmi_test_fb.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o hdmi_test_fb.elf hdmi_test_fb.o
 	riscv64-unknown-elf-objcopy -O binary hdmi_test_fb.elf hdmi_test_raw.bin
-	@python3 -c "import struct; d=open('hdmi_test_raw.bin','rb').read(); open('hdmi_test_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> hdmi_test_fw.bin')"
+	@python3 -c "import struct; d=open('hdmi_test_raw.bin','rb').read(); \
+	open('hdmi_test_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> hdmi_test_fw.bin')"
 
 flash-hdmi-test: hdmi_test_fw.bin
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing hdmi_test firmware @ 0x400000 ..."
@@ -233,11 +245,15 @@ hdmi-test: borg.bit hdmi_test_fw.bin
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash borg.bit
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing hdmi_test firmware @ 0x400000 ..."
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash -o 0x400000 hdmi_test_fw.bin
-	@echo -e "$(BOLD)[DONE]$(RESET) Power-cycle. Expect: red 32x32 overlay on HDMI, 'R' then 'D' on tio."
+	@echo -e "$(BOLD)[DONE]$(RESET) Power-cycle. Expect: red 32x32 overlay on HDMI, \
+	'R' then 'D' on tio."
 
 minimal.bin:
-	@echo -e "$(BOLD)[FW-PACK]$(RESET) Building minimal boot-test firmware (4-byte infinite loop) ..."
-	@python3 -c "import struct; fw=bytes([0x6f,0x00,0x00,0x00]); open('minimal.bin','wb').write(struct.pack('<I',len(fw))+fw); print('  minimal.bin: 8 bytes (4-byte header + JAL x0,0)')"
+	@echo -e "$(BOLD)[FW-PACK]$(RESET) Building minimal boot-test firmware (4-byte infinite \
+	loop) ..."
+	@python3 -c "import struct; fw=bytes([0x6f,0x00,0x00,0x00]); \
+	open('minimal.bin','wb').write(struct.pack('<I',len(fw))+fw); \
+	print('  minimal.bin: 8 bytes (4-byte header + JAL x0,0)')"
 
 minimal-boot: borg.bit minimal.bin
 	@echo -e "$(BOLD)[FLASH]$(RESET) Flashing ECP5 bitstream ..."
@@ -461,7 +477,9 @@ hdmi_tiled_fw.bin: hdmi_tiled_fw.s
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o hdmi_tiled_fw.o hdmi_tiled_fw.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o hdmi_tiled_fw.elf hdmi_tiled_fw.o
 	riscv64-unknown-elf-objcopy -O binary hdmi_tiled_fw.elf hdmi_tiled_fw_raw.bin
-	@python3 -c "import struct; d=open('hdmi_tiled_fw_raw.bin','rb').read(); open('hdmi_tiled_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> hdmi_tiled_fw.bin')"
+	@python3 -c "import struct; d=open('hdmi_tiled_fw_raw.bin','rb').read(); \
+	open('hdmi_tiled_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> hdmi_tiled_fw.bin')"
 
 flash-hdmi-tiled: hdmi_tiled_fw.bin
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing hdmi_tiled firmware @ 0x400000 ..."
@@ -473,14 +491,17 @@ minimal-hdmi: borg-minimal.bit hdmi_tiled_fw.bin
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash borg-minimal.bit
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing hdmi_tiled firmware @ 0x400000 ..."
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash -o 0x400000 hdmi_tiled_fw.bin
-	@echo -e "$(BOLD)[DONE]$(RESET) Power-cycle, connect HDMI. Expect: red 32x32 overlay. Run 'make tio' for 'R' confirmation."
+	@echo -e "$(BOLD)[DONE]$(RESET) Power-cycle, connect HDMI. Expect: red 32x32 overlay. \
+	Run 'make tio' for 'R' confirmation."
 
 hdmi_fill_fw.bin: hdmi_fill_fw.s
 	@echo -e "$(BOLD)[FW]$(RESET) Assembling hdmi_fill_fw.s ..."
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o hdmi_fill_fw.o hdmi_fill_fw.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o hdmi_fill_fw.elf hdmi_fill_fw.o
 	riscv64-unknown-elf-objcopy -O binary hdmi_fill_fw.elf hdmi_fill_fw_raw.bin
-	@python3 -c "import struct; d=open('hdmi_fill_fw_raw.bin','rb').read(); open('hdmi_fill_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> hdmi_fill_fw.bin')"
+	@python3 -c "import struct; d=open('hdmi_fill_fw_raw.bin','rb').read(); \
+	open('hdmi_fill_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> hdmi_fill_fw.bin')"
 
 flash-hdmi-fill: hdmi_fill_fw.bin
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing hdmi_fill firmware @ 0x400000 ..."
@@ -494,14 +515,17 @@ minimal-hdmi-fill: borg-minimal.bit hdmi_fill_fw.bin
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash borg-minimal.bit
 	@echo -e "$(BOLD)[FLASH-FW]$(RESET) Flashing hdmi_fill firmware @ 0x400000 ..."
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash -o 0x400000 hdmi_fill_fw.bin
-	@echo -e "$(BOLD)[DONE]$(RESET) Power-cycle, connect HDMI. Expect: SOLID red 32x32 overlay. Run 'make tio' for 'R' confirmation."
+	@echo -e "$(BOLD)[DONE]$(RESET) Power-cycle, connect HDMI. Expect: SOLID red 32x32 \
+	overlay. Run 'make tio' for 'R' confirmation."
 
 hdmi_halfsplit_fw.bin: hdmi_halfsplit_fw.s
 	@echo -e "$(BOLD)[FW]$(RESET) Assembling hdmi_halfsplit_fw.s ..."
 	riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o hdmi_halfsplit_fw.o hdmi_halfsplit_fw.s
 	riscv64-unknown-elf-ld -melf32lriscv -Ttext=0x0 -o hdmi_halfsplit_fw.elf hdmi_halfsplit_fw.o
 	riscv64-unknown-elf-objcopy -O binary hdmi_halfsplit_fw.elf hdmi_halfsplit_fw_raw.bin
-	@python3 -c "import struct; d=open('hdmi_halfsplit_fw_raw.bin','rb').read(); open('hdmi_halfsplit_fw.bin','wb').write(struct.pack('<I',len(d))+d); print(f'  {len(d)} bytes + header -> hdmi_halfsplit_fw.bin')"
+	@python3 -c "import struct; d=open('hdmi_halfsplit_fw_raw.bin','rb').read(); \
+	open('hdmi_halfsplit_fw.bin','wb').write(struct.pack('<I',len(d))+d); \
+	print(f'  {len(d)} bytes + header -> hdmi_halfsplit_fw.bin')"
 
 # Firmware-only target -- reuses whatever borg-minimal.bit is already
 # flashed (no bitstream rebuild). Exercises the tiled addressing math
@@ -603,7 +627,8 @@ borg-minimal-linux-borg-hdmi.json: .verilog_stamp_ulx3s_minimal_linux_borg_hdmi
 	@echo -e "$(BOLD)[SYNTH]$(RESET) Running Yosys for minimal RV64 SoC + Borg + HDMI ..."
 	yosys -p "read -sv $(MIN_LINUX_BORG_HDMI_SRC_FILES); \
 	           read_verilog -sv -lib $(CURDIR)/primitives/ecp5_prims.v; \
-	           synth_ecp5 -abc9 -top ulx3s_minimal_top -json borg-minimal-linux-borg-hdmi.json; \
+	           synth_ecp5 -abc9 -top ulx3s_minimal_top -json \
+	borg-minimal-linux-borg-hdmi.json; \
 	           stat -top ulx3s_minimal_top" \
 	      -DECP5 -DPURE_RTL -DSYNTH_FPGA -DENABLE_INITIAL_MEM_ \
 	      > yosys-minimal-linux-borg-hdmi.log
@@ -633,7 +658,8 @@ borg-minimal-linux-borg-hdmi.bit: borg-minimal-linux-borg-hdmi.config
 flash-minimal-linux: borg-minimal-linux.bit
 	@echo -e "$(BOLD)[FLASH]$(RESET) Writing minimal RV64 bitstream to onboard flash ..."
 	openFPGALoader -b ulx3s --write-flash --unprotect-flash --skip-reset borg-minimal-linux.bit
-	@echo -e "$(BOLD)[FLASH]$(RESET) Bitstream flashed. Flash firmware @ 0x400000, then: make reset"
+	@echo -e "$(BOLD)[FLASH]$(RESET) Bitstream flashed. Flash firmware @ 0x400000, \
+	then: make reset"
 
 # Catch debug output on the FT231X serial port
 tio:

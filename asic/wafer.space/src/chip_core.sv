@@ -49,7 +49,8 @@ module chip_core #(
     // Main (BorgOnlyMain / BorgOnly1x1Main) for the SLOT you build.
     if (!((NUM_BIDIR_PADS == 46 && NUM_INPUT_PADS == 4) ||
           (NUM_BIDIR_PADS == 40 && NUM_INPUT_PADS == 12))) begin : slot_mismatch
-        $error("chip_core: BorgOnlyTop's lane map supports NUM_BIDIR_PADS/NUM_INPUT_PADS of 46/4 (SLOT=1x0p5) or 40/12 (SLOT=1x1) -- got %0d/%0d.", NUM_BIDIR_PADS, NUM_INPUT_PADS);
+        $error("chip_core: BorgOnlyTop's lane map supports NUM_BIDIR_PADS/NUM_INPUT_PADS of 46/4 \
+(SLOT=1x0p5) or 40/12 (SLOT=1x1) -- got %0d/%0d.", NUM_BIDIR_PADS, NUM_INPUT_PADS);
     end
 
     // Not used: leave input pads with pulls disabled and analog untouched.

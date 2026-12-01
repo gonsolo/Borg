@@ -93,7 +93,8 @@ $(MUSL_INSTALL)/lib/libc.a: $(MUSL_SRC)/config.mak
 $(WRAPPER): $(MUSL_INSTALL)/lib/libc.a $(CRT_LIB) $(LINUX_HDRS)/linux/version.h
 	mkdir -p $(dir $@)
 	@echo '#!/bin/sh' > $@
-	@echo '# Cross-compiler wrapper for Hutt'"'"'s ISA (rv64ima_zicsr_zifencei, lp64 soft-float,' >> $@
+	@echo '# Cross-compiler wrapper for Hutt'"'"'s ISA (rv64ima_zicsr_zifencei, '\
+	'lp64 soft-float,' >> $@
 	@echo '# no compressed instructions) against musl. riscv64-none-elf-gcc was built' >> $@
 	@echo '# with --disable-multilib (one baked-in double-float ABI variant only), so its' >> $@
 	@echo '# startfile/libgcc auto-lookup either fatally rejects this -march/-mabi at' >> $@
@@ -115,11 +116,13 @@ $(WRAPPER): $(MUSL_INSTALL)/lib/libc.a $(CRT_LIB) $(LINUX_HDRS)/linux/version.h
 	@echo 'CRTLIB="$(CRT_LIB)"' >> $@
 	@echo 'KHDRS="$(LINUX_HDRS)"' >> $@
 	@echo 'ARGS="$(ARCH_FLAGS) -nostdinc -isystem $$MUSL/include -isystem $$KHDRS"' >> $@
-	@echo 'n=$$#; i=0; while [ $$i -lt $$n ]; do a="$$1"; shift; case "$$a" in -pthread) ;; *) set -- "$$@" "$$a" ;; esac; i=$$((i+1)); done' >> $@
+	@echo 'n=$$#; i=0; while [ $$i -lt $$n ]; do a="$$1"; shift; case "$$a" in -pthread) ;; '\
+	'*) set -- "$$@" "$$a" ;; esac; i=$$((i+1)); done' >> $@
 	@echo 'for a in "$$@"; do' >> $@
 	@echo '  case "$$a" in' >> $@
 	@echo '    -c|-E|-S|-M|-MM|-r) exec riscv64-none-elf-gcc $$ARGS "$$@" ;;' >> $@
-	@echo '    -Wl,--version) exec riscv64-none-elf-gcc -nostdlib -nostartfiles -Wl,--version ;;' >> $@
+	@echo '    -Wl,--version) exec riscv64-none-elf-gcc '\
+	'-nostdlib -nostartfiles -Wl,--version ;;' >> $@
 	@echo '  esac' >> $@
 	@echo 'done' >> $@
 	@echo 'HAS_O=0' >> $@

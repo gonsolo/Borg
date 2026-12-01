@@ -528,7 +528,10 @@ reg tile_load_reg_t {
             desc = "Load colour (and alpha) from the colour attachment."; } color[1] = 0;
     field { sw = rw; hw = r; desc = "Load depth (D16_UNORM) from FLUSH_ZB_BASE."; } depth[1] = 0;
     field { sw = rw; hw = r; desc = "Load stencil (S8_UINT) from FLUSH_SB_BASE."; } stencil[1] = 0;
-    field { sw = rw; hw = r; desc = "Keep: a tile no triangle of this render reaches is not cleared, loaded or flushed. For a render that continues its attachments (every aspect loads)."; } keep[1] = 0;
+    field { sw = rw; hw = r;
+            desc = "Keep: a tile no triangle of this render reaches is not cleared, loaded or
+                    flushed. For a render that continues its attachments (every aspect loads).";
+    } keep[1] = 0;
     field { sw = rw; hw = na; } RSVD[28] = 0;
 };
 // Stencil attachment: 16 bytes (S8_UINT) per 4x4 tile, flushed after the
@@ -593,7 +596,9 @@ reg draw_cfg_reg_t {
     field { sw = rw; hw = r;
             desc = "Record stride: triangle t's record is at SEQ_SETUP_BASE + (t << shift).";
     } record_shift[4] = 8;
-    field { sw = rw; hw = r; desc = "Points: every triangle has the same Z and W at its corners (the setup ROM's point path)."; } points[1] = 0;
+    field { sw = rw; hw = r;
+            desc = "Points: every triangle has the same Z and W at its corners (the setup ROM's
+                    point path)."; } points[1] = 0;
     field { sw = rw; hw = na; } RSVD[21] = 0;
 };
 reg draw_word_reg_t {
