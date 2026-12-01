@@ -30,6 +30,7 @@ poster: build/poster.pdf
 video: slides $(shell grep -o 'build/vim/[^ ]*\.mp4' video.list)
 	anim/render.sh
 	./coldopen.sh
+	./placement.sh
 	./video.sh
 
 # A camera move over a vim shot, 8 s, from anim/moves.list (anim/vimshots.sh makes the shots).

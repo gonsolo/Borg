@@ -18,6 +18,7 @@ title     -  5
 3         -  4
 anim      build/anim/videos/part1/1080p30/Stack.mp4  34.800000
 shot      build/vim/01_borg.mp4  8
+placement build/placement.mp4  22
 anim      build/anim/videos/part1b/1080p30/Backends.mp4  32.928776
 # 2. What Vulkan 1.0 asks of hardware
 6         -  4
