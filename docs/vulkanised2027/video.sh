@@ -18,8 +18,10 @@ fades() { echo "fade=t=in:d=0.3,fade=t=out:st=$(echo "$1 - 0.3" | bc):d=0.3"; }
 slide() { local p; p=$(page "$1"); pdftoppm -f "$p" -l "$p" -r 240 -png -singlefile \
   build/slides.pdf "$2"; }
 n=0
+music=
 while read -r frame media secs sound <&3; do
   [[ -z $frame || $frame == \#* ]] && continue
+  [[ $frame == music ]] && { music=$media; loud=$secs; bed=$sound; continue; }
   n=$((n + 1)); cut=$out/cut$(printf %03d $n).mp4
   case $media in
     *.m4a|*.wav|*.flac)   # the slide, under its take: half a second before, a second after
@@ -45,7 +47,16 @@ while read -r frame media secs sound <&3; do
   esac
 done 3< video.list
 ls $out/cut*.mp4 | sed 's|^build/video/|file |' > $out/cuts.txt
-ffmpeg -hide_banner -loglevel error -y -f concat -i $out/cuts.txt \
-  -c copy -movflags +faststart build/video.mp4
+ffmpeg -hide_banner -loglevel error -y -f concat -i $out/cuts.txt -c copy $out/cuts.mp4
+if [[ -n $music ]]; then   # full until $loud, down to $bed over 2 s, out over the last 3 s
+  d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $out/cuts.mp4)
+  v="if(lt(t,$loud-1),1,if(lt(t,$loud+1),1-(t-$loud+1)/2*(1-$bed),$bed))"
+  ffmpeg -hide_banner -loglevel error -y -i $out/cuts.mp4 -i "$music" -filter_complex \
+    "[1:a]volume='$v':eval=frame,afade=t=out:st=$(echo "$d - 3" | bc):d=3,apad[m];
+     [0:a][m]amix=inputs=2:duration=first:normalize=0[a]" -map 0:v -map '[a]' -c:v copy \
+    -c:a aac -b:a 192k -movflags +faststart build/video.mp4
+else
+  mv $out/cuts.mp4 build/video.mp4
+fi
 echo "build/video.mp4: $n cuts, $(ffprobe -v error -show_entries format=duration -of csv=p=0 \
   build/video.mp4) s"
