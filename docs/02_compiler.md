@@ -50,17 +50,20 @@ loads sunk to their uses.
 
 ## The modules
 
-| Step | Modules |
-|---|---|
-| Entry, IR | `lib.rs` (vertex and fragment entry), `ir.rs` (`BorgInstr`, `Mnem`, `Program`, the `Comp` alias for a value's component), `state.rs` (`ShaderState`, `Selection`, and `Selector`, selection's own state), `config.rs` (environment, the driver's option word) |
-| Survey | `survey.rs` |
-| Selection | `select.rs`, `isel.rs` (one-opcode ops), `phis.rs` (phi webs), `cf.rs` (control-flow markers) |
-| Constants | `consts.rs` (`Consts`: presets and placeholders) |
-| Outputs | `epilogue.rs` |
-| Optimisation | `pipeline.rs` (the steps and the passes between them), `opt.rs` (dead code, fusion, scheduling), `legalize.rs` |
-| Assembly | `block.rs` (blocks, liveness, next use), `fixed.rs`, `regalloc.rs`, `spill.rs`, `legal.rs`, `emit.rs`, `encode.rs` |
-| Compute | `compute.rs` |
-| Tools | `borgc_cli.c`, `borgc_replay.c`, `borgc_capture.c`, `corpus.rs` |
+- Entry, IR: `lib.rs` (vertex and fragment entry), `ir.rs` (`BorgInstr`, `Mnem`, `Program`, the
+  `Comp` alias for a value's component), `state.rs` (`ShaderState`, `Selection`, and `Selector`,
+  selection's own state), `config.rs` (environment, the driver's option word)
+- Survey: `survey.rs`
+- Selection: `select.rs`, `isel.rs` (one-opcode ops), `phis.rs` (phi webs), `cf.rs` (control-flow
+  markers)
+- Constants: `consts.rs` (`Consts`: presets and placeholders)
+- Outputs: `epilogue.rs`
+- Optimisation: `pipeline.rs` (the steps and the passes between them), `opt.rs` (dead code, fusion,
+  scheduling), `legalize.rs`
+- Assembly: `block.rs` (blocks, liveness, next use), `fixed.rs`, `regalloc.rs`, `spill.rs`,
+  `legal.rs`, `emit.rs`, `encode.rs`
+- Compute: `compute.rs`
+- Tools: `borgc_cli.c`, `borgc_replay.c`, `borgc_capture.c`, `corpus.rs`
 
 ## Registers and constants
 

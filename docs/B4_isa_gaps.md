@@ -13,29 +13,37 @@ error, and the shader renders wrong. That is how the cube lost its texture on 20
 
 ## What exists
 
-| Group | Instructions |
-|---|---|
-| Float | `ADD`, `MUL` (and the FMA path), `FNEG`, `FSTEP`, `FRCP`, `FRSQ`, `FSRGB`, `FMOV`, `I2F`, `F2I`, `F2H`, `H2F` |
-| Integer | `IADD`, `ISUB`, `IMUL`, `ISHL`, `ISHR`, `ISRL`, `IAND`, `IOR`, `IXOR`, `ISLT`, `ISLTU`, `ISEQ` |
-| Quad | `DDX`, `DDY` (fixed: lane1 − lane0, lane2 − lane0) |
-| Memory | `LOAD`, `STORE` (word index from `LS_BASE`), `TEX`/`TEXA`, `TLD` |
-| Control | `BRZ`, `BRNZ`, `JMP`, `EXPUSH`/`EXELSE`/`EXPOP` (predication), `EXANY`, `BARRIER` |
-| Fixed function | `SOUT`, `FATTR`, `ZTEST`, `SMASK`, `ATTIDX` |
+- Float: `ADD`, `MUL` (and the FMA path), `FNEG`, `FSTEP`, `FRCP`, `FRSQ`, `FSRGB`, `FMOV`, `I2F`,
+  `F2I`, `F2H`, `H2F`
+- Integer: `IADD`, `ISUB`, `IMUL`, `ISHL`, `ISHR`, `ISRL`, `IAND`, `IOR`, `IXOR`, `ISLT`, `ISLTU`,
+  `ISEQ`
+- Quad: `DDX`, `DDY` (fixed: lane1 − lane0, lane2 − lane0)
+- Memory: `LOAD`, `STORE` (word index from `LS_BASE`), `TEX`/`TEXA`, `TLD`
+- Control: `BRZ`, `BRNZ`, `JMP`, `EXPUSH`/`EXELSE`/`EXPOP` (predication), `EXANY`, `BARRIER`
+- Fixed function: `SOUT`, `FATTR`, `ZTEST`, `SMASK`, `ATTIDX`
 
 `FSTEP(x)` is 1.0 when x > 0 and 0.0 when x is negative or zero (`computeFstep` in
 `BorgLane.scala`).
 
 ## Gaps, most used first
 
-| Missing | What a shader needs it for | What `borgc` does today |
-|---|---|---|
-| `pow`, `log2`, `exp2` | `pow`, `exp`, `log`, gamma, lighting models | Nothing, except the sRGB idiom below. Any other `fpow` is skipped silently. |
-| Float compare, min/max, select | `<`, `max`, `min`, `clamp`, `mix`, `? :` | `FSTEP` + `FMUL` for `max`; select as `else + cond·(then − else)`; comparisons must yield exactly 0.0/1.0 |
-| `floor`, `fract`, `ceil`, `round`, `abs`, `sign` | tiling, wrap modes, noise | not compiled *(to verify per op)*; `F2I` truncates |
-| `sqrt` | normalise, length | `x·rsq(x)` is wrong at 0 *(to verify what is emitted)* |
-| `sin`, `cos`, `tan` and inverses | animation, procedural shading | not compiled |
-| Immediates, zero register | every constant | constants live in DMA'd window words (`u20–u31` fragment, `u25–u31` vertex); a zero is built as `FSTEP(FNEG(r30))` for the texture control word |
-| `FSUB`, `FDIV` | arithmetic | `FNEG` + `ADD`; `FRCP` + `MUL` |
+- `pow`, `log2`, `exp2` — What a shader needs it for: `pow`, `exp`, `log`, gamma, lighting models;
+  What `borgc` does today: Nothing, except the sRGB idiom below. Any other `fpow` is skipped
+  silently.
+- Float compare, min/max, select — What a shader needs it for: `<`, `max`, `min`, `clamp`, `mix`,
+  `? :`; What `borgc` does today: `FSTEP` + `FMUL` for `max`; select as `else + cond·(then − else)`;
+  comparisons must yield exactly 0.0/1.0
+- `floor`, `fract`, `ceil`, `round`, `abs`, `sign` — What a shader needs it for: tiling, wrap modes,
+  noise; What `borgc` does today: not compiled *(to verify per op)*; `F2I` truncates
+- `sqrt` — What a shader needs it for: normalise, length; What `borgc` does today: `x·rsq(x)` is
+  wrong at 0 *(to verify what is emitted)*
+- `sin`, `cos`, `tan` and inverses — What a shader needs it for: animation, procedural shading; What
+  `borgc` does today: not compiled
+- Immediates, zero register — What a shader needs it for: every constant; What `borgc` does today:
+  constants live in DMA'd window words (`u20–u31` fragment, `u25–u31` vertex); a zero is built as
+  `FSTEP(FNEG(r30))` for the texture control word
+- `FSUB`, `FDIV` — What a shader needs it for: arithmetic; What `borgc` does today: `FNEG` + `ADD`;
+  `FRCP` + `MUL`
 
 ## Semantics that differ from float code
 

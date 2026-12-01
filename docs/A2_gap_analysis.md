@@ -44,13 +44,12 @@ Firmware-only (no hardware changes):
 
 Architectural gaps (need hardware or major rework):
 
-| Feature | Challenge |
-|---|---|
-| Performance | Showstopper — 32×32 × 2 tri takes ~60s; SuperTuxKart needs 1080p × 100k+ tri at 60fps. Gap: ~10⁹× |
-| Bilinear filtering | 4 texel reads + 3 lerps per pixel |
-| Alpha blending | Read-modify-write framebuffer + sort order |
-| Skinned animation | Bone matrix palette per vertex |
-| Real-time display | Need VGA/SPI LCD output instead of DRAM dump |
+- Performance: Showstopper — 32×32 × 2 tri takes ~60s; SuperTuxKart needs 1080p × 100k+ tri at
+  60fps. Gap: ~10⁹×
+- Bilinear filtering: 4 texel reads + 3 lerps per pixel
+- Alpha blending: Read-modify-write framebuffer + sort order
+- Skinned animation: Bone matrix palette per vertex
+- Real-time display: Need VGA/SPI LCD output instead of DRAM dump
 
 ## "No Graphics API" Gap Analysis
 
@@ -70,15 +69,14 @@ Where Borg already aligns:
 
 Gaps relative to the idealized hardware:
 
-| Feature | Gap |
-|---|---|
-| 64-bit GPU pointers | Borg has no pointer model — shaders read only from registers loaded by firmware |
-| Bindless texture heap | No texture hardware — sampling is firmware-driven from DRAM |
-| Compute shader dispatch | No general compute — shader core is rasterization-only |
-| Barriers / fences | Not needed yet — single-threaded firmware serializes everything |
-| Command buffers | No concept — firmware issues MMIO writes directly |
-| Mesh shaders / GPU-driven rendering | No programmable geometry stage |
-| Wide SIMD execution | Single-lane FP16 ALU, no wavefront/warp parallelism |
+- 64-bit GPU pointers: Borg has no pointer model — shaders read only from registers loaded by
+  firmware
+- Bindless texture heap: No texture hardware — sampling is firmware-driven from DRAM
+- Compute shader dispatch: No general compute — shader core is rasterization-only
+- Barriers / fences: Not needed yet — single-threaded firmware serializes everything
+- Command buffers: No concept — firmware issues MMIO writes directly
+- Mesh shaders / GPU-driven rendering: No programmable geometry stage
+- Wide SIMD execution: Single-lane FP16 ALU, no wavefront/warp parallelism
 
 Borg validates Aaltonen's thesis from the opposite direction: by starting from
 bare metal and building upward, it shows that textured, z-buffered triangle
@@ -117,15 +115,14 @@ differences Borg doesn't have.
 
 **Omit entirely** — complexity that Aaltonen explicitly argues against:
 
-| Vulkan Feature | Rationale |
-|---|---|
-| Descriptor indexing / bindless descriptors | Borg has no descriptor model — registers are already "bindless" |
-| Pipeline cache / `VkPipelineCache` | No PSO — shader compilation is a trivial SPIR-B translation |
-| Geometry / tessellation shaders | Aaltonen calls these "failed experiments" |
-| Sparse resources / sparse binding | No virtual memory, no page tables |
-| `VK_KHR_ray_tracing_pipeline` | No ray-tracing hardware |
-| Subpass dependencies | Single render target, single pass — not applicable |
-| Multiple `VkPhysicalDevice` | One GPU, one device |
+- Descriptor indexing / bindless descriptors: Borg has no descriptor model — registers are already
+  "bindless"
+- Pipeline cache / `VkPipelineCache`: No PSO — shader compilation is a trivial SPIR-B translation
+- Geometry / tessellation shaders: Aaltonen calls these "failed experiments"
+- Sparse resources / sparse binding: No virtual memory, no page tables
+- `VK_KHR_ray_tracing_pipeline`: No ray-tracing hardware
+- Subpass dependencies: Single render target, single pass — not applicable
+- Multiple `VkPhysicalDevice`: One GPU, one device
 
 The result: a Vulkan ICD that is closer to Aaltonen's 150-line prototype API
 than to a full Vulkan 1.0 implementation. Mesa's `vk_device` and `vk_meta`

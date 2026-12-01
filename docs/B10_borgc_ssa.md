@@ -48,16 +48,23 @@ diverges.
 
 ## Design
 
-| Piece | What |
-|---|---|
-| IR | `Program { blocks: Vec<Block> }`, a `Block` holds instructions, its logical and linear successors and predecessors, and its mask nesting. Instructions keep `BorgInstr`'s shape; a value is defined once. |
-| Phis | `Mnem::Phi` with one source per logical predecessor, at the top of a block. |
-| Entry | `nir_convert_from_ssa` goes; selection maps NIR blocks to `Block`s and NIR phis to `Phi`s (as NAK's `from_nir.rs`). |
-| Passes | DCE, constant facts (`bits_of`), the address folds, `fuse_fmadd`, TEX address forming become per-value: a fact about a value holds wherever the value is used. Use-def chains replace rescans. |
-| Scheduling | within a block, by pressure and (B9) by distance to the first use |
-| Out of SSA | before allocation: each phi becomes parallel copies at the end of its predecessors, inside their mask region, so only the lanes that took that edge copy; copies of a cycle get a temporary (the swap problem). Values whose live ranges do not interfere on the linear CFG are coalesced into one register first, so most phis cost nothing. |
-| Allocation | liveness on the linear CFG; `extend_for_loops` becomes the general rule rather than a special case. The spilling allocator (item 2) replaces the recompiles on top of this. |
-| Emission | blocks in linear order; branches and labels from the linear successors. |
+- IR: `Program { blocks: Vec<Block> }`, a `Block` holds instructions, its logical and linear
+  successors and predecessors, and its mask nesting. Instructions keep `BorgInstr`'s shape; a value
+  is defined once.
+- Phis: `Mnem::Phi` with one source per logical predecessor, at the top of a block.
+- Entry: `nir_convert_from_ssa` goes; selection maps NIR blocks to `Block`s and NIR phis to `Phi`s
+  (as NAK's `from_nir.rs`).
+- Passes: DCE, constant facts (`bits_of`), the address folds, `fuse_fmadd`, TEX address forming
+  become per-value: a fact about a value holds wherever the value is used. Use-def chains replace
+  rescans.
+- Scheduling: within a block, by pressure and (B9) by distance to the first use
+- Out of SSA: before allocation: each phi becomes parallel copies at the end of its predecessors,
+  inside their mask region, so only the lanes that took that edge copy; copies of a cycle get a
+  temporary (the swap problem). Values whose live ranges do not interfere on the linear CFG are
+  coalesced into one register first, so most phis cost nothing.
+- Allocation: liveness on the linear CFG; `extend_for_loops` becomes the general rule rather than a
+  special case. The spilling allocator (item 2) replaces the recompiles on top of this.
+- Emission: blocks in linear order; branches and labels from the linear successors.
 
 Constraints that stay explicit, for the legalization pass (item 1): the TEX result block
 (r20-r23), consecutive FATTR results, register-only operands of RISC-V forms, the uniform CSR

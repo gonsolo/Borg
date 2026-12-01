@@ -4,17 +4,23 @@ The ways Borg runs under Mesa, from all-simulated to all-hardware. Each mode put
 pieces, borgvk (Mesa), the Borg DRM driver, Linux and the GPU, in different places. Status as
 of 2026-11-05.
 
-| # | Mesa and the driver | GPU | Link | Status |
-|---|---|---|---|---|
-| 1 | host Mesa, no kernel driver | `direct_sim` (Arcilator) | pipe | works: CTS, corpus, vkcube golden |
-| 2 | host Mesa, no kernel driver | `direct_sim_v` (Verilator) | pipe | works: slower, the one with `BORG_TRACE` printfs |
-| 3 | User Mode Linux: Mesa, DRM driver | `direct_sim` | register region forwarded (`logic_iomem`) | planned |
-| 4 | User Mode Linux: Mesa, DRM driver | `direct_sim_v` | as 3 | planned, free with 3 |
-| 7 | Linux on Hutt: Mesa, DRM driver | ULX3S | on chip | worked 2026-10-06; RV64 with Sv39 no longer fits next to the FP32 Borg on the ECP5-85K |
-| 8 | host Mesa | ULX3S, Borg only | USB UART | needs a link (the serial path went 2026-11-04) |
-| 10 | host Mesa | NiteFury II, Borg only | PCIe | planned |
-| 11 | host Linux: DRM driver as a PCIe driver, host Mesa | NiteFury II, Borg only | PCIe | planned |
-| 12 | Linux on Hutt: Mesa, DRM driver | NiteFury II | on chip | planned; no display, frames read back over PCIe |
+- 1: host Mesa, no kernel driver; GPU: `direct_sim` (Arcilator); Link: pipe; Status: works: CTS,
+  corpus, vkcube golden
+- 2: host Mesa, no kernel driver; GPU: `direct_sim_v` (Verilator); Link: pipe; Status: works:
+  slower, the one with `BORG_TRACE` printfs
+- 3: User Mode Linux: Mesa, DRM driver; GPU: `direct_sim`; Link: register region forwarded
+  (`logic_iomem`); Status: planned
+- 4: User Mode Linux: Mesa, DRM driver; GPU: `direct_sim_v`; Link: as 3; Status: planned, free with
+  3
+- 7: Linux on Hutt: Mesa, DRM driver; GPU: ULX3S; Link: on chip; Status: worked 2026-10-06; RV64
+  with Sv39 no longer fits next to the FP32 Borg on the ECP5-85K
+- 8: host Mesa; GPU: ULX3S, Borg only; Link: USB UART; Status: needs a link (the serial path went
+  2026-11-04)
+- 10: host Mesa; GPU: NiteFury II, Borg only; Link: PCIe; Status: planned
+- 11: host Linux: DRM driver as a PCIe driver, host Mesa; GPU: NiteFury II, Borg only; Link: PCIe;
+  Status: planned
+- 12: Linux on Hutt: Mesa, DRM driver; GPU: NiteFury II; Link: on chip; Status: planned; no display,
+  frames read back over PCIe
 
 The two simulators run the same Chisel; `direct_sim` and `direct_sim_v` speak one protocol
 (register writes, reads and polls, memory writes and reads, start), so a mode built for one runs

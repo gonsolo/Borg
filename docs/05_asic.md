@@ -88,7 +88,7 @@ checking:
 | check | result |
 |---|---|
 | Global routing | 0 congestion, 0 NDR strips, demand 1,478,023 (best of every variant tried) |
-| Detailed routing | **0 violations** (trajectory: 150,111 → 61,903 → 56,321 → 5,470 → ⋯ → 0 over 13 iterations) |
+| Detailed routing | **0 violations** (150,111 → 61,903 → 56,321 → 5,470 → ⋯ → 0 in 13 iterations) |
 | Magic DRC | **0 violations** |
 | KLayout DRC | **0 violations** |
 | Magic ↔ KLayout GDS XOR | match |

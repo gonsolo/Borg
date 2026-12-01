@@ -18,17 +18,16 @@ active FPGA target is ULX3S (Lattice ECP5-85K) with ~84k LUTs. Numbers below are
 
 ## BRAM vs SPRAM
 
-|  | BRAM (EBR) | SPRAM |
-|---|---|---|
-| Full name | Embedded Block RAM | Single-Port RAM |
-| Count | 30 | 4 |
-| Size each | 4 Kbit (256×16 or 512×8) | 256 Kbit (16K×16) |
-| Total | 120 Kbit (15 KB) | 1024 Kbit (128 KB) |
-| Ports | Dual (1R + 1W simultaneous) | Single (read OR write per cycle) |
-| Init values | Yes (preloaded at config time) | No (undefined at power-on) |
-| Latency | 1 cycle | 1 cycle |
-| Chisel | `SyncReadMem` → Yosys infers automatically | Needs explicit `SB_SPRAM256KA` blackbox (iCE40 only; not valid on ECP5 or IHP ASIC) |
-| Best for | Register files, FIFOs, small ROMs | Runtime caches, DMA buffers |
+- Full name: BRAM (EBR) Embedded Block RAM; SPRAM Single-Port RAM
+- Count: BRAM (EBR) 30; SPRAM 4
+- Size each: BRAM (EBR) 4 Kbit (256×16 or 512×8); SPRAM 256 Kbit (16K×16)
+- Total: BRAM (EBR) 120 Kbit (15 KB); SPRAM 1024 Kbit (128 KB)
+- Ports: BRAM (EBR) Dual (1R + 1W simultaneous); SPRAM Single (read OR write per cycle)
+- Init values: BRAM (EBR) Yes (preloaded at config time); SPRAM No (undefined at power-on)
+- Latency: BRAM (EBR) 1 cycle; SPRAM 1 cycle
+- Chisel: BRAM (EBR) `SyncReadMem` → Yosys infers automatically; SPRAM Needs explicit
+  `SB_SPRAM256KA` blackbox (iCE40 only; not valid on ECP5 or IHP ASIC)
+- Best for: BRAM (EBR) Register files, FIFOs, small ROMs; SPRAM Runtime caches, DMA buffers
 
 ## Current BRAM Allocation (10/30 used)
 
@@ -78,10 +77,9 @@ Phase 5 is explicitly "only makes sense on a larger tile or ASIC."
 
 ## Design Rules
 
-| Rule | Rationale |
-|---|---|
-| No `VecInit` ROMs > 16 entries | Use BRAM instead; saves ~4 LUTs per entry |
-| Store FIFOs/buffers in BRAM | 20 EBRs free; each saves 64–256 FFs |
-| Use SPRAM for runtime caches | 128 KB free; texture/DMA natural fit |
-| Use DSP for multiplies | 7 DSPs free; each saves ~100 LUTs |
-| Monitor packed LCs after every step | `cd fpga/ulx3s && make` (ECP5 target; iCE40 `borg.asc` no longer exists) |
+- No `VecInit` ROMs > 16 entries: Use BRAM instead; saves ~4 LUTs per entry
+- Store FIFOs/buffers in BRAM: 20 EBRs free; each saves 64–256 FFs
+- Use SPRAM for runtime caches: 128 KB free; texture/DMA natural fit
+- Use DSP for multiplies: 7 DSPs free; each saves ~100 LUTs
+- Monitor packed LCs after every step: `cd fpga/ulx3s && make` (ECP5 target; iCE40 `borg.asc` no
+  longer exists)

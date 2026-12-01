@@ -321,18 +321,21 @@ descriptor layouts and an example.
 
 ## Where each contract is tested
 
-| Contract | Test |
-|---|---|
-| TEX descriptors, formats, LOD | `BorgSamplerTests`, `BorgDrawQuadTests.render_to_texture_and_sample_it` |
-| borgc TEXD encoding | `encode.rs` test `texd_is_custom_1_r4_with_the_descriptor_address_in_rs3` |
-| ZTEST stall, no register write | `BorgCoreTestsC.ztest_stalls_until_done_and_writes_no_register` |
-| Helper-lane store suppression | `BorgCoreTestsC.helper_lane_stores_are_suppressed_loads_are_not` |
-| ZTEST pass/fail/discard/stencil | `BorgShaderDispatcherZTestTests` (7 tests, incl. 4× per-sample) |
-| ZTEST end to end | `BorgSequencerTests` scenario `ztest_suppresses_stores_of_hidden_fragments` |
-| RGBA8/BGRA8 flush, depth per tile | `BorgTileFlusherTests`, scenario `sequencer_rgba8_and_depth_advance_per_tile` |
-| Compute ABI, BARRIER, atomics | `BorgComputeTests` |
-| Occlusion count, triangle window | `BorgShaderDispatcherZTestTests` (count per test site), scenario `occlusion_query_counts_the_samples_of_the_triangle_window` |
-| Attachment load, stencil store | `BorgTileLoaderTests` (3), `BorgTileFlusherTests` stencil burst, scenario `attachments_store_and_load_across_renders` |
-| EXANY divergent loop | `BorgCoreTestsD.exany_implements_a_genuinely_divergent_loop` |
-| Programs longer than IMEM | `BorgCoreTestsC.icache_*` (5 tests, 64-, 72- and 512-word IMEM) |
-| Long shader through DMA preload | `BorgSequencerTests` scenario `icache_runs_a_fragment_shader_longer_than_imem` |
+- TEX descriptors, formats, LOD: `BorgSamplerTests`,
+  `BorgDrawQuadTests.render_to_texture_and_sample_it`
+- borgc TEXD encoding: `encode.rs` test `texd_is_custom_1_r4_with_the_descriptor_address_in_rs3`
+- ZTEST stall, no register write: `BorgCoreTestsC.ztest_stalls_until_done_and_writes_no_register`
+- Helper-lane store suppression: `BorgCoreTestsC.helper_lane_stores_are_suppressed_loads_are_not`
+- ZTEST pass/fail/discard/stencil: `BorgShaderDispatcherZTestTests` (7 tests, incl. 4× per-sample)
+- ZTEST end to end: `BorgSequencerTests` scenario `ztest_suppresses_stores_of_hidden_fragments`
+- RGBA8/BGRA8 flush, depth per tile: `BorgTileFlusherTests`, scenario
+  `sequencer_rgba8_and_depth_advance_per_tile`
+- Compute ABI, BARRIER, atomics: `BorgComputeTests`
+- Occlusion count, triangle window: `BorgShaderDispatcherZTestTests` (count per test site), scenario
+  `occlusion_query_counts_the_samples_of_the_triangle_window`
+- Attachment load, stencil store: `BorgTileLoaderTests` (3), `BorgTileFlusherTests` stencil burst,
+  scenario `attachments_store_and_load_across_renders`
+- EXANY divergent loop: `BorgCoreTestsD.exany_implements_a_genuinely_divergent_loop`
+- Programs longer than IMEM: `BorgCoreTestsC.icache_*` (5 tests, 64-, 72- and 512-word IMEM)
+- Long shader through DMA preload: `BorgSequencerTests` scenario
+  `icache_runs_a_fragment_shader_longer_than_imem`

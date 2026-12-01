@@ -751,10 +751,10 @@ Gate: `m test-all` 12/12 green; both triangles pixel-perfect (max_diff=0). ✅
 
 Define the two new regions that live after the existing framebuffer:
 
-| Region | Entry size | Total (runtime) | Notes |
-|---|---|---|---|
-| Per-tile bin lists | **2 B** (`uint16_t` index) | `numTiles × SEQ_MAX_TRI × 2` | triangle indices; fixed-size rows |
-| Per-triangle setup store | 64 B | `SEQ_MAX_TRI × 64` | precomputed edge equations (u0–u11, 24 B) + 40 B reserved for future fields |
+- Per-tile bin lists: Entry size **2 B** (`uint16_t` index), Total (runtime)
+  `numTiles × SEQ_MAX_TRI × 2`; triangle indices; fixed-size rows
+- Per-triangle setup store: Entry size 64 B, Total (runtime) `SEQ_MAX_TRI × 64`; precomputed edge
+  equations (u0–u11, 24 B) + 40 B reserved for future fields
 
 > **Scalability notes (applied before hardware):**
 >
@@ -1184,12 +1184,12 @@ No host PC required after flashing the bitstream.
 
 ### Development Platform Strategy
 
-| Phase | Platform | Reason |
-|---|---|---|
-| Phase 2 (Steps 21–27) | **ULX3S** (ECP5-85K) | pico-ice removed 2026-06-16; ULX3S is sole active FPGA target |
-| Phase 3 (Steps 28–31) | **ULX3S** (ECP5-85K) | Full design with GPU enabled |
-| Phase 4–5 (Steps 32–41) | **ULX3S** or **Nitefury II** (Artix-7) | FP32 GPU, Vulkan conformance, DDR3/PCIe |
-| Tapeout | **Tiny Tapeout** (IHP SG13G2, 32 tiles) | Full SoC fits in ~14 tiles |
+- Phase 2 (Steps 21–27): **ULX3S** (ECP5-85K). pico-ice removed 2026-06-16; ULX3S is sole active
+  FPGA target
+- Phase 3 (Steps 28–31): **ULX3S** (ECP5-85K). Full design with GPU enabled
+- Phase 4–5 (Steps 32–41): **ULX3S** or **Nitefury II** (Artix-7). FP32 GPU, Vulkan conformance,
+  DDR3/PCIe
+- Tapeout: **Tiny Tapeout** (IHP SG13G2, 32 tiles). Full SoC fits in ~14 tiles
 
 | Resource | pico-ice | ULX3S (ECP5-85K) | Nitefury II (XC7A200T) | TT (32 tiles, IHP) |
 | --- | --- | --- | --- | --- |

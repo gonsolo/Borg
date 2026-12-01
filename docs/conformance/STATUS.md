@@ -20,11 +20,19 @@ This is **not** a Khronos conformance submission.
 Results are labelled with the tier they were measured on; a number from one tier says nothing about
 another.
 
-| Tier | Setup | Proves | Does not prove | Status |
-|---|---|---|---|---|
-| 1 | Host: `deqp-vk`, borgvk and the DRM shim on x86, Borg RTL in `direct_sim` (arcilator) | Vulkan driver and Borg hardware design, full CTS | The kernel driver, Hutt, the board's memory | **All results in this document** |
-| 2 | **Removed 2026-11-17** (Linux on the Nexys Video replaces it). QEMU rv64: Linux with the Rust DRM driver, borgvk built for rv64, QEMU's CPU instead of Hutt (`info` only so far) | The shipped kernel driver (GEM, whitelist, mmap) | Hutt timing, FPGA specifics | Driver tests in QEMU exist for the whitelist; the GEM allocator (`GEM_CREATE`, `GEM_MMAP`) is implemented since 2026-10-08 (`../B5_gpu_memory.md`). Running the CTS through the real driver needs a QEMU-to-`direct_sim` bridge, not planned |
-| 3 | ULX3S: Hutt, Linux, Rust DRM driver, borgvk, Borg | The whole stack on real hardware | Most CTS groups: `deqp-vk` is about 100 MB, the board has 13.7 MB free | `vkcube` renders (`../evidence/`); a short list of small test programs is planned, not a CTS run |
+- Tier 1 — Setup: Host: `deqp-vk`, borgvk and the DRM shim on x86, Borg RTL in `direct_sim`
+  (arcilator); Proves: Vulkan driver and Borg hardware design, full CTS; Does not prove: The kernel
+  driver, Hutt, the board's memory; Status: **All results in this document**
+- Tier 2 — Setup: **Removed 2026-11-17** (Linux on the Nexys Video replaces it). QEMU rv64: Linux
+  with the Rust DRM driver, borgvk built for rv64, QEMU's CPU instead of Hutt (`info` only so far);
+  Proves: The shipped kernel driver (GEM, whitelist, mmap); Does not prove: Hutt timing, FPGA
+  specifics; Status: Driver tests in QEMU exist for the whitelist; the GEM allocator (`GEM_CREATE`,
+  `GEM_MMAP`) is implemented since 2026-10-08 (`../B5_gpu_memory.md`). Running the CTS through the
+  real driver needs a QEMU-to-`direct_sim` bridge, not planned
+- Tier 3 — Setup: ULX3S: Hutt, Linux, Rust DRM driver, borgvk, Borg; Proves: The whole stack on real
+  hardware; Does not prove: Most CTS groups: `deqp-vk` is about 100 MB, the board has 13.7 MB free;
+  Status: `vkcube` renders (`../evidence/`); a short list of small test programs is planned, not a
+  CTS run
 
 Order of work: tier 1 for all groups, the GEM allocator with its QEMU tests and shim parity
 alongside the `memory.*` items, then tier 3 as a smoke subset.
@@ -36,19 +44,30 @@ Every row is a run of that group alone with its own command; no mustpass filter 
 earlier all-groups table (6.6% Pass) was measured in a broken environment and is withdrawn. Groups
 not listed have **not been rerun**; that is not a result.
 
-| Group | Cases | T1 Pass | T1 NotSupp | T1 Fail | Note |
-|---|--:|--:|--:|--:|---|
-| api (mustpass 1.0.2.6) | 278,342 | 64,866 | 213,472 | 0 | 4 QualityWarning |
-| info | 21 | 18 | 3 | 0 |  |
-| memory.allocation | 202 | 202 | 0 | 0 |  |
-| memory.mapping | 4,466 | 811 | 3,655 | 0 |  |
-| pipeline.monolithic.sampler.view_type (1d, 2d) | 21,286 | 3,170 | 18,116 | 0 | after the stencil/alpha fix, whole subgroup |
-| pipeline.monolithic.sampler (unnormalized 1d/2d, separate_stencil_usage, exact_sampling, max_sampler_lod_bias) | 6,465 | 1,155 | 5,310 | 0 | the 268 earlier failures rerun: all Pass |
-| pipeline.monolithic.sampler.border_swizzle | 105,600 | 14,370 | 91,230 | 0 | all 88 formats, run in batches between fixes, not in one run |
-| pipeline.monolithic.sampler (array, 3D, cube sample) | 240 | 215 | 25 | 0 | sample, not the whole group |
-| pipeline.monolithic.sampler, regression set (rerun 2026-10-10) | 27,033 | 4,003 | 23,030 | 0 | view_type 1d, 2d (normalized and unnormalized) and separate_stencil_usage in one run, after all later changes |
-| pipeline.monolithic.depth | 8,521 | 2,699 | 5,822 | 0 | whole subgroup, one run; lines are drawn as quads |
-| pipeline.monolithic, tree order excluding sampler and depth (first 121,750 of 274,810) | 121,750 | 10,305 | 111,171 | 270 deferred | overnight 2026-10-11; open: RGBA16F blend (100), image cube npot (83+), descriptor_limits (30), dynamic_offset.combined_descriptors (18), framebuffer_attachment (34), empty_fs (5); sampler, depth and all 10,305 passes rerun at the end: no regression |
+- api (mustpass 1.0.2.6): Cases 278,342, T1 Pass 64,866, T1 NotSupp 213,472, T1 Fail 0; 4
+  QualityWarning
+- info: Cases 21, T1 Pass 18, T1 NotSupp 3, T1 Fail 0
+- memory.allocation: Cases 202, T1 Pass 202, T1 NotSupp 0, T1 Fail 0
+- memory.mapping: Cases 4,466, T1 Pass 811, T1 NotSupp 3,655, T1 Fail 0
+- pipeline.monolithic.sampler.view_type (1d, 2d): Cases 21,286, T1 Pass 3,170, T1 NotSupp 18,116, T1
+  Fail 0; after the stencil/alpha fix, whole subgroup
+- pipeline.monolithic.sampler (unnormalized 1d/2d, separate_stencil_usage, exact_sampling,
+  max_sampler_lod_bias): Cases 6,465, T1 Pass 1,155, T1 NotSupp 5,310, T1 Fail 0; the 268 earlier
+  failures rerun: all Pass
+- pipeline.monolithic.sampler.border_swizzle: Cases 105,600, T1 Pass 14,370, T1 NotSupp 91,230, T1
+  Fail 0; all 88 formats, run in batches between fixes, not in one run
+- pipeline.monolithic.sampler (array, 3D, cube sample): Cases 240, T1 Pass 215, T1 NotSupp 25, T1
+  Fail 0; sample, not the whole group
+- pipeline.monolithic.sampler, regression set (rerun 2026-10-10): Cases 27,033, T1 Pass 4,003, T1
+  NotSupp 23,030, T1 Fail 0; view_type 1d, 2d (normalized and unnormalized) and
+  separate_stencil_usage in one run, after all later changes
+- pipeline.monolithic.depth: Cases 8,521, T1 Pass 2,699, T1 NotSupp 5,822, T1 Fail 0; whole
+  subgroup, one run; lines are drawn as quads
+- pipeline.monolithic, tree order excluding sampler and depth (first 121,750 of 274,810): Cases
+  121,750, T1 Pass 10,305, T1 NotSupp 111,171, T1 Fail 270 deferred; overnight 2026-10-11; open:
+  RGBA16F blend (100), image cube npot (83+), descriptor_limits (30),
+  dynamic_offset.combined_descriptors (18), framebuffer_attachment (34), empty_fs (5); sampler,
+  depth and all 10,305 passes rerun at the end: no regression
 
 Sampler NotSupported cases are mostly `VK_EXT_border_color_swizzle`, `customBorderColors`,
 compute-queue variants, `VK_KHR_maintenance5` and formats the texture unit lacks (a8, a1b5g5r5,
@@ -199,10 +218,10 @@ driver; borgvk logs "found borg DRM device".
 The eight subgroups of `dEQP-VK.pipeline` (CTS 1.4.6.2, extension variants included, 1,162,094
 cases) fall into two halves of about the same size:
 
-| Half | Subgroups | Cases |
-|---|---|--:|
-| creation modes | `fast_linked_library`, `shader_object_linked_binary`, `shader_object_linked_spirv`, `shader_object_unlinked_binary`, `shader_object_unlinked_spirv`, `no-queues` | 581,367 |
-| state coverage | `monolithic`, `pipeline_library` | 580,727 |
+- creation modes — Subgroups: `fast_linked_library`, `shader_object_linked_binary`,
+  `shader_object_linked_spirv`, `shader_object_unlinked_binary`, `shader_object_unlinked_spirv`,
+  `no-queues`; Cases: 581,367
+- state coverage — Subgroups: `monolithic`, `pipeline_library`; Cases: 580,727
 
 **Creation modes on tier 1 (2026-10-13):** `fast_linked_library` in full
 (`CASELIST=<its 128,113 cases> JOBS=12 DIRECT=1 scripts/cts_par.sh`, 82 s): **128,113 NotSupported,
@@ -224,16 +243,15 @@ matches tier 1.
 - 14 subgroups for creation, layouts and cache (8,037 cases, 170 s, 2026-10-13): **589 Pass, 7,276
   NotSupported, 172 Fail.**
 
-  | Subgroup | Pass | NotSupp | Fail |
-  |---|--:|--:|--:|
-  | `cache` | 261 | 513 | 0 |
-  | `bind_point` | 48 | 1,248 | 0 |
-  | `dynamic_offset` | 204 | 192 | 12 (`combined_descriptors`) |
-  | `descriptor_limits` | 72 | 310 | 14 (`compute_shader` `samplers`) |
-  | `push_constant` | 26 | 39 | 0 |
-  | `interface_matching` | 123 | 1,466 | 0 |
-  | `spec_constant` | 1 | 1,412 | 0 |
-  | `bind_buffers_2`, `creation_cache_control`, `executable_properties`, `no_position`, `pipeline_binary`, `push_descriptor`, `shader_module_identifier` | 0 | 2,096 | 0 |
+  - `cache`: Pass 261, NotSupp 513, Fail 0
+  - `bind_point`: Pass 48, NotSupp 1,248, Fail 0
+  - `dynamic_offset`: Pass 204, NotSupp 192, Fail 12 (`combined_descriptors`)
+  - `descriptor_limits`: Pass 72, NotSupp 310, Fail 14 (`compute_shader` `samplers`)
+  - `push_constant`: Pass 26, NotSupp 39, Fail 0
+  - `interface_matching`: Pass 123, NotSupp 1,466, Fail 0
+  - `spec_constant`: Pass 1, NotSupp 1,412, Fail 0
+  - `bind_buffers_2`, `creation_cache_control`, `executable_properties`, `no_position`,
+    `pipeline_binary`, `push_descriptor`, `shader_module_identifier`: Pass 0, NotSupp 2,096, Fail 0
 
   A rerun the same day gave `interface_matching` 106 and `push_constant` 22: a few cases depend on
   load.
@@ -412,14 +430,14 @@ slower runners.
 **146,888 cases: 6,611 Pass, 139,612 NotSupported, 620 Fail, 45 Timeout.**
 Raw results: `vk1.0-binding-model-direct-sim-results.txt.gz`.
 
-| Fail / Timeout | Cases |
-|---|--:|
-| `shader_access`, compute: samplers and combined image samplers (188), storage images (126, 84 of them refused at pipeline creation), texel buffers (48) | 362 |
-| `shader_access`, graphics: uniform buffers, plain and dynamic, in the vertex stage (72) and the fragment stage (12) | 84 |
-| `shader_access`, graphics: samplers, Timeout | 43 |
-| `descriptorset_random.sets4`, `ubolimitlow` | 158 |
-| `descriptor_copy.compute` (lane 0 right, lanes 1 to 3 wrong) | 16 |
-| `descriptor_update.random`, Timeout | 2 |
+- `shader_access`, compute: samplers and combined image samplers (188), storage images (126, 84 of
+  them refused at pipeline creation), texel buffers (48): Cases 362
+- `shader_access`, graphics: uniform buffers, plain and dynamic, in the vertex stage (72) and the
+  fragment stage (12): Cases 84
+- `shader_access`, graphics: samplers, Timeout: Cases 43
+- `descriptorset_random.sets4`, `ubolimitlow`: Cases 158
+- `descriptor_copy.compute` (lane 0 right, lanes 1 to 3 wrong): Cases 16
+- `descriptor_update.random`, Timeout: Cases 2
 
 ## The compiler corpora (tier 1, 2026-10-20)
 

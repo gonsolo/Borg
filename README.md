@@ -222,34 +222,62 @@ GenAI. Details and enforcement: [docs/ai_policy.md](docs/ai_policy.md).
 
 | Component | Description | License |
 |---|---|---|
-| [Chisel](https://github.com/chipsalliance/chisel) | Hardware construction language (Scala → Verilog) | Apache-2.0 |
+| [Chisel] | Hardware construction language (Scala → Verilog) | Apache-2.0 |
 | Hutt | RV32I/RV64I RISC-V CPU core (multi-cycle, Chisel, Decoupled buses) | CERN-OHL-S-2.0 |
-| [LibreLane](https://github.com/efabless/librelane) | RTL-to-GDS ASIC flow orchestrator | Apache-2.0 |
-| [Yosys](https://github.com/YosysHQ/yosys) | RTL synthesis | ISC |
-| [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) | Place and route | BSD-3-Clause |
-| [Magic](https://github.com/RTimothyEdwards/magic) | Layout tool, DRC, GDS export | MIT |
-| [KLayout](https://github.com/KLayout/klayout) | GDS viewer and DRC | GPL-2.0 |
-| [GF180MCU PDK](https://github.com/google/gf180mcu-pdk) | GlobalFoundries 180nm process design kit | Apache-2.0 |
-| [cocotb](https://github.com/cocotb/cocotb) | Python-based RTL simulation and testing | BSD-3-Clause |
-| [Icarus Verilog](https://github.com/steveicarus/iverilog) | Verilog simulation (cocotb backend) | GPL-2.0 |
-| [Verilator](https://github.com/verilator/verilator) | Verilog linting and simulation | LGPL-3.0 |
-| [nextpnr](https://github.com/YosysHQ/nextpnr) | FPGA place and route (ECP5) | ISC |
-| [Project Trellis](https://github.com/YosysHQ/prjtrellis) | ECP5 FPGA bitstream tools | ISC |
-| [Netgen](https://github.com/RTimothyEdwards/netgen) | LVS (Layout vs. Schematic) | MIT |
-| [GCC](https://gcc.gnu.org/) | RISC-V cross-compiler (OpenSBI, Linux) | GPL-3.0 |
-| [Mesa](https://gitlab.freedesktop.org/mesa/mesa) | Vulkan runtime, NIR; home of borgvk and borgc | MIT |
-| [Rust](https://www.rust-lang.org/) | Language of borgvk, borgc and the DRM driver | MIT / Apache-2.0 |
-| [Linux](https://kernel.org/) | Kernel on Hutt and the Borg DRM driver | GPL-2.0 |
-| [OpenSBI](https://github.com/riscv-software-src/opensbi) | RISC-V supervisor binary interface firmware | BSD-2-Clause |
-| [Vulkan-Tools](https://github.com/KhronosGroup/Vulkan-Tools) | The unmodified `vkcube` | Apache-2.0 |
-| [VK-GL-CTS](https://github.com/KhronosGroup/VK-GL-CTS) | Vulkan conformance tests | Apache-2.0 |
-| [Mill](https://github.com/com-lihaoyi/mill) | Scala build tool | MIT |
-| [Nix](https://github.com/NixOS/nix) | Reproducible development environment | LGPL-2.1 |
-| [CIRCT/firtool](https://github.com/llvm/circt) | Chisel → Verilog compiler (FIRRTL) | Apache-2.0 (LLVM) |
-| [Arcilator](https://github.com/llvm/circt) | Cycle-accurate FIRRTL C++ simulator | Apache-2.0 (LLVM) |
-| [OpenJDK](https://openjdk.org/) | Java runtime for Chisel/Mill | GPL-2.0 + CE |
-| [SystemRDL](https://www.accellera.org/downloads/standards/systemrdl) | Register logic definition standard | Accellera |
-| [PeakRDL](https://github.com/SystemRDL/PeakRDL) | Toolchain for parsing and exporting SystemRDL | GPL-3.0 |
+| [LibreLane] | RTL-to-GDS ASIC flow orchestrator | Apache-2.0 |
+| [Yosys] | RTL synthesis | ISC |
+| [OpenROAD] | Place and route | BSD-3-Clause |
+| [Magic] | Layout tool, DRC, GDS export | MIT |
+| [KLayout] | GDS viewer and DRC | GPL-2.0 |
+| [GF180MCU PDK] | GlobalFoundries 180nm process design kit | Apache-2.0 |
+| [cocotb] | Python-based RTL simulation and testing | BSD-3-Clause |
+| [Icarus Verilog] | Verilog simulation (cocotb backend) | GPL-2.0 |
+| [Verilator] | Verilog linting and simulation | LGPL-3.0 |
+| [nextpnr] | FPGA place and route (ECP5) | ISC |
+| [Project Trellis] | ECP5 FPGA bitstream tools | ISC |
+| [Netgen] | LVS (Layout vs. Schematic) | MIT |
+| [GCC] | RISC-V cross-compiler (OpenSBI, Linux) | GPL-3.0 |
+| [Mesa] | Vulkan runtime, NIR; home of borgvk and borgc | MIT |
+| [Rust] | Language of borgvk, borgc and the DRM driver | MIT / Apache-2.0 |
+| [Linux] | Kernel on Hutt and the Borg DRM driver | GPL-2.0 |
+| [OpenSBI] | RISC-V supervisor binary interface firmware | BSD-2-Clause |
+| [Vulkan-Tools] | The unmodified `vkcube` | Apache-2.0 |
+| [VK-GL-CTS] | Vulkan conformance tests | Apache-2.0 |
+| [Mill] | Scala build tool | MIT |
+| [Nix] | Reproducible development environment | LGPL-2.1 |
+| [CIRCT/firtool] | Chisel → Verilog compiler (FIRRTL) | Apache-2.0 (LLVM) |
+| [Arcilator] | Cycle-accurate FIRRTL C++ simulator | Apache-2.0 (LLVM) |
+| [OpenJDK] | Java runtime for Chisel/Mill | GPL-2.0 + CE |
+| [SystemRDL] | Register logic definition standard | Accellera |
+| [PeakRDL] | Toolchain for parsing and exporting SystemRDL | GPL-3.0 |
+
+[Chisel]: https://github.com/chipsalliance/chisel
+[LibreLane]: https://github.com/efabless/librelane
+[Yosys]: https://github.com/YosysHQ/yosys
+[OpenROAD]: https://github.com/The-OpenROAD-Project/OpenROAD
+[Magic]: https://github.com/RTimothyEdwards/magic
+[KLayout]: https://github.com/KLayout/klayout
+[GF180MCU PDK]: https://github.com/google/gf180mcu-pdk
+[cocotb]: https://github.com/cocotb/cocotb
+[Icarus Verilog]: https://github.com/steveicarus/iverilog
+[Verilator]: https://github.com/verilator/verilator
+[nextpnr]: https://github.com/YosysHQ/nextpnr
+[Project Trellis]: https://github.com/YosysHQ/prjtrellis
+[Netgen]: https://github.com/RTimothyEdwards/netgen
+[GCC]: https://gcc.gnu.org/
+[Mesa]: https://gitlab.freedesktop.org/mesa/mesa
+[Rust]: https://www.rust-lang.org/
+[Linux]: https://kernel.org/
+[OpenSBI]: https://github.com/riscv-software-src/opensbi
+[Vulkan-Tools]: https://github.com/KhronosGroup/Vulkan-Tools
+[VK-GL-CTS]: https://github.com/KhronosGroup/VK-GL-CTS
+[Mill]: https://github.com/com-lihaoyi/mill
+[Nix]: https://github.com/NixOS/nix
+[CIRCT/firtool]: https://github.com/llvm/circt
+[Arcilator]: https://github.com/llvm/circt
+[OpenJDK]: https://openjdk.org/
+[SystemRDL]: https://www.accellera.org/downloads/standards/systemrdl
+[PeakRDL]: https://github.com/SystemRDL/PeakRDL
 
 ## Citation
 

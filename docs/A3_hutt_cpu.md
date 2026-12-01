@@ -108,15 +108,17 @@ sFetchReq → sFetchResp → sExec ─┬─ ALU/branch/JAL/JALR/LUI/AUIPC/CSR �
                                                                                    └─ non-leaf → sPtwReq (loop)
 ```
 
-| State | Action |
-|---|---|
-| `sFetchReq` | Check interrupts; assert `instr.req.valid` (via TLB if MMU enabled); advance on `req.fire` |
-| `sFetchResp` | Assert `instr.resp.ready`; latch instruction word on `resp.fire` |
-| `sExec` | Decode, compute results; handle ECALL/EBREAK/MRET/SRET/SFENCE.VMA/CSR; if load/store go to `sMemReq` (or `sPtwReq` on TLB miss); otherwise writeback + advance PC |
-| `sMemReq` | Assert `data.req.valid`; advance on `req.fire` |
-| `sMemResp` | Assert `data.resp.ready`; on `resp.fire`: sign/zero-extend and writeback load result, advance PC |
-| `sPtwReq` | Assert `data.req.valid` to read a PTE from the page table (xlen=64 only) |
-| `sPtwResp` | On PTE response: install TLB entry and proceed to fetch/data, descend to next level, or raise a page fault |
+- `sFetchReq`: Check interrupts; assert `instr.req.valid` (via TLB if MMU enabled); advance on
+  `req.fire`
+- `sFetchResp`: Assert `instr.resp.ready`; latch instruction word on `resp.fire`
+- `sExec`: Decode, compute results; handle ECALL/EBREAK/MRET/SRET/SFENCE.VMA/CSR; if load/store go
+  to `sMemReq` (or `sPtwReq` on TLB miss); otherwise writeback + advance PC
+- `sMemReq`: Assert `data.req.valid`; advance on `req.fire`
+- `sMemResp`: Assert `data.resp.ready`; on `resp.fire`: sign/zero-extend and writeback load result,
+  advance PC
+- `sPtwReq`: Assert `data.req.valid` to read a PTE from the page table (xlen=64 only)
+- `sPtwResp`: On PTE response: install TLB entry and proceed to fetch/data, descend to next level,
+  or raise a page fault
 
 ALU instructions, branches, JAL, JALR, LUI, AUIPC, and CSR instructions all complete in `sExec` —
 three FSM cycles after the start of the instruction. Loads and stores add two more cycles

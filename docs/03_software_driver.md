@@ -65,15 +65,20 @@ point tables and the static link probe are C. The crate in
 `rust/bindings.h`, cbindgen writes `borgvk_rust.h` for the C callers, and meson builds a
 static library that `libvulkan_borg.so` links whole.
 
-| Modules | Contents |
-|---|---|
-| `lib`, `entrypoint`, `object`, `types`, `util`, `vk` | the crate, the `entrypoint!` macro and handle casts, objects allocated in place, limits and plain data, struct accessors |
-| `device`, `physical_device`, `wsi` | instance and devices, properties and format queries, presentation |
-| `memory`, `image`, `sampler`, `descriptor_set`, `pipeline`, `query`, `sync`, `event` | the Vulkan objects |
-| `cmd_buffer`, `render`, `clear`, `copy`, `texel`, `texels`, `fmt`, `draw`, `dispatch` | command buffers and what they record, texel formats |
-| `queue`, `record`, `state_upload`, `texture_upload`, `heap`, `list`, `corpus` | submission, passes built while recording, device memory, the render-list builder, the driver corpus recorder |
-| `compiler`, `compile`, `nir_info`, `nir_passes`, `shader_cache` | shaders through borgc, or from a cache file on the board |
-| `wire`, `transport`, `format`, `drm`, `dev`, `hw`, `sim` | list builder commands and the back ends: the simulators and the device (DRM node or a pipe) |
+- `lib`, `entrypoint`, `object`, `types`, `util`, `vk`: the crate, the `entrypoint!` macro and
+  handle casts, objects allocated in place, limits and plain data, struct accessors
+- `device`, `physical_device`, `wsi`: instance and devices, properties and format queries,
+  presentation
+- `memory`, `image`, `sampler`, `descriptor_set`, `pipeline`, `query`, `sync`, `event`: the Vulkan
+  objects
+- `cmd_buffer`, `render`, `clear`, `copy`, `texel`, `texels`, `fmt`, `draw`, `dispatch`: command
+  buffers and what they record, texel formats
+- `queue`, `record`, `state_upload`, `texture_upload`, `heap`, `list`, `corpus`: submission, passes
+  built while recording, device memory, the render-list builder, the driver corpus recorder
+- `compiler`, `compile`, `nir_info`, `nir_passes`, `shader_cache`: shaders through borgc, or from a
+  cache file on the board
+- `wire`, `transport`, `format`, `drm`, `dev`, `hw`, `sim`: list builder commands and the back ends:
+  the simulators and the device (DRM node or a pipe)
 
 Image layout, tile addressing, the texel formats (generated from `TexFormat.scala`) and the
 texture and sampler descriptors are a crate of their own, `borg_layout` in

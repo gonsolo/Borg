@@ -16,15 +16,18 @@ On the ULX3S (mode 7, 18.75 MHz) Linux 7.2.9 boots on RV64 Hutt with Sv39 to a b
 and the unmodified cube.c ran through borgvk and the Rust DRM driver: about 8 minutes per
 vkcube run, about 4 with the shaders compiled on Hutt (`docs/evidence/selfhosted_*`).
 
-| Piece | State |
-|---|---|
-| Hutt | RV64 M and S mode, A and M extensions, Sv39 with a 16-entry TLB, instruction cache (512 one-word lines, 32 MB reach), no data cache, no compressed instructions |
-| `MinimalSoC` | 32 MB RAM at 0, CLINT at `0x02000000` (timer only), UART transmit only, Borg at `0x08000C00`; one interrupt, the timer |
-| OpenSBI | `software/opensbi/platform/borg`, rv64ima, one hart, console through `borg_putc` |
-| Linux | `borg_rv64_defconfig` (+ `borg_rv64_rust.frag` for the DRM driver), `borg.dts` for the ULX3S, initramfs from `software/rootfs`, `console=hvc0` |
-| DRM driver | Rust, `software/linux/overlay/drivers/gpu/drm/borg`, render-only: no KMS |
-| Nexys link top | `NexysLinkTop`: Borg `Default` (93k LUTs), MIG, `GpuMemMig`, `MigScanout`, `HostLink` over USB; 74.6% LUTs, 4.7% block RAM |
-| Ziad's `NexysVideoTop` | RV64 Hutt with S mode + Borg `Cube`: 79% LUTs at 25 MHz, `MigBackend` (16 bits per DDR3 transaction), 32 MB, flash boot; no Linux boot yet |
+- Hutt: RV64 M and S mode, A and M extensions, Sv39 with a 16-entry TLB, instruction cache (512
+  one-word lines, 32 MB reach), no data cache, no compressed instructions
+- `MinimalSoC`: 32 MB RAM at 0, CLINT at `0x02000000` (timer only), UART transmit only, Borg at
+  `0x08000C00`; one interrupt, the timer
+- OpenSBI: `software/opensbi/platform/borg`, rv64ima, one hart, console through `borg_putc`
+- Linux: `borg_rv64_defconfig` (+ `borg_rv64_rust.frag` for the DRM driver), `borg.dts` for the
+  ULX3S, initramfs from `software/rootfs`, `console=hvc0`
+- DRM driver: Rust, `software/linux/overlay/drivers/gpu/drm/borg`, render-only: no KMS
+- Nexys link top: `NexysLinkTop`: Borg `Default` (93k LUTs), MIG, `GpuMemMig`, `MigScanout`,
+  `HostLink` over USB; 74.6% LUTs, 4.7% block RAM
+- Ziad's `NexysVideoTop`: RV64 Hutt with S mode + Borg `Cube`: 79% LUTs at 25 MHz, `MigBackend` (16
+  bits per DDR3 transaction), 32 MB, flash boot; no Linux boot yet
 
 ## Phases
 

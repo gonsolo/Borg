@@ -193,14 +193,14 @@ sLoadShader → sLoadMVP → sLoadVert → sRunVert (×3 vertices)
         sNextTriangle
 ```
 
-| State | What happens |
-|---|---|
-| `sRunVert` | Vertex shader: NDC → screen-space position (×3 vertices) |
-| `sRunSetup` | Setup shader: edge vectors, signed area, inv_area |
-| `sLoadBBox` | DMA-read the per-triangle `has_uvs` flag from descriptor+168; bounding box is computed from GPU clipRegs in `sWaitVert` |
-| `sBinTri` | Trigger `BorgBinner`: writes triangle index to DRAM bin list for every tile in bbox |
-| `sStageUniforms` | Compute 31 uniforms (edge constants, vertex positions, colors, z) → write to uniform buffer |
-| `sStoreSetup` | DMA-write all 31 uniforms to DRAM setup store at `setupBase + tri × 128` |
+- `sRunVert`: Vertex shader: NDC → screen-space position (×3 vertices)
+- `sRunSetup`: Setup shader: edge vectors, signed area, inv_area
+- `sLoadBBox`: DMA-read the per-triangle `has_uvs` flag from descriptor+168; bounding box is
+  computed from GPU clipRegs in `sWaitVert`
+- `sBinTri`: Trigger `BorgBinner`: writes triangle index to DRAM bin list for every tile in bbox
+- `sStageUniforms`: Compute 31 uniforms (edge constants, vertex positions, colors, z) → write to
+  uniform buffer
+- `sStoreSetup`: DMA-write all 31 uniforms to DRAM setup store at `setupBase + tri × 128`
 
 After all triangles are processed, Pass 1 is complete. No rasterization occurs.
 
@@ -251,71 +251,102 @@ reload cost from Step 31.
 
 ## Sequencer FSM State Count
 
-| Step | States added | Total |
-|---|---|---|
-| 29: Vertex sequencer | sIdle … sWaitSetup (10) + sLoadMVP (11) | 11 |
-| 29.3: Uniform staging | sStageUniforms | 12 |
-| 31.2: Shader reload | sLoadRastShader, sLoadFragShader | 14 |
-| 31.4: Tile iteration | sLoadBBox, sClearTile, sEnqueueTile … sNextTile | 22 |
-| 31.3: Triangle loop | sNextTriangle | 23 |
-| 32.2: Binning | sBinTri, sWaitBinner | 25 |
-| 32.3: Two-pass TBR | sStoreSetup, sStartPass2, sReadBinCount, sWaitBinCount, sReadBinEntry, sWaitBinEntry, sLoadTriSetup, sNextBinTri, sNextRenderTile | **34** |
+- 29: Vertex sequencer (Total 11): sIdle … sWaitSetup (10) + sLoadMVP (11)
+- 29.3: Uniform staging (Total 12): sStageUniforms
+- 31.2: Shader reload (Total 14): sLoadRastShader, sLoadFragShader
+- 31.4: Tile iteration (Total 22): sLoadBBox, sClearTile, sEnqueueTile … sNextTile
+- 31.3: Triangle loop (Total 23): sNextTriangle
+- 32.2: Binning (Total 25): sBinTri, sWaitBinner
+- 32.3: Two-pass TBR (Total **34**): sStoreSetup, sStartPass2, sReadBinCount, sWaitBinCount,
+  sReadBinEntry, sWaitBinEntry, sLoadTriSetup, sNextBinTri, sNextRenderTile
 
 ## Sequencer FSM States
 
 ![BorgSequencer FSM](seq_diagram.svg)
 
-| State | Pass | Description |
-|---|---|---|
-| `sIdle` | Pass 1 | Wait for MMIO trigger to begin rendering. |
-| `sLoadShader` | Pass 1 | Load vertex shader binary from DRAM into IMEM via DMA |
-| `sWaitDMA` | Pass 1 | Wait for DMA transfer to complete |
-| `sLoadVert` | Pass 1 | Load full vertex data (8 FP16 words: x,y,z,r,g,b,u,v) from descriptor. Descriptor stride is 256 bytes. Vertex i is at descBase + triIdx*256 + i*32 bytes. DMA writes all 8 words to uniform[0..7] in uniform page 0. During the wait, sWaitDMA snoops uniform writes to colorRegs (see below). |
-| `sRunVert` | Pass 1 | Trigger vertex shader execution on BorgCore at PC=0 |
-| `sWaitVert` | Pass 1 | Wait for vertex shader to finish; snoop clip-space outputs (r0-r3 = x,y,z,w into clipRegs) |
-| `sWriteSetupInputs` | Pass 1 | Write 6 screen-space coordinates from clipRegs into uniform buffer, plus inv_width as u6 for edge normalization (Step 30.1c). u0=v0.x, u1=v0.y, u2=v1.x, u3=v1.y, u4=v2.x, u5=v2.y, u6=inv_width |
-| `sLoadSetupShader` | Pass 1 | Load setup shader from DRAM into IMEM via DMA |
-| `sRunSetup` | Pass 1 | Trigger setup shader execution on BorgCore at PC=0 |
-| `sWaitSetup` | Pass 1 | Wait for setup shader to finish; snoop outputs into setupRegs |
-| `sLoadBBox` | Pass 1 |  |
-| `sBinTri` | Pass 1 | Trigger BorgBinner for this triangle |
-| `sWaitBinner` | Pass 1 | Wait for BorgBinner to finish writing all tile bins for this triangle. |
-| `sStageUniforms` | Pass 1 | Write all 31 uniform registers (u0-u30) to replace setup_tile_uniforms(). Physical uniform indices match the fixed SPIRB layout: u0-u5: scaled edge components from setupRegs[0..5] u6-u11: negated vertex positions from FNEG(clipRegs[v][c]) u12: inv_area from setupRegs[7] u13-u15: UV.u of (v2,v1,v0) — pre-scaled by tex_w u16-u18: UV.v of (v2,v1,v0) — pre-scaled by tex_h u19-u21: frag_pos.x of (v2,v1,v0) u22-u24: frag_pos.y of (v2,v1,v0) u25-u27: frag_pos.z of (v2,v1,v0) u28-u30: z_val of (v2,v1,v0) — projected depth for z-interp |
-| `sStoreSetup` | Pass 1 | Write all 31 uniform values (latched in uDataStore) to DRAM at setupBase + triIdx *128 + storeWriteIdx* 4. Each value is stored as a 32-bit word (low 16 bits = uniform, high = 0). |
-| `sNextTriangle` | Pass 1 | Pass 1: Triangle loop Advance to next triangle, or start Pass 2 |
-| `sIdle` | Pass 2 | Wait for MMIO trigger to begin rendering. |
-| `sLoadShader` | Pass 2 | Load vertex shader binary from DRAM into IMEM via DMA |
-| `sWaitDMA` | Pass 2 | Wait for DMA transfer to complete |
-| `sLoadVert` | Pass 2 | Load full vertex data (8 FP16 words: x,y,z,r,g,b,u,v) from descriptor. Descriptor stride is 256 bytes. Vertex i is at descBase + triIdx*256 + i*32 bytes. DMA writes all 8 words to uniform[0..7] in uniform page 0. During the wait, sWaitDMA snoops uniform writes to colorRegs (see below). |
-| `sRunVert` | Pass 2 | Trigger vertex shader execution on BorgCore at PC=0 |
-| `sWaitVert` | Pass 2 | Wait for vertex shader to finish; snoop clip-space outputs (r0-r3 = x,y,z,w into clipRegs) |
-| `sWriteSetupInputs` | Pass 2 | Write 6 screen-space coordinates from clipRegs into uniform buffer, plus inv_width as u6 for edge normalization (Step 30.1c). u0=v0.x, u1=v0.y, u2=v1.x, u3=v1.y, u4=v2.x, u5=v2.y, u6=inv_width |
-| `sLoadSetupShader` | Pass 2 | Load setup shader from DRAM into IMEM via DMA |
-| `sRunSetup` | Pass 2 | Trigger setup shader execution on BorgCore at PC=0 |
-| `sWaitSetup` | Pass 2 | Wait for setup shader to finish; snoop outputs into setupRegs |
-| `sLoadBBox` | Pass 2 |  |
-| `sBinTri` | Pass 2 | Trigger BorgBinner for this triangle |
-| `sWaitBinner` | Pass 2 | Wait for BorgBinner to finish writing all tile bins for this triangle. |
-| `sStageUniforms` | Pass 2 | Write all 31 uniform registers (u0-u30) to replace setup_tile_uniforms(). Physical uniform indices match the fixed SPIRB layout: u0-u5: scaled edge components from setupRegs[0..5] u6-u11: negated vertex positions from FNEG(clipRegs[v][c]) u12: inv_area from setupRegs[7] u13-u15: UV.u of (v2,v1,v0) — pre-scaled by tex_w u16-u18: UV.v of (v2,v1,v0) — pre-scaled by tex_h u19-u21: frag_pos.x of (v2,v1,v0) u22-u24: frag_pos.y of (v2,v1,v0) u25-u27: frag_pos.z of (v2,v1,v0) u28-u30: z_val of (v2,v1,v0) — projected depth for z-interp |
-| `sStoreSetup` | Pass 2 | Write all 31 uniform values (latched in uDataStore) to DRAM at setupBase + triIdx *128 + storeWriteIdx* 4. Each value is stored as a 32-bit word (low 16 bits = uniform, high = 0). |
-| `sNextTriangle` | Pass 2 | Pass 1: Triangle loop Advance to next triangle, or start Pass 2 |
-| `sLoadMVP` | Pass 1 | DMA-load 16 TS-baked MVP words from descriptor+96 into uniform[8..23]; one load per triangle before the 3-vertex loop |
-| `sLoadFragShader` | Pass 2 | Load frag shader from DRAM into IMEM via DMA |
-| `sStartPass2` | Pass 2 |  |
-| `sReadBinCount` | Pass 2 | Read the bin count for the current tile from binner's on-chip SRAM. The count read was issued in the previous state (sStartPass2 or sNextRenderTile). SyncReadMem has 1-cycle latency, so wait one cycle. |
-| `sWaitBinCount` | Pass 2 | Dead/unused state — kept in enum to avoid renumbering. Data is now captured in sReadBinCount, which transitions directly to sClearTile. |
-| `sClearTile` | Pass 2 | Pulse tileCtrlClear for 16-cycle BRAM clear sequence |
-| `sReadBinEntry` | Pass 2 |  |
-| `sWaitBinEntry` | Pass 2 | Bin entry has been snooped by the DMA handler into binEntryData. Now DMA-load the triangle's setup uniforms from DRAM. |
-| `sLoadTriSetup` | Pass 2 | DMA-load the triangle's 31 setup uniforms from DRAM into the uniform buffer. addr = setupBase + binEntryData * 128 |
-| `sEnqueueTile` | Pass 2 | Enqueue tile coordinates for rasterizer |
-| `sIteratePixels` | Pass 2 | Start rasterizer iteration over pixels |
-| `sWaitRast` | Pass 2 | Wait for tileComplete (all pixels shaded) |
-| `sWaitFlush` | Pass 2 | Trigger flusher: writes tile SRAM -> DRAM |
-| `sWaitFlushSync` | Pass 2 | Wait for flusher to finish |
-| `sNextBinTri` | Pass 2 | Advance to next triangle in this tile's bin list, or flush |
-| `sNextRenderTile` | Pass 2 | Advance to next tile in full-screen iteration |
-| `sDone` | Pass 2 | Sequencer complete — pulse done for one cycle, return to idle |
+- `sIdle` (Pass 1): Wait for MMIO trigger to begin rendering.
+- `sLoadShader` (Pass 1): Load vertex shader binary from DRAM into IMEM via DMA
+- `sWaitDMA` (Pass 1): Wait for DMA transfer to complete
+- `sLoadVert` (Pass 1): Load full vertex data (8 FP16 words: x,y,z,r,g,b,u,v) from descriptor.
+  Descriptor stride is 256 bytes. Vertex i is at descBase + triIdx*256 + i*32 bytes. DMA writes all
+  8 words to uniform[0..7] in uniform page 0. During the wait, sWaitDMA snoops uniform writes to
+  colorRegs (see below).
+- `sRunVert` (Pass 1): Trigger vertex shader execution on BorgCore at PC=0
+- `sWaitVert` (Pass 1): Wait for vertex shader to finish; snoop clip-space outputs (r0-r3 = x,y,z,w
+  into clipRegs)
+- `sWriteSetupInputs` (Pass 1): Write 6 screen-space coordinates from clipRegs into uniform buffer,
+  plus inv_width as u6 for edge normalization (Step 30.1c). u0=v0.x, u1=v0.y, u2=v1.x, u3=v1.y,
+  u4=v2.x, u5=v2.y, u6=inv_width
+- `sLoadSetupShader` (Pass 1): Load setup shader from DRAM into IMEM via DMA
+- `sRunSetup` (Pass 1): Trigger setup shader execution on BorgCore at PC=0
+- `sWaitSetup` (Pass 1): Wait for setup shader to finish; snoop outputs into setupRegs
+- `sLoadBBox` (Pass 1)
+- `sBinTri` (Pass 1): Trigger BorgBinner for this triangle
+- `sWaitBinner` (Pass 1): Wait for BorgBinner to finish writing all tile bins for this triangle.
+- `sStageUniforms` (Pass 1): Write all 31 uniform registers (u0-u30) to replace
+  setup_tile_uniforms(). Physical uniform indices match the fixed SPIRB layout: u0-u5: scaled edge
+  components from setupRegs[0..5] u6-u11: negated vertex positions from FNEG(clipRegs[v][c]) u12:
+  inv_area from setupRegs[7] u13-u15: UV.u of (v2,v1,v0) — pre-scaled by tex_w u16-u18: UV.v of
+  (v2,v1,v0) — pre-scaled by tex_h u19-u21: frag_pos.x of (v2,v1,v0) u22-u24: frag_pos.y of
+  (v2,v1,v0) u25-u27: frag_pos.z of (v2,v1,v0) u28-u30: z_val of (v2,v1,v0) — projected depth for
+  z-interp
+- `sStoreSetup` (Pass 1): Write all 31 uniform values (latched in uDataStore) to DRAM at setupBase +
+  triIdx *128 + storeWriteIdx* 4. Each value is stored as a 32-bit word (low 16 bits = uniform,
+  high = 0).
+- `sNextTriangle` (Pass 1): Pass 1: Triangle loop Advance to next triangle, or start Pass 2
+- `sIdle` (Pass 2): Wait for MMIO trigger to begin rendering.
+- `sLoadShader` (Pass 2): Load vertex shader binary from DRAM into IMEM via DMA
+- `sWaitDMA` (Pass 2): Wait for DMA transfer to complete
+- `sLoadVert` (Pass 2): Load full vertex data (8 FP16 words: x,y,z,r,g,b,u,v) from descriptor.
+  Descriptor stride is 256 bytes. Vertex i is at descBase + triIdx*256 + i*32 bytes. DMA writes all
+  8 words to uniform[0..7] in uniform page 0. During the wait, sWaitDMA snoops uniform writes to
+  colorRegs (see below).
+- `sRunVert` (Pass 2): Trigger vertex shader execution on BorgCore at PC=0
+- `sWaitVert` (Pass 2): Wait for vertex shader to finish; snoop clip-space outputs (r0-r3 = x,y,z,w
+  into clipRegs)
+- `sWriteSetupInputs` (Pass 2): Write 6 screen-space coordinates from clipRegs into uniform buffer,
+  plus inv_width as u6 for edge normalization (Step 30.1c). u0=v0.x, u1=v0.y, u2=v1.x, u3=v1.y,
+  u4=v2.x, u5=v2.y, u6=inv_width
+- `sLoadSetupShader` (Pass 2): Load setup shader from DRAM into IMEM via DMA
+- `sRunSetup` (Pass 2): Trigger setup shader execution on BorgCore at PC=0
+- `sWaitSetup` (Pass 2): Wait for setup shader to finish; snoop outputs into setupRegs
+- `sLoadBBox` (Pass 2)
+- `sBinTri` (Pass 2): Trigger BorgBinner for this triangle
+- `sWaitBinner` (Pass 2): Wait for BorgBinner to finish writing all tile bins for this triangle.
+- `sStageUniforms` (Pass 2): Write all 31 uniform registers (u0-u30) to replace
+  setup_tile_uniforms(). Physical uniform indices match the fixed SPIRB layout: u0-u5: scaled edge
+  components from setupRegs[0..5] u6-u11: negated vertex positions from FNEG(clipRegs[v][c]) u12:
+  inv_area from setupRegs[7] u13-u15: UV.u of (v2,v1,v0) — pre-scaled by tex_w u16-u18: UV.v of
+  (v2,v1,v0) — pre-scaled by tex_h u19-u21: frag_pos.x of (v2,v1,v0) u22-u24: frag_pos.y of
+  (v2,v1,v0) u25-u27: frag_pos.z of (v2,v1,v0) u28-u30: z_val of (v2,v1,v0) — projected depth for
+  z-interp
+- `sStoreSetup` (Pass 2): Write all 31 uniform values (latched in uDataStore) to DRAM at setupBase +
+  triIdx *128 + storeWriteIdx* 4. Each value is stored as a 32-bit word (low 16 bits = uniform,
+  high = 0).
+- `sNextTriangle` (Pass 2): Pass 1: Triangle loop Advance to next triangle, or start Pass 2
+- `sLoadMVP` (Pass 1): DMA-load 16 TS-baked MVP words from descriptor+96 into uniform[8..23]; one
+  load per triangle before the 3-vertex loop
+- `sLoadFragShader` (Pass 2): Load frag shader from DRAM into IMEM via DMA
+- `sStartPass2` (Pass 2)
+- `sReadBinCount` (Pass 2): Read the bin count for the current tile from binner's on-chip SRAM. The
+  count read was issued in the previous state (sStartPass2 or sNextRenderTile). SyncReadMem has
+  1-cycle latency, so wait one cycle.
+- `sWaitBinCount` (Pass 2): Dead/unused state — kept in enum to avoid renumbering. Data is now
+  captured in sReadBinCount, which transitions directly to sClearTile.
+- `sClearTile` (Pass 2): Pulse tileCtrlClear for 16-cycle BRAM clear sequence
+- `sReadBinEntry` (Pass 2)
+- `sWaitBinEntry` (Pass 2): Bin entry has been snooped by the DMA handler into binEntryData. Now
+  DMA-load the triangle's setup uniforms from DRAM.
+- `sLoadTriSetup` (Pass 2): DMA-load the triangle's 31 setup uniforms from DRAM into the uniform
+  buffer. addr = setupBase + binEntryData * 128
+- `sEnqueueTile` (Pass 2): Enqueue tile coordinates for rasterizer
+- `sIteratePixels` (Pass 2): Start rasterizer iteration over pixels
+- `sWaitRast` (Pass 2): Wait for tileComplete (all pixels shaded)
+- `sWaitFlush` (Pass 2): Trigger flusher: writes tile SRAM -> DRAM
+- `sWaitFlushSync` (Pass 2): Wait for flusher to finish
+- `sNextBinTri` (Pass 2): Advance to next triangle in this tile's bin list, or flush
+- `sNextRenderTile` (Pass 2): Advance to next tile in full-screen iteration
+- `sDone` (Pass 2): Sequencer complete — pulse done for one cycle, return to idle
 
 ## Hardware Components
 

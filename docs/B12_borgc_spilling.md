@@ -29,13 +29,17 @@ Measured on the replay (797 shaders, `out/borgc_replay`, `BORGC_DEBUG=1`):
 
 ## Design
 
-| Piece | What |
-|---|---|
-| Legal | `legal.rs`: what the encoder takes with the allocated registers. No operand without a register, at most one window operand, none in an immediate or RISC-V form, x0 not as base, store value or destination. `check()` runs before encoding; a refusal names the instruction. |
-| Legalize | one pass, `legalize.rs`, between the pressure and the latency schedule: the fix-ups above move into it. ISA forms (`iseq_forms`, `fstep_forms`) stay lowering, not legalization. |
-| Spilling | `spill_to_fit`, after all passes, on the allocator's pressure: while more values are live than registers, spill the one with the furthest next use. Each definition (a phi web's every copy) gets its own register and a store; each use a reload. Constants are never chosen. |
-| Helper lanes | they also execute spill stores (hardware, below), so every stage can spill. |
-| Compile | one selection; the recompile ladders go (step 6; today late spilling is the ladder's last try). |
+- Legal: `legal.rs`: what the encoder takes with the allocated registers. No operand without a
+  register, at most one window operand, none in an immediate or RISC-V form, x0 not as base, store
+  value or destination. `check()` runs before encoding; a refusal names the instruction.
+- Legalize: one pass, `legalize.rs`, between the pressure and the latency schedule: the fix-ups
+  above move into it. ISA forms (`iseq_forms`, `fstep_forms`) stay lowering, not legalization.
+- Spilling: `spill_to_fit`, after all passes, on the allocator's pressure: while more values are
+  live than registers, spill the one with the furthest next use. Each definition (a phi web's every
+  copy) gets its own register and a store; each use a reload. Constants are never chosen.
+- Helper lanes: they also execute spill stores (hardware, below), so every stage can spill.
+- Compile: one selection; the recompile ladders go (step 6; today late spilling is the ladder's last
+  try).
 
 Spilling works on today's program, where B10 step 3 already made each phi web one register.
 Braun-Hack spilling in SSA would move out-of-SSA after spilling; only if reload cost shows up.
@@ -79,14 +83,18 @@ Braun & Hack, "Register Spilling and Live-Range Splitting for SSA-Form Programs"
 linear program, which on SIMT is exact (a value written on one side of an `if` keeps the other
 lanes' contents in its register while the other side runs).
 
-| Piece | As built |
-|---|---|
-| Next use | `block::NextUse`: per block on the logical CFG, each value's distance to its next read; an edge leaving a loop adds 2^16. |
-| Where | the first position with more live values than free registers (linear CFG, the TEX block counts 4), or a BARRIER any value crosses. |
-| Eviction | a constant built near its reads, rebuilt per block (LUI/ADDI); then compute's least read preset constant, for the whole program; then the value with the furthest next use. A reload leaves again for one more load. Never a value read at the peak or right after it, except at a barrier. |
-| Split | at the peak, or at the start of the outermost loop the value enters live there; earlier reads keep it. |
-| Stores, reloads | a store after each definition (SW in compute, SWS in draw shaders); from the split on, a block loads the value once. |
-| Compile | once; compute sinks loads only when that runs out of registers. |
+- Next use: `block::NextUse`: per block on the logical CFG, each value's distance to its next read;
+  an edge leaving a loop adds 2^16.
+- Where: the first position with more live values than free registers (linear CFG, the TEX block
+  counts 4), or a BARRIER any value crosses.
+- Eviction: a constant built near its reads, rebuilt per block (LUI/ADDI); then compute's least read
+  preset constant, for the whole program; then the value with the furthest next use. A reload leaves
+  again for one more load. Never a value read at the peak or right after it, except at a barrier.
+- Split: at the peak, or at the start of the outermost loop the value enters live there; earlier
+  reads keep it.
+- Stores, reloads: a store after each definition (SW in compute, SWS in draw shaders); from the
+  split on, a block loads the value once.
+- Compile: once; compute sinks loads only when that runs out of registers.
 
 Replay (797 shaders): 1,065 -> 802 compiles, 7.1 -> 5.8 s, none refused; 44 compute shaders 3%
 smaller, the 2 largest fragment shaders 14%. In one compile, six compute cases that cost step 6 up

@@ -92,10 +92,10 @@ Each shader needs its own set of **uniform registers** — values that
 are loaded once per triangle and must persist across all pixel
 invocations:
 
-| Shader | Uniforms | I/O | Temporaries | Total |
-|---|---|---|---|---|
-| `rasterize.s` | 12 (edge constants, negated vertex positions) | 3 outputs (e0, e1, e2) + 2 hw inputs (r30, r31) | ~5 | 17 |
-| `shader.frag` | 19 (18 vertex colors + inv_area) | 3 inputs (e0, e1, e2) + 6 outputs (R,G,B,Z,U,V) | ~3 | 29 |
+- `rasterize.s`: Uniforms 12 (edge constants, negated vertex positions); I/O 3 outputs (e0, e1,
+  e2) + 2 hw inputs (r30, r31); Temporaries ~5; Total 17
+- `shader.frag`: Uniforms 19 (18 vertex colors + inv_area); I/O 3 inputs (e0, e1, e2) + 6 outputs
+  (R,G,B,Z,U,V); Temporaries ~3; Total 29
 
 The fragment shader alone consumes 29 of 30 usable registers (r0–r29,
 with r30/r31 reserved for the hardware coordinate LUT). When chained

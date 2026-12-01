@@ -41,30 +41,40 @@ comes back.
 
 ### Stages
 
-| Stage | Work |
-|---|---|
-| F | instruction fetch from IMEM / the I-cache; PC + 4 |
-| D | decode; read rs1, rs2, rs3 (three read ports); scoreboard check; the quad's exec mask taken with the instruction |
-| X1..Xn | integer ALU, compares, Zbb, Zicond (n = 1); FMA, conversions (n = `fmaStages`); special functions (several cycles); memory, TEX, atomics (variable) |
-| W | write-back, gated by the instruction's lane mask |
+- F: instruction fetch from IMEM / the I-cache; PC + 4
+- D: decode; read rs1, rs2, rs3 (three read ports); scoreboard check; the quad's exec mask taken
+  with the instruction
+- X1..Xn: integer ALU, compares, Zbb, Zicond (n = 1); FMA, conversions (n = `fmaStages`); special
+  functions (several cycles); memory, TEX, atomics (variable)
+- W: write-back, gated by the instruction's lane mask
 
 Lanes stay in lockstep: all four go through each stage together.
 
 ### Hazards and how each is handled
 
-| Hazard | Handling in step 1 |
-|---|---|
-| Read after write | A scoreboard bit per register, set when an instruction that writes rd issues, cleared at its write-back. D stalls while a source register's bit is set. No forwarding. |
-| Write after write | The same scoreboard on rd: a later write cannot issue while an earlier one to the same register is in flight, so a short operation cannot overtake a long one. |
-| Write port | One write port per lane. Every arithmetic result takes `fmaStages` cycles: the integer path is padded to the FMA's length, so two results never meet at W. Variable-latency units (special functions, memory, TEX) take W in a slot the issue logic reserves. |
-| Branches | `BEQ`..`BGEU` and `JAL` resolve in X1 on the lowest active lane (as v1); F stops after a branch until it resolves, so nothing is flushed. Cost: 2 cycles per taken or untaken branch. |
-| Exec mask | `EXPUSH`, `EXELSE`, `EXPOP` update the mask in X1; D holds the next instruction until then (one bubble). Each instruction carries the mask it issued with to W, so a masked lane never writes. |
-| `EXANY`, `DDX`, `DDY` (and `QBALLOT`, `QSHUF` with Vulkan 1.1) | read all lanes' operand in D (as the DDX path does today); no new hazard |
-| Memory (`LW`, `SW`, AMOs) | The memory unit serves the lanes in turn as v1; D stalls until it is done (blocking). Loads write back through a reserved slot. Program order holds without further work. |
-| TEX | Blocking, as v1: D stalls until the texture unit has written all four lanes. |
-| CSR reads | System values are constant per quad, `uniform0..31` constant per draw: no hazard. CSR writes (fragment outputs, `out_pos`, the setup ROM's `setup_screen`/`setup_det` the walker captures) happen at W in order. |
-| `BARRIER`, `ZTEST`, the end of the program | D waits until the pipeline is empty. |
-| I-cache miss | F stalls. |
+- Read after write: A scoreboard bit per register, set when an instruction that writes rd issues,
+  cleared at its write-back. D stalls while a source register's bit is set. No forwarding.
+- Write after write: The same scoreboard on rd: a later write cannot issue while an earlier one to
+  the same register is in flight, so a short operation cannot overtake a long one.
+- Write port: One write port per lane. Every arithmetic result takes `fmaStages` cycles: the integer
+  path is padded to the FMA's length, so two results never meet at W. Variable-latency units
+  (special functions, memory, TEX) take W in a slot the issue logic reserves.
+- Branches: `BEQ`..`BGEU` and `JAL` resolve in X1 on the lowest active lane (as v1); F stops after a
+  branch until it resolves, so nothing is flushed. Cost: 2 cycles per taken or untaken branch.
+- Exec mask: `EXPUSH`, `EXELSE`, `EXPOP` update the mask in X1; D holds the next instruction until
+  then (one bubble). Each instruction carries the mask it issued with to W, so a masked lane never
+  writes.
+- `EXANY`, `DDX`, `DDY` (and `QBALLOT`, `QSHUF` with Vulkan 1.1): read all lanes' operand in D (as
+  the DDX path does today); no new hazard
+- Memory (`LW`, `SW`, AMOs): The memory unit serves the lanes in turn as v1; D stalls until it is
+  done (blocking). Loads write back through a reserved slot. Program order holds without further
+  work.
+- TEX: Blocking, as v1: D stalls until the texture unit has written all four lanes.
+- CSR reads: System values are constant per quad, `uniform0..31` constant per draw: no hazard. CSR
+  writes (fragment outputs, `out_pos`, the setup ROM's `setup_screen`/`setup_det` the walker
+  captures) happen at W in order.
+- `BARRIER`, `ZTEST`, the end of the program: D waits until the pipeline is empty.
+- I-cache miss: F stalls.
 
 ### Register file read ports
 
@@ -119,7 +129,7 @@ Measured (direct_sim, 128 × 128, cycles per frame):
 | Step 1: issue every cycle, three read ports, stage valid bits | 1,957,408 | 4,111,116 |
 | Write-through bypass | 1,804,370 | 3,798,098 |
 | borgc schedules for the pipeline's latency | 1,655,427 | 3,494,516 |
-| Sampler: skip LOD for one level, ack on latch, skip zero multiplies, fold the axis state | 1,499,725 |  |
+| Sampler: skip LOD for one level, ack on latch, skip zero multiplies, fold axis state | 1,499,725 |
 | borgc refines 1/x, inversesqrt and division in every stage (precision) | 1,580,095 |  |
 
 vkcube's fragment shader after the bypass: 1.53 M cycles, of them 0.29 M issuing (5.3 cycles per
@@ -140,18 +150,32 @@ D issues from another quad (fine-grained multithreading, as every GPU). The desi
 GCN rather than a scoreboard machine: a fixed rotation over the quads hides the pipeline's
 depth, and the compiler, not the hardware, tracks the long-latency units.
 
-| Item | Design |
-|---|---|
-| Slots | `quadSlots` hardware quads: 4 on ULX3S, 1 on Wafer (see below), 8 later if it pays |
-| Per slot | PC, exec-mask stack, CSR state (system values, outputs), a slot in the register file, two wait counters |
-| Issue | round robin: the cycle after slot k issues, slot k + 1 is asked first. A slot without a quad, or waiting on a counter, a drain or `BARRIER`, gives its turn to the next. |
-| Register hazards | The step-1 check against the stages in flight stays, compared within a slot. With four slots in rotation an instruction's successor in the same quad comes 4 cycles later, the bypass needs 5: a dependent pair waits one cycle, and only when the other slots are idle does it wait the full 5. No scoreboard. |
-| Register file | block RAM: 4 lanes × 32 registers × 32 bits per quad = 4 Kbit. A DP16KD in 512 × 36 mode holds 16 quads' worth of one lane and one read port; three read ports and four lanes take 12 blocks for up to 16 quads (`23 of 208` in use today). The LUTRAM copies of step 1 go. |
-| TEX, memory, FATTR, SOUT | non-blocking for the pipeline. Issue increments the slot's counter (one for TEX, one for memory and attribute traffic); the unit's result is written to the slot's registers when it arrives, through the write port in a cycle W leaves free, and decrements the counter. |
-| Waits | `WAITCNT tex, mem` (new, custom-2) holds the slot until its counters are at most the given values, as GCN's `s_waitcnt`. borgc places it before the first read of a result, after the independent work it can schedule between. Before borgc places them, a slot waits right after each request (the first build), which is correct and still lets the other slots run. |
-| Fragment order | Two quads covering the same pixels must write the tile in primitive order (blending, depth). The dispatcher does not start a quad whose 2 × 2 position matches a quad in flight from an earlier primitive. |
-| Compute | quads of one workgroup run interleaved; `BARRIER` waits until every quad of the group arrives (the compute sequencer's segments become a counter) |
-| Vertex | invocations are independent |
+- Slots: `quadSlots` hardware quads: 4 on ULX3S, 1 on Wafer (see below), 8 later if it pays
+- Per slot: PC, exec-mask stack, CSR state (system values, outputs), a slot in the register file,
+  two wait counters
+- Issue: round robin: the cycle after slot k issues, slot k + 1 is asked first. A slot without a
+  quad, or waiting on a counter, a drain or `BARRIER`, gives its turn to the next.
+- Register hazards: The step-1 check against the stages in flight stays, compared within a slot.
+  With four slots in rotation an instruction's successor in the same quad comes 4 cycles later, the
+  bypass needs 5: a dependent pair waits one cycle, and only when the other slots are idle does it
+  wait the full 5. No scoreboard.
+- Register file: block RAM: 4 lanes × 32 registers × 32 bits per quad = 4 Kbit. A DP16KD in 512 × 36
+  mode holds 16 quads' worth of one lane and one read port; three read ports and four lanes take 12
+  blocks for up to 16 quads (`23 of 208` in use today). The LUTRAM copies of step 1 go.
+- TEX, memory, FATTR, SOUT: non-blocking for the pipeline. Issue increments the slot's counter (one
+  for TEX, one for memory and attribute traffic); the unit's result is written to the slot's
+  registers when it arrives, through the write port in a cycle W leaves free, and decrements the
+  counter.
+- Waits: `WAITCNT tex, mem` (new, custom-2) holds the slot until its counters are at most the given
+  values, as GCN's `s_waitcnt`. borgc places it before the first read of a result, after the
+  independent work it can schedule between. Before borgc places them, a slot waits right after each
+  request (the first build), which is correct and still lets the other slots run.
+- Fragment order: Two quads covering the same pixels must write the tile in primitive order
+  (blending, depth). The dispatcher does not start a quad whose 2 × 2 position matches a quad in
+  flight from an earlier primitive.
+- Compute: quads of one workgroup run interleaved; `BARRIER` waits until every quad of the group
+  arrives (the compute sequencer's segments become a counter)
+- Vertex: invocations are independent
 
 Expected: close to one instruction per cycle when four quads have work, TEX and memory latency
 hidden behind the other quads instead of stalled. One quad alone runs as fast as in step 1: a

@@ -9,15 +9,20 @@ hardware closes those gaps. It is the only geometry path: `borgc` and `borgvk`
 target it, and the legacy per-triangle descriptors were
 removed (see [The legacy path](#the-legacy-path)).
 
-| Limit | Legacy Borg | Draw front end | Vulkan 1.0 |
-|---|---|---|---|
-| Vertex shader outputs | position only (r0-r2, screen space) | position + any number of `SOUT`s | 64 components |
-| Fragment shader inputs | 5 components + z, fixed layout | `FATTR` of any component | 64 components |
-| Interpolation | screen-linear (affine) | perspective-correct | perspective-correct |
-| Clipping | none; w <= 0 breaks | exact, without clipping | view volume |
-| Vertex input | fixed 8 words, pre-assembled | vertex pulling with `LW` | 16 attributes, indices, instancing |
-| Topologies | triangle list only | list, strip, fan, restart | + points, lines |
-| Triangles per render | 31 | 65,535 | unbounded (driver splits renders) |
+- Vertex shader outputs — Legacy Borg: position only (r0-r2, screen space); Draw front end:
+  position + any number of `SOUT`s; Vulkan 1.0: 64 components
+- Fragment shader inputs — Legacy Borg: 5 components + z, fixed layout; Draw front end: `FATTR` of
+  any component; Vulkan 1.0: 64 components
+- Interpolation — Legacy Borg: screen-linear (affine); Draw front end: perspective-correct; Vulkan
+  1.0: perspective-correct
+- Clipping — Legacy Borg: none; w <= 0 breaks; Draw front end: exact, without clipping; Vulkan 1.0:
+  view volume
+- Vertex input — Legacy Borg: fixed 8 words, pre-assembled; Draw front end: vertex pulling with
+  `LW`; Vulkan 1.0: 16 attributes, indices, instancing
+- Topologies — Legacy Borg: triangle list only; Draw front end: list, strip, fan, restart; Vulkan
+  1.0: + points, lines
+- Triangles per render — Legacy Borg: 31; Draw front end: 65,535; Vulkan 1.0: unbounded (driver
+  splits renders)
 
 ## Design in one paragraph
 
@@ -43,32 +48,32 @@ fragment shader reads a varying's three per-vertex values with a new load,
 
 All `nogen`, decoded in `Borg.wireDraw`.
 
-| Register | Offset | Contents |
-|---|---|---|
-| `DRAW_CFG` | 0x33C | bit 0 mode (1 = draw), 2:1 topology (0 list, 1 strip, 2 fan), 4:3 index type (0 none, 1 u16, 2 u32), 5 primitive restart, 9:6 record shift (reset 8) |
-| `DRAW_VERTEX_COUNT` | 0x340 | vertices (or indices) per instance |
-| `DRAW_INSTANCE_COUNT` | 0x344 | instances |
-| `DRAW_FIRST_VERTEX` | 0x348 | added to the position of a non-indexed vertex |
-| `DRAW_FIRST_INSTANCE` | 0x34C | added to the instance number |
-| `DRAW_VERTEX_OFFSET` | 0x350 | added to every index (signed) |
-| `DRAW_INDEX_BASE` | 0x354 | index buffer, byte address |
-| `VIEWPORT_SX/SY/OX/OY` | 0x358-0x364 | FP32: screen = ndc * s + o |
-| `DEPTH_SCALE/OFFSET` | 0x368, 0x36C | FP32: FragCoord.z = z_ndc * scale + offset |
-| `DRAW_VS_CONST` | 0x370 | the vertex shader's constant window (7 words), 0 = none |
-| `DRAW_FS_CONST` | 0x374 | the fragment shader's constant window (12 words), 0 = none |
-| `SAMPLE_MASK_CFG` | 0x380 | [3:0] sample mask, [4] alpha to coverage, [5] shader mask in r19, [6] one sample |
-| `SEQ_TILE_ROWS` | 0x384 | the render window's tile rows (0 = `SEQ_TILES_PER_ROW`) |
-| `FB_ORIGIN` | 0x388 | the window's first tile: x [11:0], y [27:16] |
-| `FB_PITCH` | 0x38C | the framebuffer's tiles per row (0 = `SEQ_TILES_PER_ROW`) |
-| `ATT_CFG` | 0x390 | [1:0] colour attachments - 1, [4:2] loadOp LOAD of attachments 1-3 |
-| `ATT_FORMAT` | 0x394 | `FLUSH_FORMAT` of attachments 1-3: [2:0], [5:3], [8:6] (B3) |
-| `ATT_BASE1..3` | 0x398-0x3A0 | colour base of attachments 1-3 |
-| `ATT_CLEAR_RG1..3` | 0x3A4-0x3AC | clear R, G (FP16) of attachments 1-3 |
-| `ATT_CLEAR_BA1..3` | 0x3B0-0x3B8 | clear B (FP16 [31:16]) and A (UNORM8 [7:0]) of attachments 1-3 |
-| `DEPTH_BIAS_CONST` | 0x3BC | FP32 `depthBiasConstantFactor` (see Depth bias) |
-| `DEPTH_BIAS_SLOPE` | 0x3C0 | FP32 `depthBiasSlopeFactor` |
-| `ATT_CLEAR_EXT0..3` | 0x3C4-0x3D0 | RAW64 clear word 1 of attachments 0-3 (B3) |
-| `ATT_CLEAR_W2_0..3`, `ATT_CLEAR_W3_0..3` | 0x3D4-0x3F0 | RAW128 clear words 2, 3 (B3) |
+- `DRAW_CFG` (0x33C): bit 0 mode (1 = draw), 2:1 topology (0 list, 1 strip, 2 fan), 4:3 index type
+  (0 none, 1 u16, 2 u32), 5 primitive restart, 9:6 record shift (reset 8)
+- `DRAW_VERTEX_COUNT` (0x340): vertices (or indices) per instance
+- `DRAW_INSTANCE_COUNT` (0x344): instances
+- `DRAW_FIRST_VERTEX` (0x348): added to the position of a non-indexed vertex
+- `DRAW_FIRST_INSTANCE` (0x34C): added to the instance number
+- `DRAW_VERTEX_OFFSET` (0x350): added to every index (signed)
+- `DRAW_INDEX_BASE` (0x354): index buffer, byte address
+- `VIEWPORT_SX/SY/OX/OY` (0x358-0x364): FP32: screen = ndc * s + o
+- `DEPTH_SCALE/OFFSET` (0x368, 0x36C): FP32: FragCoord.z = z_ndc * scale + offset
+- `DRAW_VS_CONST` (0x370): the vertex shader's constant window (7 words), 0 = none
+- `DRAW_FS_CONST` (0x374): the fragment shader's constant window (12 words), 0 = none
+- `SAMPLE_MASK_CFG` (0x380): [3:0] sample mask, [4] alpha to coverage, [5] shader mask in r19, [6]
+  one sample
+- `SEQ_TILE_ROWS` (0x384): the render window's tile rows (0 = `SEQ_TILES_PER_ROW`)
+- `FB_ORIGIN` (0x388): the window's first tile: x [11:0], y [27:16]
+- `FB_PITCH` (0x38C): the framebuffer's tiles per row (0 = `SEQ_TILES_PER_ROW`)
+- `ATT_CFG` (0x390): [1:0] colour attachments - 1, [4:2] loadOp LOAD of attachments 1-3
+- `ATT_FORMAT` (0x394): `FLUSH_FORMAT` of attachments 1-3: [2:0], [5:3], [8:6] (B3)
+- `ATT_BASE1..3` (0x398-0x3A0): colour base of attachments 1-3
+- `ATT_CLEAR_RG1..3` (0x3A4-0x3AC): clear R, G (FP16) of attachments 1-3
+- `ATT_CLEAR_BA1..3` (0x3B0-0x3B8): clear B (FP16 [31:16]) and A (UNORM8 [7:0]) of attachments 1-3
+- `DEPTH_BIAS_CONST` (0x3BC): FP32 `depthBiasConstantFactor` (see Depth bias)
+- `DEPTH_BIAS_SLOPE` (0x3C0): FP32 `depthBiasSlopeFactor`
+- `ATT_CLEAR_EXT0..3` (0x3C4-0x3D0): RAW64 clear word 1 of attachments 0-3 (B3)
+- `ATT_CLEAR_W2_0..3`, `ATT_CLEAR_W3_0..3` (0x3D4-0x3F0): RAW128 clear words 2, 3 (B3)
 
 The draw also uses the sequencer's existing registers: vertex and fragment
 shader address and length, bin base and row size, `SEQ_SETUP_BASE` (the
@@ -103,12 +108,11 @@ allows.
 
 ## Vertex stage
 
-| Where | At vertex-shader start |
-|---|---|
-| CSR `vertex_index` | `VertexIndex` (integer); also in r30 |
-| CSR `instance_index` | `InstanceIndex` (integer); also in r31 |
-| u25-u31 | the constant window, loaded from `DRAW_VS_CONST` once per draw (see [Constant windows](#records-and-the-uniform-bank)) |
-| `out_pos0..3` | output CSRs: clip-space X, Y, Z, W |
+- CSR `vertex_index`: `VertexIndex` (integer); also in r30
+- CSR `instance_index`: `InstanceIndex` (integer); also in r31
+- u25-u31: the constant window, loaded from `DRAW_VS_CONST` once per draw (see [Constant
+  windows](#records-and-the-uniform-bank))
+- `out_pos0..3`: output CSRs: clip-space X, Y, Z, W
 
 Lanes 0-2 are the triangle's three corners; lane 3 is masked off. A
 single-lane build runs the shader three times. The shader reaches vertex
@@ -235,16 +239,19 @@ always, r5-r7 while it reads the barycentrics, r10-r12 for `FATTR`).
 
 | Register | At fragment-shader start |
 |---|---|
-| r1-r3 | `E0..E2`: the edge planes, unscaled (see [Watertight edges](#watertight-edges)) |
+| r1-r3 | `E0..E2`: the edge planes, unscaled (see [Watertight edges]) |
 | r4, r10 | `Zn = z_ndc` and `Zf = 1 - z_ndc` |
 | r5-r7 | perspective-correct barycentrics `λk = Ek / sum(E)`; CSR `bary0`..`bary2` |
 | r8       | `FragCoord.w = sum(E) * |1/det M| = 1/w`; CSR `inv_w`       |
 | r9 | clobbered |
-| r11-r14 | the depth at each MSAA sample, not written at one sample (see [Per-sample depth](#per-sample-depth)) |
+| r11-r14 | the depth at each MSAA sample, not written at one sample (see [Per-sample depth]) |
 | r29 | `FragCoord.z` (CSR `frag_z`); the fragment's depth unless the shader writes `out_depth` |
 | r30, r31 | `FragCoord.xy`, the pixel centre; CSR `frag_x`, `frag_y` |
 | u0-u19 | the triangle's record image: its planes (see below); CSR `uniform0`+u |
 | u20-u31 | the constant window, loaded from `DRAW_FS_CONST` once per render |
+
+[Watertight edges]: #watertight-edges
+[Per-sample depth]: #per-sample-depth
 
 The noperspective barycentric of corner k is `Ek * Wk * |1/det M|`
 (`Wk` is available if the vertex shader outputs it as a varying).
@@ -561,25 +568,36 @@ holds five varying components; use 10 for up to 64.
 
 ## Tests
 
-| What | Test |
-|---|---|
-| `SOUT` by corner, `FATTR` to every lane, the vertex indices | `BorgCoreDrawTests` |
-| `FRCP`/`FRSQ` over FP32's range | `FrcpFp32RangeTests` |
-| Setup ROM vs a double-precision inverse, corners behind the eye | `BorgSetupRomTests` |
-| Raster ROM: planes, barycentrics, 1/w, depth | `BorgSetupRomTests` |
-| Whole draws: perspective-correct varyings, depth planes, corners behind the eye, lists, strips, fans, restart, instancing; single-lane, 4-lane and Wafer sizing | `BorgDrawTests` |
-| Shared edges covered exactly once (an edge through samples, a random perspective fan) | `BorgDrawTests.shared_edges_are_covered_exactly_once` |
-| Static sample mask, alpha to coverage, shader mask, SMASK | `BorgDrawTests.sample_mask_alpha_to_coverage_and_smask` |
-| Depth tested at each sample's position | `BorgDrawTests.depth_is_tested_per_sample` |
-| A 16x8 framebuffer as one non-square window and as two windows | `BorgDrawTests.render_windows_and_non_square_framebuffers` |
-| Three colour attachments (cleared, BGRA, loaded) with depth LESS | `BorgDrawTests.several_colour_attachments` |
-| One entry per bin: every topology, restart and instancing, depth ALWAYS and LESS, 1x and 4x, in parts equal to one render (colour, depth, occlusion count) | `BorgDrawTests.a_full_bin_renders_in_parts` |
-| Four draws with two fragment states as one render list, against the same draws one render each; 1 lane, 4 lanes, Wafer sizing | `BorgDrawTests.render_list_of_draws_with_two_states` |
-| The same render list with one entry per bin: the states played again for each part | `BorgDrawTests.a_render_list_renders_in_parts` |
-| `TILE_LOAD` keep: a loading render leaves the tiles it does not reach untouched | `BorgDrawQuadTests.raw_colour_formats_and_tld` |
-| One sample: centre coverage and depth, one count per pixel, exact resolve, masks on sample 0; resident and Wafer multi-pass | `BorgDrawTests.single_sample_rasterization` |
-| Depth bias against a reference, random triangles incl. corners behind the eye | `BorgSetupRomTests.setup_rom_adds_depth_bias` |
-| Depth bias in a draw: the constant term to r for D16 and D32_SFLOAT, the slope term to the sample, negative biased depth | `BorgDrawTests.depth_bias_constant_and_slope` |
+- `SOUT` by corner, `FATTR` to every lane, the vertex indices: `BorgCoreDrawTests`
+- `FRCP`/`FRSQ` over FP32's range: `FrcpFp32RangeTests`
+- Setup ROM vs a double-precision inverse, corners behind the eye: `BorgSetupRomTests`
+- Raster ROM: planes, barycentrics, 1/w, depth: `BorgSetupRomTests`
+- Whole draws: perspective-correct varyings, depth planes, corners behind the eye, lists, strips,
+  fans, restart, instancing; single-lane, 4-lane and Wafer sizing: `BorgDrawTests`
+- Shared edges covered exactly once (an edge through samples, a random perspective fan):
+  `BorgDrawTests.shared_edges_are_covered_exactly_once`
+- Static sample mask, alpha to coverage, shader mask, SMASK:
+  `BorgDrawTests.sample_mask_alpha_to_coverage_and_smask`
+- Depth tested at each sample's position: `BorgDrawTests.depth_is_tested_per_sample`
+- A 16x8 framebuffer as one non-square window and as two windows:
+  `BorgDrawTests.render_windows_and_non_square_framebuffers`
+- Three colour attachments (cleared, BGRA, loaded) with depth LESS:
+  `BorgDrawTests.several_colour_attachments`
+- One entry per bin: every topology, restart and instancing, depth ALWAYS and LESS, 1x and 4x, in
+  parts equal to one render (colour, depth, occlusion count):
+  `BorgDrawTests.a_full_bin_renders_in_parts`
+- Four draws with two fragment states as one render list, against the same draws one render each; 1
+  lane, 4 lanes, Wafer sizing: `BorgDrawTests.render_list_of_draws_with_two_states`
+- The same render list with one entry per bin: the states played again for each part:
+  `BorgDrawTests.a_render_list_renders_in_parts`
+- `TILE_LOAD` keep: a loading render leaves the tiles it does not reach untouched:
+  `BorgDrawQuadTests.raw_colour_formats_and_tld`
+- One sample: centre coverage and depth, one count per pixel, exact resolve, masks on sample 0;
+  resident and Wafer multi-pass: `BorgDrawTests.single_sample_rasterization`
+- Depth bias against a reference, random triangles incl. corners behind the eye:
+  `BorgSetupRomTests.setup_rom_adds_depth_bias`
+- Depth bias in a draw: the constant term to r for D16 and D32_SFLOAT, the slope term to the sample,
+  negative biased depth: `BorgDrawTests.depth_bias_constant_and_slope`
 
 ## Not covered yet
 

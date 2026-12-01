@@ -30,69 +30,93 @@ Not goals: traps, a stack, function calls through memory, privilege modes, virtu
 
 ## Decisions
 
-| Question | Decision | Why |
-|---|---|---|
-| How does a shader find its descriptors? | Through CSR `root`, the address of the draw's root table | A CSR keeps every register general; it costs one instruction per shader. AMD and Intel preload table pointers into registers by ABI, NVIDIA reads a constant bank. |
-| `FDIV.S`, `FSQRT.S` | Not implemented | Vulkan asks for 2.5 ULP division and inherits `sqrt` from `inversesqrt`; `FRCP`/`FRSQ` with a Newton step meet that, as on NVIDIA, AMD and Mali. |
-| `SB`, `SH` | Not in v2's first version; encodings reserved, the memory port prepared | Vulkan 1.0 storage is 32-bit; 8- and 16-bit storage are extensions. They need byte enables down to the memory (below). |
-| `pow`, `exp`, `log` | `FEXP2` and `FLOG2` in the special-function unit; `sin`, `cos`, `tan` and the inverses as borgc polynomials on `FMA` | VideoCore IV's set (`RECIP`, `RECIPSQRT`, `EXP2`, `LOG2`); Mali also does the trigonometric functions in software |
-| sRGB render targets | Fixed function: the tile loader decodes, the flusher encodes, the tile holds linear colour | What every GPU's ROP does; `FSRGB` and the shader-side decode table go |
-| Migration | Gradual, one group of instructions or one register role per step, on main | v1 uses only major opcodes 0x00 and 0x04; every RISC-V major opcode ends in binary 11, so both decode side by side with no mode bit |
+- How does a shader find its descriptors? — Decision: Through CSR `root`, the address of the draw's
+  root table; Why: A CSR keeps every register general; it costs one instruction per shader. AMD and
+  Intel preload table pointers into registers by ABI, NVIDIA reads a constant bank.
+- `FDIV.S`, `FSQRT.S` — Decision: Not implemented; Why: Vulkan asks for 2.5 ULP division and
+  inherits `sqrt` from `inversesqrt`; `FRCP`/`FRSQ` with a Newton step meet that, as on NVIDIA, AMD
+  and Mali.
+- `SB`, `SH` — Decision: Not in v2's first version; encodings reserved, the memory port prepared;
+  Why: Vulkan 1.0 storage is 32-bit; 8- and 16-bit storage are extensions. They need byte enables
+  down to the memory (below).
+- `pow`, `exp`, `log` — Decision: `FEXP2` and `FLOG2` in the special-function unit; `sin`, `cos`,
+  `tan` and the inverses as borgc polynomials on `FMA`; Why: VideoCore IV's set (`RECIP`,
+  `RECIPSQRT`, `EXP2`, `LOG2`); Mali also does the trigonometric functions in software
+- sRGB render targets — Decision: Fixed function: the tile loader decodes, the flusher encodes, the
+  tile holds linear colour; Why: What every GPU's ROP does; `FSRGB` and the shader-side decode table
+  go
+- Migration — Decision: Gradual, one group of instructions or one register role per step, on main;
+  Why: v1 uses only major opcodes 0x00 and 0x04; every RISC-V major opcode ends in binary 11, so
+  both decode side by side with no mode bit
 
 ## What changes from v1
 
-| v1 | v2 |
-|---|---|
-| Own formats: R4-type opcode 0x04, R-type opcode 0x00 + funct7 | RISC-V R/R4/I/S/B/U/J formats; GPU ops in custom-0..3 |
-| One operand per instruction from a 32-word uniform window, picked by f3 | No window: immediates (`ADDI`, `LUI`) and loads from a constant buffer |
-| No zero register; zero built as `r30 - r30` | `x0` is zero |
-| `BRZ`/`BRNZ` on lane 0's raw bits, 10-bit offset; `JMP` 18-bit | `BEQ`..`BGEU` (12-bit), `JAL` (20-bit); the same uniformity rule |
-| Comparisons `ISLT`, `ISLTU`, `ISEQ`, `FSTEP` | `SLT[U][I]`, `FEQ/FLT/FLE.S`, `MIN[U]`/`MAX[U]`, `FMIN/FMAX.S`, `CZERO.*` |
-| `FNEG` + `FADD` for a subtraction | `FSUB.S`, `FSGNJ[N|X].S`, `FMSUB/FNMADD/FNMSUB.S` |
-| `FSRGB`, idiom-matched from `pow` | gone; `FEXP2`, `FLOG2`; sRGB attachments in the tile path |
-| r30/r31: pixel centre, VertexIndex/InstanceIndex, invocation IDs | CSR reads |
-| r24-r29 snooped as fragment outputs, r19 sample mask, r25 kill | CSR writes |
-| TEX writes r20-r23 by convention, FATTR r10-r12 | any aligned group the compiler picks (the hardware already allows it) |
-| `TEX rd, u, v, ctl`: ctl = descriptor indices and options | `TEX rd, u, v, desc`: desc = texture descriptor address |
-| `LOAD`/`STORE`: word index from `LS_BASE` | `LW`, `SW` at register + 12-bit offset |
-| atomics as a per-lane critical section | `AMO*.W` (Zaamo) and `AMOCAS.W` (Zacas) |
-| no protection | base and limit per context |
+- Own formats: R4-type opcode 0x04, R-type opcode 0x00 + funct7 → RISC-V R/R4/I/S/B/U/J formats; GPU
+  ops in custom-0..3
+- One operand per instruction from a 32-word uniform window, picked by f3 → No window: immediates
+  (`ADDI`, `LUI`) and loads from a constant buffer
+- No zero register; zero built as `r30 - r30` → `x0` is zero
+- `BRZ`/`BRNZ` on lane 0's raw bits, 10-bit offset; `JMP` 18-bit → `BEQ`..`BGEU` (12-bit), `JAL`
+  (20-bit); the same uniformity rule
+- Comparisons `ISLT`, `ISLTU`, `ISEQ`, `FSTEP` → `SLT[U][I]`, `FEQ/FLT/FLE.S`, `MIN[U]`/`MAX[U]`,
+  `FMIN/FMAX.S`, `CZERO.*`
+- `FNEG` + `FADD` for a subtraction → `FSUB.S`, `FSGNJ[N|X].S`, `FMSUB/FNMADD/FNMSUB.S`
+- `FSRGB`, idiom-matched from `pow` → gone; `FEXP2`, `FLOG2`; sRGB attachments in the tile path
+- r30/r31: pixel centre, VertexIndex/InstanceIndex, invocation IDs → CSR reads
+- r24-r29 snooped as fragment outputs, r19 sample mask, r25 kill → CSR writes
+- TEX writes r20-r23 by convention, FATTR r10-r12 → any aligned group the compiler picks (the
+  hardware already allows it)
+- `TEX rd, u, v, ctl`: ctl = descriptor indices and options → `TEX rd, u, v, desc`: desc = texture
+  descriptor address
+- `LOAD`/`STORE`: word index from `LS_BASE` → `LW`, `SW` at register + 12-bit offset
+- atomics as a per-lane critical section → `AMO*.W` (Zaamo) and `AMOCAS.W` (Zacas)
+- no protection → base and limit per context
 
 ## Encoding
 
 Standard RISC-V formats and opcodes, 32-bit little-endian words. The all-zero word stays the
 end of a program: RISC-V defines it as illegal, so no valid program loses an encoding.
 
-| Major opcode | Use |
-|---|---|
-| LOAD 0x03, STORE 0x23, OP-IMM 0x13, OP 0x33, LUI 0x37, AUIPC 0x17, BRANCH 0x63, JAL 0x6F, JALR 0x67, MISC-MEM 0x0F, SYSTEM 0x73 | RV32I, Zmmul, Zbb, Zicond, Zicsr (system-value CSRs), `FENCE` |
-| OP-FP 0x53, MADD 0x43, MSUB 0x47, NMSUB 0x4B, NMADD 0x4F | Zfinx (FP32 in x registers), Zhinxmin conversions |
-| AMO 0x2F | Zaamo, Zacas (32-bit) |
-| custom-0 0x0B | Special functions and derivatives: `FRCP`, `FRSQ`, `FEXP2`, `FLOG2`, `DDX`, `DDY` |
-| custom-1 0x2B | Texture and attachment: `TEX`, `TEXA`, `TEXS`, `TLD`, `ZTEST`; `RAST` |
-| custom-2 0x5B | Geometry: `SOUT`, `FATTR`; `SWS`, the spill store |
-| custom-3 0x7B | Control and quad: `EXPUSH`, `EXELSE`, `EXPOP`, `EXANY`, `BARRIER`, `QBALLOT`, `QSHUF` |
+- LOAD 0x03, STORE 0x23, OP-IMM 0x13, OP 0x33, LUI 0x37, AUIPC 0x17, BRANCH 0x63, JAL 0x6F, JALR
+  0x67, MISC-MEM 0x0F, SYSTEM 0x73: RV32I, Zmmul, Zbb, Zicond, Zicsr (system-value CSRs), `FENCE`
+- OP-FP 0x53, MADD 0x43, MSUB 0x47, NMSUB 0x4B, NMADD 0x4F: Zfinx (FP32 in x registers), Zhinxmin
+  conversions
+- AMO 0x2F: Zaamo, Zacas (32-bit)
+- custom-0 0x0B: Special functions and derivatives: `FRCP`, `FRSQ`, `FEXP2`, `FLOG2`, `DDX`, `DDY`
+- custom-1 0x2B: Texture and attachment: `TEX`, `TEXA`, `TEXS`, `TLD`, `ZTEST`; `RAST`
+- custom-2 0x5B: Geometry: `SOUT`, `FATTR`; `SWS`, the spill store
+- custom-3 0x7B: Control and quad: `EXPUSH`, `EXELSE`, `EXPOP`, `EXANY`, `BARRIER`, `QBALLOT`,
+  `QSHUF`
 
 Custom instructions use the R format (funct7, rs2, rs1, funct3, rd) or R4 (rs3 in 31..27,
 funct2 in 26..25), so every register field sits where RISC-V puts it. The values as the opcode
 file has them (`hardware/borg/isa/rv_i`; named `.v2` until v1's forms went):
 
-| Instruction | Opcode | Format | funct3 | funct7 / funct2 | Operands |
-|---|---|---|---|---|---|
-| `FRCP`, `FRSQ`, `FEXP2`, `FLOG2` | 0x0B | R | 0 | 0x00..0x03 | rd, rs1 |
-| `DDX`, `DDY` | 0x0B | R | 1 | 0x00, 0x01 | rd, rs1; rs2 field: 0 coarse, 1 fine |
-| `TEX` | 0x2B | R4 | 0 | 0 | rd (group of 4), rs1 = u, rs2 = v, rs3 = texture descriptor address |
-| `TEXA` | 0x2B | R4 | 0 | 1 | rs1 = w or layer, rs2 = lod or bias, rs3 = dref |
-| `TEXS` | 0x2B | R | 1 | 0x00 | rs1 = sampler descriptor address, rs2 = control word |
-| `TLD` | 0x2B | R | 2 | 0x00 | rd; rs2 field = word |
-| `ZTEST` | 0x2B | R | 3 | 0x00 | — |
-| `RAST` | 0x2B | R | 4 | 0x00 | rs1, rs2 = pixel centre; the raster ROM's only computing instruction (B1) |
-| `SOUT` | 0x5B | R | 0 | 0x00 | rs2 = value; rs1 and rd fields = output component (as v1) |
-| `FATTR` | 0x5B | R | 1 | 0x00 | rd (group of 3); rs2 and rs1 fields = attribute (as v1) |
-| `SWS` | 0x5B | S | 2 | - | as SW (rs1 + imm12, rs2); helper lanes run it: a spill slot is the lane's own (B12) |
-| `EXPUSH`, `EXELSE`, `EXPOP`, `EXANY` | 0x7B | R | 0 | 0x00..0x03 | as v1 |
-| `BARRIER` | 0x7B | R | 1 | 0x00 | — |
-| `QBALLOT`, `QSHUF` | 0x7B | R | 2 | 0x00, 0x01 | reserved for Vulkan 1.1, see "Subgroups" |
+- `FRCP`, `FRSQ`, `FEXP2`, `FLOG2`: Opcode 0x0B, Format R, funct3 0, funct7 / funct2 0x00..0x03; rd,
+  rs1
+- `DDX`, `DDY`: Opcode 0x0B, Format R, funct3 1, funct7 / funct2 0x00, 0x01; rd, rs1; rs2 field: 0
+  coarse, 1 fine
+- `TEX`: Opcode 0x2B, Format R4, funct3 0, funct7 / funct2 0; rd (group of 4), rs1 = u, rs2 = v,
+  rs3 = texture descriptor address
+- `TEXA`: Opcode 0x2B, Format R4, funct3 0, funct7 / funct2 1; rs1 = w or layer, rs2 = lod or bias,
+  rs3 = dref
+- `TEXS`: Opcode 0x2B, Format R, funct3 1, funct7 / funct2 0x00; rs1 = sampler descriptor address,
+  rs2 = control word
+- `TLD`: Opcode 0x2B, Format R, funct3 2, funct7 / funct2 0x00; rd; rs2 field = word
+- `ZTEST`: Opcode 0x2B, Format R, funct3 3, funct7 / funct2 0x00; —
+- `RAST`: Opcode 0x2B, Format R, funct3 4, funct7 / funct2 0x00; rs1, rs2 = pixel centre; the raster
+  ROM's only computing instruction (B1)
+- `SOUT`: Opcode 0x5B, Format R, funct3 0, funct7 / funct2 0x00; rs2 = value; rs1 and rd fields =
+  output component (as v1)
+- `FATTR`: Opcode 0x5B, Format R, funct3 1, funct7 / funct2 0x00; rd (group of 3); rs2 and rs1
+  fields = attribute (as v1)
+- `SWS`: Opcode 0x5B, Format S, funct3 2, funct7 / funct2 -; as SW (rs1 + imm12, rs2); helper lanes
+  run it: a spill slot is the lane's own (B12)
+- `EXPUSH`, `EXELSE`, `EXPOP`, `EXANY`: Opcode 0x7B, Format R, funct3 0, funct7 / funct2 0x00..0x03;
+  as v1
+- `BARRIER`: Opcode 0x7B, Format R, funct3 1, funct7 / funct2 0x00; —
+- `QBALLOT`, `QSHUF`: Opcode 0x7B, Format R, funct3 2, funct7 / funct2 0x00, 0x01; reserved for
+  Vulkan 1.1, see "Subgroups"
 
 `TEXS` sets the sampler descriptor and the control word for the `TEX`s after it: v1's word
 without the descriptor indices (operation, gather component, compare, LOD mode, offsets), since
@@ -149,23 +173,24 @@ reads and writes registers only where an instruction names them. One v1 habit re
 still loads r30/r31 with the invocation IDs or the pixel centre, and borgc's spill code reads them;
 everything else uses the CSRs.
 
-| v1 fixed role | v2 |
-|---|---|
-| r30/r31 pixel centre (fragment) | CSR `frag_x`, `frag_y` (x + 0.5, y + 0.5), `frag_z`, `frag_w` |
-| r30/r31 VertexIndex, InstanceIndex | CSR `vertex_index`, `instance_index` |
-| r30/r31 invocation IDs, u29-u31 WorkgroupID | CSR `local_index`, `local_id` (packed as v1), `group_id_x/y/z` |
-| r5-r7 barycentrics, r8 1/w | CSR `bary0`..`bary2`, `inv_w` |
-| r0-r4, r9-r14 raster ROM state, r29 FragCoord.z | rasterizer-internal (r1-r14 since 7c); the shader reads `frag_z` |
-| r24 alpha, r26-r28 colour, r29 depth | CSR writes `out_c0`..`out_c3` (R, G, B, A or raw words), `out_depth` |
-| r0-r3 gl_Position (vertex) | CSR writes `out_pos0`..`out_pos3` (0x808-0x80B), x..w |
-| r25 kill | CSR write `discard` (sticky) |
-| r19 sample mask, `SMASK` | CSR `sample_mask` (read: coverage; write: output mask) |
-| `ATTIDX` | CSR `attachment` (0xCCF; attachment + 4 * slice) |
-| - | CSR `slot` (0xCD0): the quad slot the instruction runs on, for spill memory |
-| - | CSR `front_facing` (0xCD1): 1 for a front face, the triangle's as culling sees it |
-| r17-r19 and other constant presets, u20-u31 windows | none: immediates and constant-buffer loads |
-| r12-r14 workgroup base (borgc) | a register like any other |
-| root of the descriptors (v1: the base registers) | CSR `root` |
+- r30/r31 pixel centre (fragment) → CSR `frag_x`, `frag_y` (x + 0.5, y + 0.5), `frag_z`, `frag_w`
+- r30/r31 VertexIndex, InstanceIndex → CSR `vertex_index`, `instance_index`
+- r30/r31 invocation IDs, u29-u31 WorkgroupID → CSR `local_index`, `local_id` (packed as v1),
+  `group_id_x/y/z`
+- r5-r7 barycentrics, r8 1/w → CSR `bary0`..`bary2`, `inv_w`
+- r0-r4, r9-r14 raster ROM state, r29 FragCoord.z → rasterizer-internal (r1-r14 since 7c); the
+  shader reads `frag_z`
+- r24 alpha, r26-r28 colour, r29 depth → CSR writes `out_c0`..`out_c3` (R, G, B, A or raw words),
+  `out_depth`
+- r0-r3 gl_Position (vertex) → CSR writes `out_pos0`..`out_pos3` (0x808-0x80B), x..w
+- r25 kill → CSR write `discard` (sticky)
+- r19 sample mask, `SMASK` → CSR `sample_mask` (read: coverage; write: output mask)
+- `ATTIDX` → CSR `attachment` (0xCCF; attachment + 4 * slice)
+- - → CSR `slot` (0xCD0): the quad slot the instruction runs on, for spill memory
+- - → CSR `front_facing` (0xCD1): 1 for a front face, the triangle's as culling sees it
+- r17-r19 and other constant presets, u20-u31 windows → none: immediates and constant-buffer loads
+- r12-r14 workgroup base (borgc) → a register like any other
+- root of the descriptors (v1: the base registers) → CSR `root`
 
 A CSR read is `CSRRS rd, csr, x0`, a write `CSRRW x0, csr, rs1`. The raster and draw ROMs keep
 their state in registers of their own, not the shader's; that removes the snooping of
@@ -281,12 +306,15 @@ one process's GPU memory as one carve-out (`B5`), which is what the board has.
 The quad's 4 lanes are a subgroup of 4 in every stage. Subgroups are core Vulkan 1.1, so this
 waits for 1.1; a first implementation (reverted, beaf400d) passed subgroupAdd, vote and barrier.
 
-| Operation | v2 |
-|---|---|
-| `subgroupBallot`, `Elect`, `All`, `Any`, `AllEqual` | `QBALLOT rd, rs1`: bit i is set when lane i is active and its rs1 is non-zero, the same value in every lane (v1's exec-mask logic computes it already, `perLaneTrue`). Elect is `CTZ` of the active mask. |
-| `subgroupBroadcast`, `Shuffle`, `ShuffleXor/Up/Down`, quad swaps | `QSHUF rd, rs1, rs2`: each lane reads rs1 of the lane named by its rs2 (0-3). The DDX/DDY path already moves every lane's operand to every lane through a fixed 4:1 mux; `QSHUF` makes the select per lane and skips the subtraction. |
-| arithmetic reductions and scans | two `QSHUF` steps plus the operation, from borgc |
-| `subgroupBarrier`, `subgroupMemoryBarrier` | nothing / `FENCE` |
+- `subgroupBallot`, `Elect`, `All`, `Any`, `AllEqual`: `QBALLOT rd, rs1`: bit i is set when lane i
+  is active and its rs1 is non-zero, the same value in every lane (v1's exec-mask logic computes it
+  already, `perLaneTrue`). Elect is `CTZ` of the active mask.
+- `subgroupBroadcast`, `Shuffle`, `ShuffleXor/Up/Down`, quad swaps: `QSHUF rd, rs1, rs2`: each lane
+  reads rs1 of the lane named by its rs2 (0-3). The DDX/DDY path already moves every lane's operand
+  to every lane through a fixed 4:1 mux; `QSHUF` makes the select per lane and skips the
+  subtraction.
+- arithmetic reductions and scans: two `QSHUF` steps plus the operation, from borgc
+- `subgroupBarrier`, `subgroupMemoryBarrier`: nothing / `FENCE`
 
 ## Configuration per target
 
@@ -306,23 +334,22 @@ Baseline 2026-10-07: 71,312 of 83,640 LUTs (85%) with HDMI, about 12,300 free; t
 was at 95% in September. Costs per lane count four times. Each estimate is replaced by a
 measurement when its step lands; a step over budget gets its RTL redesigned.
 
-| Piece | Estimate | Note |
-|---|---|---|
-| RISC-V decode, immediates, `x0`, B/J formats | +1,000 to +1,500 | next to the v1 decode, which then goes |
-| Uniform window and operand substitution | −600 to −1,000 | per lane and in the core |
-| r30/r31 pseudo-registers, output snooping | −300 to −600 | replaced by a CSR mux (+300) |
-| Zbb subset, 4 lanes | +1,500 to +2,000 | mostly `CLZ`, `CTZ`, `CPOP` |
-| Zicond, 4 lanes | +100 |  |
-| Zfinx compares, min/max, sign injection, class, 4 lanes | +800 to +1,200 |  |
-| Zmmul high half, 4 lanes | +200 | and 4 more DSPs (75 of 156 used) |
-| `FEXP2`, `FLOG2` tables and interpolation | +600 to +1,200 | shared unit; `FSRGB` removed (−) |
-| sRGB decode and encode in the tile path | +300 to +600 | the slot-41 table goes |
-| Byte and halfword loads, address adder | +300 |  |
-| Atomic unit | +500 to +800 |  |
-| Base and limit | +150 |  |
-| Address-tagged descriptor cache | +400 to +800 | replaces the index-tagged one |
-| `QBALLOT`, `QSHUF` | +400 | generalizes the DDX/DDY mux |
-| **Total** | **+4,500 to +8,000** | before the pipeline (B9) |
+- RISC-V decode, immediates, `x0`, B/J formats: +1,000 to +1,500; next to the v1 decode, which then
+  goes
+- Uniform window and operand substitution: −600 to −1,000; per lane and in the core
+- r30/r31 pseudo-registers, output snooping: −300 to −600; replaced by a CSR mux (+300)
+- Zbb subset, 4 lanes: +1,500 to +2,000; mostly `CLZ`, `CTZ`, `CPOP`
+- Zicond, 4 lanes: +100
+- Zfinx compares, min/max, sign injection, class, 4 lanes: +800 to +1,200
+- Zmmul high half, 4 lanes: +200; and 4 more DSPs (75 of 156 used)
+- `FEXP2`, `FLOG2` tables and interpolation: +600 to +1,200; shared unit; `FSRGB` removed (−)
+- sRGB decode and encode in the tile path: +300 to +600; the slot-41 table goes
+- Byte and halfword loads, address adder: +300
+- Atomic unit: +500 to +800
+- Base and limit: +150
+- Address-tagged descriptor cache: +400 to +800; replaces the index-tagged one
+- `QBALLOT`, `QSHUF`: +400; generalizes the DDX/DDY mux
+- **Total**: **+4,500 to +8,000**; before the pipeline (B9)
 
 Wafer: the same steps measured in µm²; the uniform memory (124,369 µm²) and the window muxes
 pay for part of it.
