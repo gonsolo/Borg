@@ -28,7 +28,9 @@ chip manufacturing to make individual tape-outs feasible for small teams.
 
 📖 Read the [Borg GPU Book](https://gonsolo.github.io/Borg/) for detailed documentation.
 
-![Borg Vkcube on ULX3S](docs/images/BorgVkcubeULX3S.gif)
+[![vkQuake on Borg](https://img.youtube.com/vi/8dGhg9MU6Tw/hqdefault.jpg)](https://www.youtube.com/watch?v=8dGhg9MU6Tw)
+
+*vkQuake on Borg*
 
 ### ASIC Global Placement Evolution
 
