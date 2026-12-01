@@ -110,6 +110,8 @@ depending on your goal:
   simulators, UML, ULX3S, Nexys Video, NiteFury II
 - [Linux on Hutt on the Nexys Video](B15_nexys_linux.md) — Plan: RV64 Linux on the board with Borg,
   no host; phases L1 to L6, frame rate levers
+- [Quad reject before the core](B16_quad_reject.md) — Design: skip 2x2 quads with no covered sample
+  before they take a core slot
 - [Vulkan 1.0 Conformance Status](conformance/STATUS.md) — CTS results on the direct simulator per
   group, the `api` result and known limits
 

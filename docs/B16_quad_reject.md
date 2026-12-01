@@ -1,0 +1,53 @@
+# Quad reject before the core
+
+Status: design, December 2026. Build it once a vkQuake frame shows the share of empty quads
+(`scripts/timeline.py` prints it since `feat/quad-trace`).
+
+## Why
+
+Every 2x2 quad the iterator produces takes one of the four core slots. There `RAST` evaluates
+the edge planes and depths (`RasterUnit`, one operation a cycle, about 38 cycles), five to
+nine CSR writes hand the result to the dispatcher, and only then is a quad without a covered lane
+dropped (`BorgShaderDispatcher`, sRast). An empty quad costs a slot for about 45 cycles.
+
+Measured: vkcube 256x256, 11,040 quads to the edge test, 57.4% empty (12-01). vkQuake was
+estimated at 85-90% empty on 11-18, before the RAST unit; not yet measured.
+
+## Design
+
+A tile is 4x4 pixels, so a triangle-tile pair has four quads, and each pair waits for its setup
+transfer (about 150 cycles). The test runs per pair inside that wait:
+
+1. The tile sequencer already reads the setup record as it flows into the uniform page
+   (`setupLoadIdx`, `planeA`, `topLeftCache`). It also keeps the three edge planes
+   a, b, c (record words 0-8, `BorgSetupRom.Record`) per cached triangle, and latches them for
+   the selected one like `covDeltaActive`.
+2. One FP32 multiply-add, sequenced, computes for each of the four quads and each edge k the
+   plane's value at the quad's most favourable point: the pixel centre that maximises E_k,
+   moved out by a margin m in the direction of a_k and b_k. That is 12 values, two operations
+   each, about 30 cycles at one operation a cycle.
+3. A quad with any value below zero has no inside pixel or sample, and the iterator skips it.
+   All other quads go to the core unchanged.
+
+The planes are sign-flipped by the setup ROM so that inside is E_k >= 0 for every facing, and
+they are exact for corners behind the eye, so the test needs no special cases.
+
+## Correctness
+
+The skip must never drop a quad the exact test on the core would keep.
+
+- Rounding: the core evaluates E_k in a different order. The margin m = 1/8 pixel adds
+  m(|a_k| + |b_k|) to the value, far above the FP32 rounding difference of a sum of three terms
+  at framebuffer coordinates up to 8191.
+- MSAA: samples lie up to 0.375 pixels from the centre, so with 4x MSAA the favourable point
+  moves out by 0.375 + m.
+- Fill rule: E_k = 0 is not rejected; the top-left rule stays with the exact test.
+- Nothing else changes for a quad that is kept: helpers, ZTEST, occlusion counting and blending
+  only ever see quads with a covered lane, and a skipped quad has none.
+
+## Cost and checks
+
+One FP32 FMA (shared, sequenced), a small state machine, 9 x 32 bits per cached triangle plus
+the active copy, and a 4-bit mask per pair. Checks: the vkcube golden image, BorgDrawTests, the
+CTS rasterization and multisample groups on the direct simulator, the replay corpus, and the
+quad counts before and after on vkcube and vkQuake.
