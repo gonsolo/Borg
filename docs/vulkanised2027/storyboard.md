@@ -31,7 +31,7 @@ Both tell the same story as `abstract.tex`, updated to today. Wording: no "confo
 
 | # | Part | Min | On screen |
 |---|------|-----|-----------|
-| 0 | vkcube on the board, no words | 0.5 | footage: Nexys Video, vkcube full screen on HDMI |
+| 0 | vkQuake on the board, no words | 0.2 | footage: `footage/quake_grunt.mp4`, E1M1 on the Nexys Video, real time |
 | 1 | What Borg is | 2 | the stack, the back ends, the targets |
 | 2 | What Vulkan 1.0 asks of hardware | 5 | the requirement/mechanism table, one slide per row that matters |
 | 3 | A driver and compiler for 32 registers | 5.5 | borgvk, the opcode file, the hoist, one heap everywhere |
@@ -62,6 +62,7 @@ Both tell the same story as `abstract.tex`, updated to today. Wording: no "confo
   debugging happen.
 - Then the board: the same command stream over USB, Borg at 25 MHz; checked against the
   simulator byte for byte; the dirty-page bitmap keeps the link cheap.
+  Footage: `footage/quake_walk.mp4`, a walk through E1M1 on the board, real time.
 - Throughput decides: quad packing for compute (40 min to 2 min); the slowest known cases
   (explicit LOD 128x128, 1 MiB buffers) pass on the board in minutes to an hour.
 - Bugs found before silicon: textureGather corners, integer bits through a float move, branch
@@ -90,3 +91,5 @@ Bottom: lessons, QR codes to the repository, the book and the video.
 - Footage: the Nexys Video with vkcube full screen on HDMI, filmed with a camera.
 
 Decided 11-10: Rust is in the talk (the driver's language); voice only, no camera.
+Decided 12-01: no voice. On-screen text, animation (manim), footage and music carry the video.
+Footage is real time: each frame Borg rendered stays on screen as long as it did on the board.
