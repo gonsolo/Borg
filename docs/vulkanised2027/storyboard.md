@@ -32,7 +32,7 @@ Both tell the same story as `abstract.tex`, updated to today. Wording: no "confo
 
 Decided 12-01: no voice. Manim animations carry the story, with short captions; a vim shot of
 the real source once per part; the user's own music underneath. `video.list` is the cut list,
-`make video` builds it. Footage is real time: each frame Borg rendered stays as long as it did.
+`make video` builds it. Footage is not sped up: each frame Borg rendered stays as long as it did.
 
 Part (seconds): scenes, in `anim/part<N>.py` unless named otherwise
 
@@ -76,7 +76,7 @@ are no longer in the video.
   debugging happen.
 - Then the board: the same command stream over USB, Borg at 25 MHz; checked against the
   simulator byte for byte; the dirty-page bitmap keeps the link cheap.
-  Footage: `footage/quake_walk.mp4`, a walk through E1M1 on the board, real time.
+  Footage: `footage/quake_walk.mp4`, a walk through E1M1 on the board, not sped up.
 - Throughput decides: quad packing for compute (40 min to 2 min); the slowest known cases
   (explicit LOD 128x128, 1 MiB buffers) pass on the board in minutes to an hour.
 - Bugs found before silicon: textureGather corners, integer bits through a float move, branch
