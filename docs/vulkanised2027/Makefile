@@ -27,7 +27,7 @@ build/art/header.jpg:
 poster: build/poster.pdf
 
 # build/video.mp4 from the slides and the takes in video.list
-video: slides $(patsubst footage/vim/%.png,build/vim/%.mp4,$(wildcard footage/vim/*.png))
+video: slides $(shell grep -o 'build/vim/[^ ]*\.mp4' video.list)
 	./coldopen.sh
 	./video.sh
 
