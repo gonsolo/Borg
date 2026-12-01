@@ -24,8 +24,9 @@ Both tell the same story as `abstract.tex`, updated to today. Wording: no "confo
   (a dirty bitmap in HostLink). Linux: GEM objects in Borg's window at their GPU address,
   coherent through Hutt's write-through cache, no copies (11-17).
 - Compiler: per-draw fragment work hoisted into the vertex shader.
-- CTS numbers: the full run 10-29 is old; a clean full run on the board from one commit comes
-  next. Only its numbers go on a slide.
+- CTS numbers: decided 12-01, the existing runs are good enough for now. WhereItStands shows
+  fraction 0 of 16 of CTS 1.4.6.2's mustpass on the simulator, 10-22 (docs/conformance/STATUS.md);
+  a clean full run on the board from one commit comes next.
 
 ## Video (12.5 min, no voice)
 
@@ -44,8 +45,8 @@ Part (seconds): scenes, in `anim/part<N>.py` unless named otherwise
    shot, Descriptors, DrawFrontEnd.
 3. A driver and compiler for 32 registers (178): DriverCompiler, IsaSource, the `rv_i` shot,
    Hoist, OneHeap.
-4. Running the CTS against the hardware (200): Simulator, Board, the `cts_par.sh` shot,
-   Throughput, Bugs.
+4. Running the CTS against the hardware (234): Simulator, Board, the `cts_par.sh` shot,
+   Throughput, Bugs, WhereItStands (the 10-22 fraction run's totals and failures by group).
 5. Lessons and what is next (90): Lessons, Next.
 6. Links (11): Links (`part6.py`), with QR codes to the repository and the book.
 
@@ -110,7 +111,7 @@ Bottom: lessons, QR codes to the repository, the book and the video.
 
 - Facts to check in the animations: example values the scenes invent (Quads' u values, the
   hashes and listings in Bugs, the bytes in Lessons) are marked as examples only by context.
-- The clean full CTS run on the board for numbers (a "Where it stands" scene after Bugs).
+- The clean full CTS run on the board, to replace the 10-22 fraction run in WhereItStands.
 - Footage: vkcube full screen on HDMI on the Nexys Video; the walk clip
   (`footage/quake_walk.mp4`) is not placed yet.
 - The submission deadline and format from the coordinator.
