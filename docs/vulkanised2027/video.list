@@ -1,8 +1,9 @@
 # The video, cut by cut: a frame label from slides.tex (or a page number), what plays, seconds.
 # A voice take plays under its slide for its length; footage replaces the slide, with an optional
 # sound file under it; - is a silent slide. music: a track under the whole video, at full volume
-# until the time given, then down to the level given (1 = full), faded out at the end.
-music     sound/alte_kaserne_32m00.m4a  13.7  0.22
+# until the time given, then muffled and down to the level given (1 = full), faded out at the
+# end; its parts (seconds into the file) are joined with 2 s crossfades.
+music     sound/alte_kaserne_24m40.m4a  13.7  0.35  440-478,0-440,532-
 coldopen  build/coldopen.mp4  13.7
 title     -  5
 stack     build/anim/videos/part1/1080p30/Stack.mp4  34.800000
