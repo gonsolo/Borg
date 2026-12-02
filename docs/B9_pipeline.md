@@ -153,8 +153,10 @@ depth, and the compiler, not the hardware, tracks the long-latency units.
 - Slots: `quadSlots` hardware quads: 4 on ULX3S, 1 on Wafer (see below), 8 later if it pays
 - Per slot: PC, exec-mask stack, CSR state (system values, outputs), a slot in the register file,
   two wait counters
-- Issue: round robin: the cycle after slot k issues, slot k + 1 is asked first. A slot without a
-  quad, or waiting on a counter, a drain or `BARRIER`, gives its turn to the next.
+- Issue: round robin among the slots that can issue: each slot keeps its next word, the fetch
+  reads one slot's a cycle, and of the slots whose word passes the checks the first after the last
+  issuer issues. A slot without a quad or waiting on a counter, a register, a drain or `BARRIER`
+  never costs the others a cycle.
 - Register hazards: The step-1 check against the stages in flight stays, compared within a slot.
   With four slots in rotation an instruction's successor in the same quad comes 4 cycles later, the
   bypass needs 5: a dependent pair waits one cycle, and only when the other slots are idle does it
