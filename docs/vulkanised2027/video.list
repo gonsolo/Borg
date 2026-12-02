@@ -1,51 +1,55 @@
 # The video, cut by cut: a frame label from slides.tex (or a page number), what plays, seconds.
 # A voice take plays under its slide for its length; footage replaces the slide, with an optional
-# sound file under it; - is a silent slide. music: the tracks under the video, one after another
-# with 3 s crossfades, each normalized, at its level (1 = full, quieter ones lose some highs),
-# optionally only from-to seconds of it; all fade out at the video's end.
-music     build/sound/alte_kaserne_32m00.m4a  1     0-15.7
-music     build/sound/im_raum/unendliche_weiten.audio  0.35
-music     build/sound/im_raum/geister.audio  0.35
-music     build/sound/im_raum/gluehen.audio  0.35
-music     build/sound/im_raum/abwaerts.audio  0.35
-music     build/sound/im_raum/klage.audio  0.35
-music     build/sound/im_raum/hammer_im_nebel.audio  0.35
-music     build/sound/im_raum/im_spiegel.audio  0.35
-music     build/sound/im_raum/schlusslicht.audio  0.35
+# sound file under it; - is a silent slide. music: a cue, a track that starts under the cut after
+# it, from the given second of the track, and plays until the next cue (3 s crossfades); each is
+# normalized and at its level (1 = full, quieter ones lose some highs); out at the video's end.
+music     build/sound/alte_kaserne.audio  1  1920
 coldopen  build/coldopen.mp4  13.7
 title     -  5
 # 1. What Borg is
+music     build/sound/im_raum/unendliche_weiten.audio  0.35  0
 3         -  4
 anim      build/anim/videos/part1/1080p30/Stack.mp4  42.933333
 shot      build/vim/01_borg.mp4  8
 placement build/placement.mp4  22
 anim      build/anim/videos/part1b/1080p30/Backends.mp4  37.728776
 # 2. What Vulkan 1.0 asks of hardware
+music     build/sound/im_raum/gluehen.audio  0.35  0
 6         -  4
 anim      build/anim/videos/part2/1080p30/Requirements.mp4  36.933333
 anim      build/anim/videos/part2/1080p30/Compute.mp4  52.833333
+music     build/sound/im_raum/geister.audio  0.35  0
 anim      build/anim/videos/part2/1080p30/Quads.mp4  46.133333
 shot      build/vim/07_quads.mp4  8
+music     build/sound/alte_kaserne.audio  0.35  2100
 anim      build/anim/videos/part2/1080p30/Descriptors.mp4  38.825521
 anim      build/anim/videos/part2/1080p30/DrawFrontEnd.mp4  60.065365
 # 3. A driver and compiler for 32 registers
+music     build/sound/im_raum/im_spiegel.audio  0.35  0
 12        -  5
 anim      build/anim/videos/part3/1080p30/DriverCompiler.mp4  65.100000
+music     build/sound/im_raum/hammer_im_nebel.audio  0.35  0
 anim      build/anim/videos/part3/1080p30/IsaSource.mp4  51.033333
 shot      build/vim/10_isa.mp4  8
 anim      build/anim/videos/part3/1080p30/Hoist.mp4  65.500000
+music     build/sound/alte_kaserne.audio  0.35  0
 anim      build/anim/videos/part3/1080p30/OneHeap.mp4  53.000000
 # 4. Running the CTS against the hardware
+music     build/sound/alte_kaserne.audio  0.35  600
 17        -  4
 anim      build/anim/videos/part4/1080p30/Simulator.mp4  39.966667
 anim      build/anim/videos/part4/1080p30/Board.mp4  73.266667
 shot      build/vim/15_cts.mp4  8
 anim      build/anim/videos/part4/1080p30/Throughput.mp4  54.332031
+music     build/sound/im_raum/klage.audio  0.35  0
 anim      build/anim/videos/part4/1080p30/Bugs.mp4  112.666667
+music     build/sound/alte_kaserne.audio  0.35  1980
 anim      build/anim/videos/part4/1080p30/WhereItStands.mp4  52.798047
 # 5. Lessons and what is next
+music     build/sound/im_raum/im_spiegel.audio  0.35  0
 24        -  4
 anim      build/anim/videos/part5/1080p30/Lessons.mp4  73.064063
+music     build/sound/im_raum/schlusslicht.audio  0.35  0
 anim      build/anim/videos/part5/1080p30/Next.mp4  23.600000
 # 6. Links
 anim      build/anim/videos/part6/1080p30/Links.mp4  13.800000
