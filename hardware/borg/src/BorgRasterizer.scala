@@ -11,6 +11,8 @@ import chisel3.util._
 class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
   val traceQuads = Output(UInt(4.W))
   val traceEmpty = Output(UInt(4.W))
+  val traceWrite = Output(Bool())
+  val traceBlend = Output(Bool())
   val cmdPop      = Flipped(Decoupled(new BorgCommand(cfg.coordWidth)))
 
   // MMIO write to BORG_ITER.
@@ -101,6 +103,7 @@ class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
   dispatcher.io.pixelReady     := iterator.io.pixelReady
   io.traceQuads := dispatcher.io.traceQuads; io.traceEmpty := dispatcher.io.traceEmpty
+  io.traceWrite := dispatcher.io.traceWrite; io.traceBlend := dispatcher.io.traceBlend
   dispatcher.io.shaderTileIndex := iterator.io.shaderTileIndex
   dispatcher.io.shaderIter     := iterator.io.shaderIter
   dispatcher.io.csrWrite       <> io.csrWrite

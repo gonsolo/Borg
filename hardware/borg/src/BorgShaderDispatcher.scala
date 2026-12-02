@@ -10,6 +10,8 @@ class BorgShaderDispatcherIO(val cfg: BorgConfig) extends Bundle {
   // For the direct simulator's timeline: quads entering the edge test, and those leaving it empty.
   val traceQuads = Output(UInt(4.W))
   val traceEmpty = Output(UInt(4.W))
+  val traceWrite = Output(Bool())   // a tile write, and one with blending on
+  val traceBlend = Output(Bool())
   val pixelReady      = Input(Bool())                                   // a new quad, one cycle
   // The iterator's quad from the cycle after pixelReady: each lane's tile slot and position.
   val shaderTileIndex = Input(Vec(cfg.fragLanes, UInt(4.W)))
@@ -199,6 +201,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   private val leftEmpty = WireDefault(VecInit(Seq.fill(S)(false.B)))
   io.traceQuads := io.pixelReady
   io.traceEmpty := PopCount(leftEmpty)
+  io.traceWrite := io.tileWrite.en
+  io.traceBlend := io.tileWrite.en && io.blendCfg.map(_.enable).getOrElse(false.B)
 
   when(io.pixelReady) {
     cov.clear(newSlot)

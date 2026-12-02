@@ -20,6 +20,9 @@ class BorgTraceIO extends Bundle {
   val draw  = UInt(32.W)
   val quads = UInt(4.W)    // quads entering the edge test
   val empty = UInt(4.W)    // quads leaving it with no lane inside
+  val vs    = Bool()       // a vertex shader run starts
+  val write = Bool()       // a tile write, and one with blending on
+  val blend = Bool()
 }
 
 class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
@@ -228,6 +231,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     trace.draw  := sequencer.io.traceDraw
     trace.quads := rast.io.traceQuads
     trace.empty := rast.io.traceEmpty
+    trace.vs    := sequencer.io.traceVs
+    trace.write := rast.io.traceWrite
+    trace.blend := rast.io.traceBlend
   }
 
   private def wireBus(): Unit = {

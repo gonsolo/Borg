@@ -30,6 +30,7 @@ class DrawMmioIO extends Bundle {
 }
 
 class BorgDrawWalkerIO(val cfg: BorgConfig) extends Bundle {
+  val traceVs     = Output(Bool())   // a vertex shader run starts (timeline)
   val start = Input(Bool())
   val fsm   = Output(UInt(7.W))
   val done  = Output(Bool())
@@ -160,6 +161,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.dma.start := false.B
   io.dma.desc  := dmaDescReg
   io.coreTrigger.valid   := false.B
+  io.traceVs := io.coreTrigger.valid && state === sRunVS
   io.coreTrigger.pc      := 0.U
   io.coreTrigger.isRast  := false.B
   io.coreTrigger.isSetup := false.B
