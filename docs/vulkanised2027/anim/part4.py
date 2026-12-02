@@ -44,7 +44,7 @@ def image(k, n=8, s=0.17):
     return VGroup(*sq).arrange_in_grid(n, n, buff=0.02)
 
 
-class P4(Scene):
+class P4(Paced):
     def setup_part(self):
         self.add(section_label(SEC))
         self.c = None
@@ -56,11 +56,15 @@ class P4(Scene):
         c.move_to([CAP_X + c.width / 2, CAP_Y, 0])
         anims = [FadeIn(c, shift=UP * 0.15)]
         if self.c is not None:
+            self.settle()
             anims.insert(0, FadeOut(self.c, shift=UP * 0.1))
         self.play(*anims, run_time=0.7)
         self.c = c
-        words = sum(len(l.split()) for l in lines)
-        self.wait(max(2.0, words / 3) if wait is None else wait)
+        self.shown(lines, c)
+        if wait is None:
+            self.settle()
+        else:
+            self.wait(wait)
 
     def flow(self, path, n=4, run_time=1.2, color=AMBER, r=0.07):
         dots = [Dot(color=color, radius=r).move_to(path.get_start()) for _ in range(n)]

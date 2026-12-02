@@ -32,7 +32,7 @@ def qr(url, size=3.2):
     return VGroup(bg, mods)
 
 
-class Links(Scene):
+class Links(Paced):
     def construct(self):
         ty = txt("Thank you", 80, TEXT, BOLD).move_to([0, 2.55, 0])
         bar = Line(LEFT * 1.2, RIGHT * 1.2, stroke_color=RED_HI, stroke_width=5) \

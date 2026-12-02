@@ -32,7 +32,7 @@ def check(c, s=0.12, color=TEXT):
         [c + [-s, 0, 0], c + [-s * 0.3, -s * 0.8, 0], c + [s * 1.1, s * 0.9, 0]])
 
 
-class Part3(Scene):
+class Part3(Paced):
     def cap(self, old, lines, y, x=CAP_X, maxw=5.3, hold=True):
         c = caption(lines)
         if c.width > maxw:
@@ -40,10 +40,12 @@ class Part3(Scene):
         c.move_to([x + c.width / 2, y, 0])
         anims = [FadeIn(c, shift=RIGHT * 0.2)]
         if old is not None:
+            self.settle()
             anims.insert(0, FadeOut(old, shift=LEFT * 0.1))
         self.play(*anims, run_time=0.8)
+        self.shown(lines, c)
         if hold:
-            self.wait(max(2.0, sum(len(l.split()) for l in lines) / 3.0))
+            self.settle()
         return c
 
     def run_dot(self, path, t=0.8, color=AMBER):

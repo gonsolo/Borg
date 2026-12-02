@@ -15,7 +15,7 @@ def packet(color=AMBER):
     return Square(0.2, stroke_width=0, fill_color=color, fill_opacity=1)
 
 
-class Backends(Scene):
+class Backends(Paced):
     def cap(self, old, lines, y):
         c = caption(lines)
         if c.width > CAP_W:

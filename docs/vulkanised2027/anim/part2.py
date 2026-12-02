@@ -23,7 +23,7 @@ def travel(scene, a, b, rt=0.6, color=AMBER, r=0.08):
     scene.remove(d)
 
 
-class Captioned(Scene):
+class Captioned(Paced):
     cap_pos = "right"
 
     def cap(self, old, lines, y=0.0, w=5.4):
@@ -34,8 +34,10 @@ class Captioned(Scene):
             c.move_to([-6.6 + c.width / 2, y, 0])
         anims = [FadeIn(c, shift=RIGHT * 0.2)]
         if old is not None:
+            self.settle()
             anims.insert(0, FadeOut(old, shift=LEFT * 0.1))
         self.play(*anims, run_time=0.8)
+        self.shown(lines, c)
         return c
 
 
@@ -51,7 +53,7 @@ REQS = [
 ]
 
 
-class Requirements(Scene):
+class Requirements(Paced):
     def construct(self):
         self.add(section_label(LABEL))
         title = txt("Requirements that became hardware", 36, TEXT, BOLD)

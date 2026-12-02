@@ -48,3 +48,40 @@ def caption(lines, size=30):
     g = VGroup(*[txt(l, size, TEXT if i == 0 else DIM, BOLD if i == 0 else NORMAL)
                  for i, l in enumerate(lines)]).arrange(DOWN, aligned_edge=LEFT, buff=0.18)
     return g
+
+
+PACE = 1.5   # every fixed hold: the first cut was too quick to read and think along
+
+
+def read_time(words):
+    """Two words a second, then a second to think."""
+    return max(2.5, words / 2.0 + 1.0)
+
+
+class Paced(Scene):
+    """Fixed holds stretched by PACE; a caption stays up at least its reading time."""
+    _cap = None
+
+    def wait(self, duration=DEFAULT_WAIT_TIME, *args, **kw):
+        super().wait(duration * PACE, *args, **kw)
+
+    def shown(self, lines, mob):
+        self._cap = (self.time, sum(len(l.split()) for l in lines), mob)
+
+    def play(self, *anims, **kw):
+        if self._cap is not None and any(
+                isinstance(a, FadeOut) and self._cap[2] in a.mobject.get_family() for a in anims):
+            self.settle()
+        super().play(*anims, **kw)
+
+    def settle(self):
+        if self._cap is None:
+            return
+        t, words, _ = self._cap
+        self._cap = None
+        left = read_time(words) - (self.time - t)
+        if left > 0:
+            Scene.wait(self, left)
+
+    def tear_down(self):
+        self.settle()

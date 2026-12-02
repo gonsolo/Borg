@@ -16,7 +16,7 @@ def title_under_label(s, label):
     return t.next_to(label, DOWN, buff=0.3, aligned_edge=LEFT)
 
 
-class Lessons(Scene):
+class Lessons(Paced):
     def cap(self, old, lines, y=-0.4, nb=1):
         c = VGroup(*[txt(l, 30, TEXT if i < nb else DIM, BOLD if i < nb else NORMAL)
                      for i, l in enumerate(lines)]).arrange(DOWN, aligned_edge=LEFT, buff=0.18)
@@ -241,7 +241,7 @@ def packet(color=AMBER):
     return Square(0.18, stroke_width=0, fill_color=color, fill_opacity=1)
 
 
-class Next(Scene):
+class Next(Paced):
     def construct(self):
         lab = section_label("Lessons and what is next")
         self.add(lab)

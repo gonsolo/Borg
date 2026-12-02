@@ -10,7 +10,7 @@ def at(m, x, y):
     return m.move_to([x, y + UPY, 0])
 
 
-class Stack(Scene):
+class Stack(Paced):
     def cap(self, old, lines, y):
         c = caption(lines)
         if c.width > 5.3:
