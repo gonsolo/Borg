@@ -1,7 +1,9 @@
 # Quad reject before the core
 
-Status: design, December 2026. Build it once a vkQuake frame shows the share of empty quads
-(`scripts/timeline.py` prints it since `feat/quad-trace`).
+Status: built 12-02 (`QuadReject`, in `BorgTileSequencer`; 22 cycles per pair, overlapping the
+setup transfer on a miss). It skips 99% of the empty quads: CTS cost set 0.952x cycles, vkcube
+256x256 0.970x, 640x480 0.976x; images unchanged; GF180 area +0.204 mm2 (+1.3%), 0.137 of it the
+FMA. `scripts/timeline.py` prints the quads skipped.
 
 ## Why
 
