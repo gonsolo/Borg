@@ -16,36 +16,36 @@ coldopen  build/coldopen.mp4  13.7
 title     -  5
 # 1. What Borg is
 3         -  4
-anim      build/anim/videos/part1/1080p30/Stack.mp4  34.800000
+anim      build/anim/videos/part1/1080p30/Stack.mp4  42.933333
 shot      build/vim/01_borg.mp4  8
 placement build/placement.mp4  22
-anim      build/anim/videos/part1b/1080p30/Backends.mp4  32.928776
+anim      build/anim/videos/part1b/1080p30/Backends.mp4  37.728776
 # 2. What Vulkan 1.0 asks of hardware
 6         -  4
-anim      build/anim/videos/part2/1080p30/Requirements.mp4  29.600000
-anim      build/anim/videos/part2/1080p30/Compute.mp4  33.033333
-anim      build/anim/videos/part2/1080p30/Quads.mp4  27.000000
+anim      build/anim/videos/part2/1080p30/Requirements.mp4  36.933333
+anim      build/anim/videos/part2/1080p30/Compute.mp4  52.833333
+anim      build/anim/videos/part2/1080p30/Quads.mp4  46.133333
 shot      build/vim/07_quads.mp4  8
-anim      build/anim/videos/part2/1080p30/Descriptors.mp4  28.392188
-anim      build/anim/videos/part2/1080p30/DrawFrontEnd.mp4  44.498698
+anim      build/anim/videos/part2/1080p30/Descriptors.mp4  38.825521
+anim      build/anim/videos/part2/1080p30/DrawFrontEnd.mp4  60.065365
 # 3. A driver and compiler for 32 registers
 12        -  5
-anim      build/anim/videos/part3/1080p30/DriverCompiler.mp4  46.433333
-anim      build/anim/videos/part3/1080p30/IsaSource.mp4  36.533333
+anim      build/anim/videos/part3/1080p30/DriverCompiler.mp4  65.100000
+anim      build/anim/videos/part3/1080p30/IsaSource.mp4  51.033333
 shot      build/vim/10_isa.mp4  8
-anim      build/anim/videos/part3/1080p30/Hoist.mp4  44.666667
-anim      build/anim/videos/part3/1080p30/OneHeap.mp4  37.333333
+anim      build/anim/videos/part3/1080p30/Hoist.mp4  65.500000
+anim      build/anim/videos/part3/1080p30/OneHeap.mp4  53.000000
 # 4. Running the CTS against the hardware
 17        -  4
-anim      build/anim/videos/part4/1080p30/Simulator.mp4  28.033333
-anim      build/anim/videos/part4/1080p30/Board.mp4  49.300000
+anim      build/anim/videos/part4/1080p30/Simulator.mp4  39.966667
+anim      build/anim/videos/part4/1080p30/Board.mp4  73.266667
 shot      build/vim/15_cts.mp4  8
-anim      build/anim/videos/part4/1080p30/Throughput.mp4  41.265365
-anim      build/anim/videos/part4/1080p30/Bugs.mp4  69.400000
-anim      build/anim/videos/part4/1080p30/WhereItStands.mp4  34.764714
+anim      build/anim/videos/part4/1080p30/Throughput.mp4  54.332031
+anim      build/anim/videos/part4/1080p30/Bugs.mp4  112.666667
+anim      build/anim/videos/part4/1080p30/WhereItStands.mp4  52.798047
 # 5. Lessons and what is next
 24        -  4
-anim      build/anim/videos/part5/1080p30/Lessons.mp4  63.464063
-anim      build/anim/videos/part5/1080p30/Next.mp4  22.700000
+anim      build/anim/videos/part5/1080p30/Lessons.mp4  73.064063
+anim      build/anim/videos/part5/1080p30/Next.mp4  23.600000
 # 6. Links
-anim      build/anim/videos/part6/1080p30/Links.mp4  10.800000
+anim      build/anim/videos/part6/1080p30/Links.mp4  13.800000
