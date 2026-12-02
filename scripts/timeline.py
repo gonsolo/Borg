@@ -12,7 +12,7 @@ flamegraph.pl or speedscope; a summary of where the cycles go is printed.
 import argparse, json, struct
 from collections import defaultdict
 
-REC = struct.Struct('<Q28H3I2H')  # quads, empty: 0 in recordings before 12-01
+REC = struct.Struct('<Q28H3I5H2x')  # quads, empty, vs, writes, blends; 80-byte records before 12-02
 (BUSY, CORE, FLUSH, DMA, MEM, ISSUED, WREG, WBRANCH, WDRAIN, WEMPTY, WUNIT) = range(11)
 ACT0, ISS0, TEXREQ, TEX1 = 11, 15, 19, 20
 KINDS = ['fragment', 'vertex/compute', 'setup', 'raster']
