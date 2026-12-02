@@ -34,6 +34,8 @@ class GpuMemMigIO extends Bundle {
   * whole: its lines go out with byte masks. A read (any halfword address, so it may span two
   * lines) fetches its line, which stays for the next read until a write touches it. One request
   * crosses at a time, by toggles through two flops; the data beside them is stable meanwhile.
+  * The request is registered before it is decided on, a cycle later, so the long wire from Borg
+  * ends at a flop; the copy taken while `ready` pulses is dropped, so no request is served twice.
   */
 class GpuMemMig extends Module {
   val io = IO(new GpuMemMigIO)
@@ -57,6 +59,10 @@ class GpuMemMig extends Module {
   val reqT  = RegInit(false.B)
   val doneT = Wire(Bool())
   val uiLine = Wire(UInt(128.W))
+  val gReq  = RegNext(g.req && !g.ready, false.B)
+  val gWr   = RegNext(g.wr && !g.ready, false.B)
+  val gAddr = RegNext(g.addr)
+  val gWlen = RegNext(g.wlen)
 
   val d    = ShiftRegister(doneT, 2, false.B, true.B)
   val done = d =/= RegNext(d, false.B)
@@ -67,24 +73,24 @@ class GpuMemMig extends Module {
 
   switch(state) {
     is(sIdle) {
-      val off = g.addr(3, 1)
-      when(g.wr) {
+      val off = gAddr(3, 1)
+      when(gWr) {
         write := true.B
-        addr := g.addr
+        addr := gAddr
         en := VecInit(Seq.fill(72)(false.B))
         buf(off) := g.wdata(15, 0)
         en(off) := true.B
         pos := off +& 1.U
-        left := g.wlen - 1.U
-        lines := (off +& g.wlen + 7.U) >> 3
-        g.waccept := g.wlen > 1.U
-        when(g.wlen > 1.U) { state := sBeat }.otherwise { reqT := !reqT; state := sWait }
-      }.elsewhen(g.req) {
-        val l = g.addr(31, 4)
-        val c = g.addr(3, 1) === 7.U
+        left := gWlen - 1.U
+        lines := (off +& gWlen + 7.U) >> 3
+        g.waccept := gWlen > 1.U
+        when(gWlen > 1.U) { state := sBeat }.otherwise { reqT := !reqT; state := sWait }
+      }.elsewhen(gReq) {
+        val l = gAddr(31, 4)
+        val c = gAddr(3, 1) === 7.U
         val hit = valid && tag === l
         write := false.B
-        addr := g.addr
+        addr := gAddr
         cross := c
         lo := line(127, 112)
         fetch := Mux(hit, l + 1.U, l)
