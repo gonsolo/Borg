@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The cold open: the Quake clip up to the Grunt's shot, then that frame frozen and darkened under a
-# worn "BORG".
+# worn "BORG" as wide as the 800x480 picture.
 #   coldopen.sh -> build/coldopen.mp4 (no sound; video.list puts the music under it)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,8 +19,8 @@ m() { magick "$@"; }
 S=1920x1080
 m $o/last.png -modulate 38,55 $o/dark.png
 # The word: wide capitals, narrowed, with rough edges, pits, scratches and a light chisel shading.
-m -size $S xc:none -font $o/cinzel-black.ttf -pointsize 360 -kerning 70 -fill white \
-  -gravity center -annotate +0-20 BORG -resize 84x100% -background none -extent $S $o/text.png
+m -size $S xc:none -font $o/cinzel-black.ttf -pointsize 200 -kerning 39 -fill white \
+  -gravity center -annotate +0-11 BORG -resize 84x100% -background none -extent $S $o/text.png
 m $o/text.png -alpha extract -seed 2 -spread 5 -blur 0x1.5 -threshold 52% $o/edge.png
 m -size $S xc: -seed 11 +noise Random -blur 0x3.5 \
   -colorspace gray -auto-level -threshold 33% $o/pits.png
@@ -34,7 +34,7 @@ m -size $S xc: -seed 3 +noise Random -blur 0x5 \
 m -size $S xc:'#f1e9d9' $o/tone.png -compose multiply -composite \
   $o/bevel.png -compose multiply -composite $o/alpha.png \
   -alpha off -compose copy_opacity -composite $o/word.png
-m $o/word.png -alpha extract -blur 0x16 -level 0,55% $o/shadow-a.png
+m $o/word.png -alpha extract -blur 0x9 -level 0,55% $o/shadow-a.png
 m -size $S xc:black $o/shadow-a.png -alpha off -compose copy_opacity -composite \
   -channel A -evaluate multiply 0.85 +channel $o/word.png -compose over -composite $o/layer.png
 # Freeze: darken over 1 s; the word fades in from 0.6 s and settles from 8 % larger.
