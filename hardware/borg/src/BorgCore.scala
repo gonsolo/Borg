@@ -132,6 +132,10 @@ class StageInfo(slotBits: Int) extends Bundle {
   val branch = Bool()
 }
 
+/** What the issue logic knows about a slot's word in hand. */
+case class SlotView(flags: FpuOpFlags, hazard: Bool, behindBranch: Bool, unitWait: Bool,
+                    emptyWait: Bool, unitBusy: Bool)
+
 /** The shader core: one quad of [[BorgLane]]s behind a shared fetch, decode and issue, and the
   * multi-cycle units ([[MemUnit]], [[TexUnit]], [[ExpLogUnit]], [[ZTestUnit]]).
   *
@@ -147,10 +151,10 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
   // @doc:storage
   val slots = RegInit(VecInit(Seq.fill(cfg.quadSlots)(0.U.asTypeOf(new QuadSlot(cfg)))))
-  // The slot that issues, chosen a cycle ahead for the fetch; units write their result to the
-  // slot that issued them.
-  val issueSlot = RegInit(0.U(cfg.slotBits.W))
-  val nextSlot  = Wire(UInt(cfg.slotBits.W))
+  // The slot that issues: the first after the last one to issue whose next word is in hand and
+  // can issue. Units write their result to the slot that issued them.
+  val issueSlot = Wire(UInt(cfg.slotBits.W))
+  private val lastSlot = RegInit(0.U(cfg.slotBits.W))
   private val startSlot = slots(0)   // MMIO's
   private val trigSlot  = slots(io.triggerSlot)
   // The vertex stage's slot: only its r30/r31 read the ids, a setup beside it reads 0.
@@ -180,25 +184,47 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val redirSlot = Wire(UInt(cfg.slotBits.W))
   val pcAfterThis = Mux(brTakenReg, brTargetReg, slots(redirSlot).pc + 1.U)
   val newPC = Wire(Vec(cfg.quadSlots, UInt(cfg.pcBits.W)))
+  private val S = cfg.quadSlots
+  private def is(x: UInt, s: Int): Bool = if (S == 1) true.B else x === s.U
+  private def after(last: UInt): Seq[UInt] = (1 to S).map(k => (last + k.U)(cfg.slotBits - 1, 0))
+
+  // One slot's next word is read a cycle; with more than one slot it is kept until it issues.
+  private val keep = S > 1
+  val fetchSlot = Wire(UInt(cfg.slotBits.W))
+  val fetchReq  = Wire(Bool())
   private val fetch = Module(new Fetch(cfg))
-  fetch.io.pc         := newPC(nextSlot)
-  fetch.io.fromRast   := slot.fetchRast
-  fetch.io.fromSetup  := slot.fetchSetup
+  private val fetchedSlot = RegNext(fetchSlot, 0.U(cfg.slotBits.W))
+  // A trigger or reset moves the slot's PC: a word read in that cycle is not its.
+  private def restart(s: Int): Bool =
+    io.coreTrigger.valid && is(io.triggerSlot, s) || (if (s == 0) io.control.reset else false.B)
+  private val fetchedReq =
+    RegNext(fetchReq && !VecInit((0 until S).map(restart))(fetchSlot), false.B)
+  fetch.io.pc         := newPC(fetchSlot)
+  fetch.io.fromRast   := slots(fetchedSlot).fetchRast
+  fetch.io.fromSetup  := slots(fetchedSlot).fetchSetup
   fetch.io.drawMode   := io.drawMode
   fetch.io.drawSingle := io.drawSingle
   fetch.io.setupShort := io.setupShort
   fetch.io.setupBox   := io.setupBox
   fetch.io.codeBase   := io.codeBase
   fetch.io.flush      := io.icacheFlush
-  val fetchedInstruction = fetch.io.word
-  val fetchReady = fetch.io.ready
+  private val heldWord  = Reg(Vec(S, UInt(32.W)))
+  private val heldValid = RegInit(VecInit(Seq.fill(S)(false.B)))
+  private val arrived =
+    VecInit((0 until S).map(s => fetchedReq && is(fetchedSlot, s) && fetch.io.ready))
+  val inHand   = VecInit((0 until S).map(s => heldValid(s) || arrived(s)))
+  val handWord = VecInit((0 until S).map(s =>
+    if (keep) Mux(arrived(s), fetch.io.word, heldWord(s)) else fetch.io.word))
+  val fetchedInstruction = handWord(issueSlot)
+  val fetchReady = inHand(issueSlot)
 
   // Unit instructions in flight per slot; a slot issues only with none (the implicit wait).
   val pending = RegInit(VecInit(Seq.fill(cfg.quadSlots)(0.U(2.W))))
   // each unit's finish and slot
   private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
   // The memory port has no lock: no instruction-cache fill while a unit may use it.
-  fetch.io.missOk := running && !busy && !pending.map(_ =/= 0.U).reduce(_ || _)
+  fetch.io.missOk := slots(fetchedSlot).running && fetchedReq && !busy &&
+    !pending.map(_ =/= 0.U).reduce(_ || _)
 
   val (regs, opFlags) = Decode(fetchedInstruction, cfg)
   // A BARRIER with every lane masked is one the workgroup skipped (barriers are in uniform control
@@ -217,32 +243,40 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val idsHere = RegEnable(issueSlot === idsSlot, false.B, decoding)
   val redirecting = Wire(Bool())   // the PC goes to pcAfterThis
   val wbBusy = Wire(Bool())        // the pipeline writes back this cycle
-  val unitBusy = WireDefault(false.B)   // the fetched instruction's unit has one in flight
   // A unit result waiting for write-back two cycles gets a free one: nothing issues for a cycle,
   // and not again until that gap has reached write-back.
   val wbWants = scala.collection.mutable.ArrayBuffer[Bool]()
   private val wbUnits = scala.collection.mutable.ArrayBuffer[CoreUnitIO]()
   val wbBubble = Wire(Bool())
   io.issueStats.issued := issuing && !opFlags.barrier
-  locally {
-    // info(k): the instruction in stage k, valid while at(k).
-    val infos = Seq.iterate(RegEnable(issued, issuing), cfg.cBusyLoad)(r => RegNext(r))
-    def info(k: Int): StageInfo = infos(cfg.cBusyLoad - k)
-    def any(ks: Seq[Int])(p: StageInfo => Bool): Bool =
-      ks.map(k => at(k) && p(info(k))).reduce(_ || _)
-    def mine(ks: Seq[Int])(p: StageInfo => Bool): Bool = any(ks)(i => i.slot === issueSlot && p(i))
-    wbBusy := at(1) && info(1).writes
-    val reads = Seq(next.readsRs1 -> regs.rs1, next.readsRs2 -> regs.rs2, next.readsRs3 -> regs.rs3)
+  // info(k): the instruction in stage k, valid while at(k).
+  private val infos = Seq.iterate(RegEnable(issued, issuing), cfg.cBusyLoad)(r => RegNext(r))
+  private def info(k: Int): StageInfo = infos(cfg.cBusyLoad - k)
+  private def mine(s: Int)(ks: Seq[Int])(p: StageInfo => Bool): Bool =
+    ks.map(k => at(k) && is(info(k).slot, s) && p(info(k))).reduce(_ || _)
+  wbBusy := at(1) && info(1).writes
+  // Each slot's word in hand, checked as if it issued; attach sets unitBusy.
+  private val views = (0 until S).map { s =>
+    val w = handWord(s)
+    val (r, f) = Decode(w, cfg)
+    val rv = RvInt(w)
+    val reads = Seq(rv.readsRs1 -> r.rs1, rv.readsRs2 -> r.rs2, rv.readsRs3 -> r.rs3)
     // A source waits until its writer is in write-back; the lane's bypass gives it that word.
-    val hazard = mine(2 to cfg.cBusyLoad)(i => i.writes && i.rd =/= 0.U &&
+    val hazard = mine(s)(2 to cfg.cBusyLoad)(i => i.writes && i.rd =/= 0.U &&
       reads.map { case (used, rs) => used && rs === i.rd }.reduce(_ || _))
     // A halt, BARRIER or ZTEST waits until its slot's instructions before it are out of the stages.
-    val stops = fetchedInstruction === 0.U || opFlags.barrier || opFlags.ztest
-    val emptyWait = stops && mine(2 to cfg.cBusyLoad)(_ => true.B)
-    val behindBranch = mine(redirect to cfg.cBusyLoad)(_.branch)
-    val unitWait = pending(issueSlot) =/= 0.U
-    canIssue := !hazard && !behindBranch && !unitWait && !emptyWait && !unitBusy && !wbBubble
-    val waiting = running && fetchReady && !canIssue
+    val stops = w === 0.U || f.barrier || f.ztest
+    SlotView(f, hazard, mine(s)(redirect to cfg.cBusyLoad)(_.branch), pending(s) =/= 0.U,
+             stops && mine(s)(2 to cfg.cBusyLoad)(_ => true.B), WireDefault(false.B))
+  }
+  private def pick(f: SlotView => Bool): Bool = VecInit(views.map(f))(issueSlot)
+  // A cache fill holds every slot: the memory port has no lock.
+  private val ok = VecInit(views.map(v => !v.hazard && !v.behindBranch && !v.unitWait &&
+    !v.emptyWait && !v.unitBusy && !wbBubble && !fetch.io.stall))
+  canIssue := ok(issueSlot)
+  locally {
+    val (hazard, behindBranch, unitWait) = (pick(_.hazard), pick(_.behindBranch), pick(_.unitWait))
+    val waiting = running && fetchReady && !canIssue && !fetch.io.stall
     io.issueStats.waitReg    := waiting && hazard
     io.issueStats.waitBranch := waiting && !hazard && behindBranch
     io.issueStats.waitDrain  := waiting && !hazard && !behindBranch
@@ -260,19 +294,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                Mux(step && issueSlot === s.U, q.pc + 1.U, q.pc))
     }
   }
-  // Round robin over the slots with a program and no unit instruction in flight, the one after
-  // this cycle's first; the instruction itself is checked when it issues.
-  if (cfg.quadSlots == 1) nextSlot := 0.U
-  else {
-    val order = (1 to cfg.quadSlots).map(k => (issueSlot + k.U)(cfg.slotBits - 1, 0))
-    val ready =
-      VecInit(slots.zip(pending).map { case (q, p) => (q.running || q.startPending) && p === 0.U })
-    // Idle, slot 0: MMIO reads it, and a constant slot in the read address would keep the
-    // register file out of block RAM.
-    val idle = !slots.map(q => q.running || q.startPending).reduce(_ || _)
-    nextSlot := PriorityMux(order.map(ready(_)) :+ true.B, order :+ Mux(idle, 0.U, issueSlot))
-  }
-  issueSlot := nextSlot
+  wireSlotChoice()
   runPipeline()
   // The flags and slot of the instruction at its operands (stage cOperands), and its exec mask.
   val flagsX = BorgLane.later(true.B)(RegEnable(opFlags, 0.U.asTypeOf(opFlags), issuing),
@@ -558,13 +580,48 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val occupied = RegInit(false.B)
     when(issue) { occupied := true.B }
     when(u.finish) { occupied := false.B }
-    when(mine(opFlags) && occupied) { unitBusy := true.B }
+    views.foreach(v => when(mine(v.flags) && occupied) { v.unitBusy := true.B })
     lanes.zip(u.wb).foreach { case (l, w) =>
       when(w.en) {
         l.io.memWrite.en := true.B; l.io.memWrite.addr := RegFileCopy.addr(cfg, unitSlot, w.addr);
         l.io.memWrite.data := w.data }
     }
     unitSlot
+  }
+
+  /** The issuing slot, the slot the fetch reads for, and the words kept. */
+  private def wireSlotChoice(): Unit = {
+    val live = slots.map(q => q.running || q.startPending)
+    // Idle, slot 0: MMIO reads it, and a constant slot in the read address would keep the
+    // register file out of block RAM.
+    val idle = !live.reduce(_ || _)
+    val can  = VecInit((0 until S).map(s => slots(s).running && inHand(s) && ok(s)))
+    // None can issue: the first with a word, for the wait counters.
+    val held = VecInit((0 until S).map(s => slots(s).running && inHand(s)))
+    issueSlot := (if (S == 1) 0.U else {
+      val order = after(lastSlot)
+      PriorityMux(order.map(can(_)) ++ order.map(held(_)) :+ true.B,
+                  order ++ order :+ Mux(idle, 0.U, lastSlot))
+    })
+    val used = decoding && fetchReady
+    when(used) { lastSlot := issueSlot }
+    val imemChange = fetch.io.load.valid || io.icacheFlush
+    // A branch's slot reads again once it redirects.
+    val branchAhead = (0 until S).map(s => mine(s)(redirect + 1 to cfg.cBusyLoad)(_.branch) ||
+      issuing && opFlags.branch && is(issueSlot, s))
+    val need = VecInit((0 until S).map { s =>
+      val kept = keep.B && inHand(s) && !(used && is(issueSlot, s)) &&
+        !(redirecting && is(redirSlot, s)) && !restart(s) && !imemChange
+      heldValid(s) := kept
+      when(arrived(s)) { heldWord(s) := fetch.io.word }
+      (live(s) || (if (s == 0) io.control.start else false.B)) && !kept && !restart(s) &&
+        !branchAhead(s)
+    })
+    fetchReq  := need.asUInt.orR
+    fetchSlot := (if (S == 1) 0.U else {
+      val order = after(fetchedSlot)
+      PriorityMux(order.map(need(_)) :+ true.B, order :+ fetchedSlot)
+    })
   }
 
   /** BEQ..BGEU decide on the lowest active lane at the operands, JAL always jumps; the PC
