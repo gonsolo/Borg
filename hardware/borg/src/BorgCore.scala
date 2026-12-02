@@ -596,14 +596,15 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     // register file out of block RAM.
     val idle = !live.reduce(_ || _)
     val can  = VecInit((0 until S).map(s => slots(s).running && inHand(s) && ok(s)))
-    // None can issue: the first with a word, for the wait counters.
+    // None can issue: the first with a word, else the first running, for the wait counters.
     val held = VecInit((0 until S).map(s => slots(s).running && inHand(s)))
     issueSlot := (if (S == 1) 0.U else {
       val order = after(lastSlot)
-      PriorityMux(order.map(can(_)) ++ order.map(held(_)) :+ true.B,
-                  order ++ order :+ Mux(idle, 0.U, lastSlot))
+      PriorityMux(order.map(can(_)) ++ order.map(held(_)) ++ order.map(slots(_).running) :+
+                    true.B, order ++ order ++ order :+ Mux(idle, 0.U, lastSlot))
     })
     val used = decoding && fetchReady
+    val stops = used && (fetchedInstruction === 0.U || barrierStop)
     when(used) { lastSlot := issueSlot }
     val imemChange = fetch.io.load.valid || io.icacheFlush
     // A branch's slot reads again once it redirects.
@@ -615,7 +616,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       heldValid(s) := kept
       when(arrived(s)) { heldWord(s) := fetch.io.word }
       (live(s) || (if (s == 0) io.control.start else false.B)) && !kept && !restart(s) &&
-        !branchAhead(s)
+        !branchAhead(s) && !(stops && is(issueSlot, s))
     })
     fetchReq  := need.asUInt.orR
     fetchSlot := (if (S == 1) 0.U else {
