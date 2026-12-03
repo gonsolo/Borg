@@ -28,7 +28,9 @@
 
     # cocotb 2.1.0 supports Python 3.14; nixpkgs still has 2.0.1.
     python3 = pkgs.python3.override {
-      packageOverrides = _: super: {
+      packageOverrides = self: super: {
+        litex = self.callPackage ./nix/python/litex.nix {};
+        litedram = self.callPackage ./nix/python/litedram.nix {};
         cocotb = super.cocotb.overridePythonAttrs (old: rec {
           version = "2.1.0";
           meta = old.meta // {
@@ -78,6 +80,7 @@
       p.mako # Mesa build
       p.pyyaml # Mesa build
       p.pikepdf # docs/orconf2026: scripts/add_video_annotation.py
+      p.litedram # litedram_gen for fpga/nexysvideo
     ]);
 
     # Named interpreters: a bare python3 on PATH can be any input's own.
