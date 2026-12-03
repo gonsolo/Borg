@@ -497,16 +497,27 @@ Triangle `t`'s record is at `SEQ_SETUP_BASE + (t << DRAW_CFG.record_shift)`:
 | 32-39  | MSAA sample deltas d0, d1 of each of the four planes              |
 | 48-... | varyings, three words per component (`SOUT`, `FATTR`)             |
 
-Pass 2 DMAs words 0-19 into the uniform bank per triangle (the setup cache
-keeps one or two triangles resident) and, at 4x, words 32-39 into the coverage
-logic. The uniform bank is thus split in both passes: the low words are the
+Pass 2 DMAs words 0-19 into a uniform page per triangle and, at 4x, words
+32-39 into the coverage logic. The pages are a setup cache: a triangle whose
+record is resident is not loaded again, and a miss takes the first page from a
+round-robin pointer that no quad in flight reads, so it waits only when every
+page is in use. Default has eight pages (256 uniforms), Wafer one. In the
+vkQuake e1m1 world pass (160x100, replayed at 4:2 cycles memory latency) eight
+pages instead of two cut the misses from 3,307 to 2,515 of 3,952
+triangle-tile pairs and remove the 0.58 M cycles a load waited for its page:
+Pass 2 takes 3.90 M cycles instead of 4.11 M (four pages: 3.93 M). Most of the
+wait moves to the core, which now limits Pass 2. In a render the fragment
+constant window is read from page 0 whatever page the triangle is in, so a
+switch to another window loads it once.
+
+The uniform bank is thus split in both passes: the low words are the
 hardware's per-triangle data, the high words the stage's constant window,
 which the per-triangle loads never touch.
 
 | Pass | Hardware words             | Constant window                    |
 |------|----------------------------|------------------------------------|
 | 1    | u0-u24: setup ROM inputs   | u25-u31: vertex shader (7 words)   |
-| 2    | u0-u19: record words 0-19  | u20-u31: fragment shader (12 words)|
+| 2    | u0-u19: record words 0-19  | u20-u31 of page 0: fragment shader |
 
 The driver picks the smallest record shift that fits the pipeline's outputs:
 `48 + 3*N` words for `N` varying components, so 8 (256 bytes) for up to five
