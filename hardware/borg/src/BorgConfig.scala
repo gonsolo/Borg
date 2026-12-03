@@ -24,7 +24,7 @@ case class BorgConfig(
     coordWidth: Int = 9,
     maxBinTiles: Int = 4096,
     maxInstructions: Int = 512,
-    maxUniforms: Int = 64,
+    maxUniforms: Int = 256,
     samples: Int = 4,
     hasDepthFlush: Boolean = true,
     hasBlend: Boolean = true,
