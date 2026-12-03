@@ -132,9 +132,11 @@ class StageInfo(slotBits: Int) extends Bundle {
   val branch = Bool()
 }
 
-/** What the issue logic knows about a slot's word in hand. */
+/** What the issue logic knows about a slot's word in hand: its registers read, the ones it writes
+  * (rd until rd + n) and whether it writes memory. */
 case class SlotView(flags: FpuOpFlags, hazard: Bool, behindBranch: Bool, unitWait: Bool,
-                    emptyWait: Bool, unitBusy: Bool)
+                    emptyWait: Bool, unitBusy: Bool, reads: Seq[(Bool, UInt)],
+                    dest: (UInt, UInt), memWr: Bool)
 
 /** The shader core: one quad of [[BorgLane]]s behind a shared fetch, decode and issue, and the
   * multi-cycle units ([[MemUnit]], [[TexUnit]], [[ExpLogUnit]], [[ZTestUnit]]).
@@ -218,7 +220,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val fetchedInstruction = handWord(issueSlot)
   val fetchReady = inHand(issueSlot)
 
-  // Unit instructions in flight per slot; a slot issues only with none (the implicit wait).
+  // Unit instructions in flight per slot: a halt, BARRIER, ZTEST, RAST or CSR write waits for none.
   val pending = RegInit(VecInit(Seq.fill(cfg.quadSlots)(0.U(2.W))))
   // each unit's finish and slot
   private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
@@ -233,7 +235,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val next = RvInt(fetchedInstruction)
   val issued = Wire(new StageInfo(cfg.slotBits))
   issued.slot   := issueSlot
-  issued.writes := !opFlags.branch && !opFlags.execOp && !opFlags.rvNoWrite && !opFlags.unit
+  issued.writes := pipeWrites(opFlags)
   issued.rd     := regs.rd
   issued.branch := opFlags.branch
   val canIssue = Wire(Bool())
@@ -266,8 +268,11 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       reads.map { case (used, rs) => used && rs === i.rd }.reduce(_ || _))
     // A halt, BARRIER or ZTEST waits until its slot's instructions before it are out of the stages.
     val stops = w === 0.U || f.barrier || f.ztest
-    SlotView(f, hazard, mine(s)(redirect to cfg.cBusyLoad)(_.branch), pending(s) =/= 0.U,
-             stops && mine(s)(2 to cfg.cBusyLoad)(_ => true.B), WireDefault(false.B))
+    // attach adds the waits on the slot's units in flight
+    val unitWait = WireDefault((stops || f.rast || f.csrw) && pending(s) =/= 0.U)
+    SlotView(f, hazard, mine(s)(redirect to cfg.cBusyLoad)(_.branch), unitWait,
+             stops && mine(s)(2 to cfg.cBusyLoad)(_ => true.B), WireDefault(false.B), reads,
+             dest(f, r), rv.amo || f.store && !rv.sws)
   }
   private def pick(f: SlotView => Bool): Bool = VecInit(views.map(f))(issueSlot)
   // A cache fill holds every slot: the memory port has no lock.
@@ -356,7 +361,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   lanes.map(_.io.memWrite).foreach { mw => mw.en := false.B; mw.addr := 0.U; mw.data := 0.U }
 
   private val zTestUnit = Module(new ZTestUnit(cfg))
-  io.zTestSlot := attach(zTestUnit.io, _.ztest)
+  io.zTestSlot := attach(zTestUnit.io, _.ztest, fence = true)
   io.zTestReq := zTestUnit.io.req
   zTestUnit.io.done := io.zTestDone
 
@@ -384,7 +389,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.issueStats.tex := texUnit.io.prof
 
   attach(Module(new ExpLogUnit(cfg)).io, _.explog)
-  private val rastSlot = attach(rasterUnit.io, _.rast)
+  private val rastSlot = attach(rasterUnit.io, _.rast, fence = true)
   rasterUnit.io.single := io.drawSingle
   rasterUnit.io.page := slots(rastSlot).page
   rasterUnit.io.unifData := uniformMem.read(
@@ -560,9 +565,19 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     (Mux(RegNext(opEn, false.B), data, 0.U), funct3)
   }
 
+  private def pipeWrites(f: FpuOpFlags): Bool = !f.branch && !f.execOp && !f.rvNoWrite && !f.unit
+  /** The registers an instruction writes: rd until rd + n, modulo 32. */
+  private def dest(f: FpuOpFlags, r: RegIndices): (UInt, UInt) = (r.rd,
+    Mux(f.tex, 4.U(3.W), Mux(f.fattr, 3.U, Mux(f.load || f.explog || pipeWrites(f), 1.U, 0.U))))
+  private def within(x: UInt, d: (UInt, UInt)): Bool = (x - d._1)(4, 0) < d._2
+  private def overlap(a: (UInt, UInt), b: (UInt, UInt)): Bool =
+    a._2 =/= 0.U && within(a._1, b) || b._2 =/= 0.U && within(b._1, a)
+
   /** Connects a multi-cycle unit, which takes the instructions `mine` picks. It runs beside the
-    * pipeline; its slot counts it in `pending`. */
-  private def attach(u: CoreUnitIO, mine: FpuOpFlags => Bool): UInt = {
+    * pipeline; its slot counts it in `pending` and goes on issuing, except an instruction that
+    * reads or writes the unit's destinations, orders memory against it, or follows a `fence`
+    * one. */
+  private def attach(u: CoreUnitIO, mine: FpuOpFlags => Bool, fence: Boolean = false): UInt = {
     val issue = issuing && mine(opFlags)
     u.issue.valid := issue
     u.issue.bits.word := fetchedInstruction
@@ -581,6 +596,16 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     when(issue) { occupied := true.B }
     when(u.finish) { occupied := false.B }
     views.foreach(v => when(mine(v.flags) && occupied) { v.unitBusy := true.B })
+    val d = (RegEnable(regs.rd, issue), RegEnable(dest(opFlags, regs)._2, issue))
+    val tex = RegEnable(opFlags.tex, issue)
+    val memWr = RegEnable(VecInit(views.map(_.memWr))(issueSlot), issue)
+    views.zipWithIndex.foreach { case (v, s) =>
+      val raw = v.reads.map { case (used, rs) => used && within(rs, d) }.reduce(_ || _)
+      // A store may not overtake a TEX, nor a TEX a store; spills and SOUT never meet textures.
+      val order = memWr && v.flags.tex || tex && v.memWr
+      when(occupied && is(unitSlot, s) && (fence.B || raw || overlap(v.dest, d) || order)) {
+        v.unitWait := true.B }
+    }
     lanes.zip(u.wb).foreach { case (l, w) =>
       when(w.en) {
         l.io.memWrite.en := true.B; l.io.memWrite.addr := RegFileCopy.addr(cfg, unitSlot, w.addr);
