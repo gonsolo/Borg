@@ -245,8 +245,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val idsHere = RegEnable(issueSlot === idsSlot, false.B, decoding)
   val redirecting = Wire(Bool())   // the PC goes to pcAfterThis
   val wbBusy = Wire(Bool())        // the pipeline writes back this cycle
-  // A unit result waiting for write-back two cycles gets a free one: nothing issues for a cycle,
-  // and not again until that gap has reached write-back.
+  // A unit result waiting for write-back two cycles gets a free one: no instruction that writes
+  // back issues for a cycle, and not again until that gap has reached write-back.
   val wbWants = scala.collection.mutable.ArrayBuffer[Bool]()
   private val wbUnits = scala.collection.mutable.ArrayBuffer[CoreUnitIO]()
   val wbBubble = Wire(Bool())
@@ -277,7 +277,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private def pick(f: SlotView => Bool): Bool = VecInit(views.map(f))(issueSlot)
   // A cache fill holds every slot: the memory port has no lock.
   private val ok = VecInit(views.map(v => !v.hazard && !v.behindBranch && !v.unitWait &&
-    !v.emptyWait && !v.unitBusy && !wbBubble && !fetch.io.stall))
+    !v.emptyWait && !v.unitBusy && !(wbBubble && pipeWrites(v.flags)) && !fetch.io.stall))
   canIssue := ok(issueSlot)
   locally {
     val (hazard, behindBranch, unitWait) = (pick(_.hazard), pick(_.behindBranch), pick(_.unitWait))
