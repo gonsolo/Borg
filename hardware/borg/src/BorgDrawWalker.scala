@@ -110,6 +110,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val eClipW = Reg(Vec(ctxs, Vec(3, UInt(32.W))))
   private val eScreen = Reg(Vec(ctxs, Vec(6, UInt(32.W))))
   private val eDet   = Reg(Vec(ctxs, UInt(32.W)))
+  private val ePlane = Reg(Vec(ctxs, Vec(9, UInt(32.W))))   // setup_tile0..8
   // setup_clipped: the box bounds a triangle with W <= 0
   private val eClipped = Reg(Vec(ctxs, Bool()))
   private val head   = RegInit(0.U(1.W))  // the context the back finishes next: triangle order
@@ -172,6 +173,9 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.binner.bbox.min.y  := bboxMinY
   io.binner.bbox.max.x  := bboxMaxX
   io.binner.bbox.max.y  := bboxMaxY
+  // The tile test's margins hold for FP32 planes only.
+  io.binner.test        := (cfg.totalBits == 32).B
+  io.binner.planes      := ePlane(head)
   io.binner.clearCounts := false.B
   io.binner.countReadAddr := 0.U
   io.binner.countReadEn   := false.B
@@ -514,6 +518,8 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     for (r <- 0 until 6) when(io.csrWrite(0).addr === (Csr.SetupScreen0 + r).U) {
       eScreen(c)(r) := io.csrWrite(0).data(31, 0) }
     when(io.csrWrite(0).addr === Csr.SetupDet.U) { eDet(c) := io.csrWrite(0).data(31, 0) }
+    for (r <- 0 until 9) when(io.csrWrite(0).addr === (Csr.SetupTile0 + r).U) {
+      ePlane(c)(r) := io.csrWrite(0).data(31, 0) }
     when(io.csrWrite(0).addr === Csr.SetupClipped.U) { eClipped(c) := io.csrWrite(0).data(0) }
   }
 }

@@ -63,6 +63,16 @@ private[borg] object RasterProgram {
   lazy val end: Int = ops.indices.map(store).max + 1
 }
 
+/** The binner's tile test (docs/B1_geometry_front_end.md): start is held until done. */
+class TileTestIO extends Bundle {
+  val start  = Output(Bool())
+  val x      = Output(UInt(32.W))          // the tile's first pixel, FP32 framebuffer coordinates
+  val y      = Output(UInt(32.W))
+  val planes = Output(Vec(9, UInt(32.W)))  // a, b, c of E0..E2 (setup_tile0..8)
+  val done   = Input(Bool())
+  val reject = Input(Bool())
+}
+
 class RasterUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
   val single      = Input(Bool())             // one sample: no per-sample depths
   val page        = Input(UInt(1.W))          // the slot's uniform page
@@ -70,6 +80,7 @@ class RasterUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
   val unifEn      = Output(Bool())
   val unifIdx     = Output(UInt(5.W))
   val unifData    = Input(UInt(cfg.totalBits.W))   // a cycle after unifEn
+  val tileTest    = Flipped(new TileTestIO)
 }
 
 /** RAST rs1, rs2: from the pixel centre in rs1 and rs2, the draw front end's per-pixel values
@@ -126,6 +137,22 @@ class RasterUnit(cfg: BorgConfig) extends Module {
   private val vals = Seq.fill(N)(Reg(Vec(ops.length, UInt(W.W))))
   private val special = Seq.fill(N)(Module(new SpecialFn(cfg)))
   private val fmas = Seq.fill(N)(Module(new BorgFma(cfg)))
+  // The binner's tile test while no RAST runs (pass 1), on lane 0: y*b + c, then x*a + that.
+  private val tc = RegInit(0.U(4.W))   // cycle + 1 of the test, 0 = none
+  private val tReject = RegInit(false.B)
+  private val tt = io.tileTest
+  private val testing = tc =/= 0.U && st === sIdle && !start
+  tt.done := false.B; tt.reject := false.B
+  when(tc === 0.U && tt.start && st === sIdle && !start) { tc := 1.U; tReject := false.B }
+  when(testing) { tc := tc + 1.U }.elsewhen(tc =/= 0.U) { tc := 0.U }
+  private val tk = tc - 1.U
+  private def negative(x: UInt): Bool =
+    x(W - 1) && x(W - 2, cfg.sig - 1) =/= 0.U && x(W - 2, cfg.sig - 1) =/= ((1 << cfg.exp) - 1).U
+  when(testing && tk >= 8.U && (W == 32).B) {
+    val rej = tReject || negative(fmas(0).io.out)
+    tReject := rej
+    when(tk === 10.U) { tt.done := true.B; tt.reject := rej; tc := 0.U }
+  }
   for (l <- 0 until N) {
     val fA = RegInit(0.U(W.W)); val fB = RegInit(0.U(W.W)); val fC = RegInit(0.U(W.W))
     val fma = fmas(l); val sp = special(l)
@@ -148,6 +175,11 @@ class RasterUnit(cfg: BorgConfig) extends Module {
         else { fA := src(o.a, issue(i)); fB := src(o.b, issue(i)); fC := src(o.c, issue(i)) }
       }
       when(running && k === store(i).U) { vals(l)(i) := (if (o.rcp) sp.io.out else fma.io.out) }
+    }
+    if (l == 0 && W == 32) for (e <- 0 until 3) {
+      when(testing && tk === e.U) {
+        fA := tt.y; fB := tt.planes(3 * e + 1); fC := tt.planes(3 * e + 2) }
+      when(testing && tk === (e + 4).U) { fA := tt.x; fB := tt.planes(3 * e); fC := fma.io.out }
     }
   }
 

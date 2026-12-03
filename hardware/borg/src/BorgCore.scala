@@ -74,6 +74,7 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val setupBox    = Input(Bool())       // box cache mode 3: the setup ROM stops after the box
   val descWritten = Input(Bool())       // the texture unit forgets its descriptors
   val issueStats  = Output(new IssueStatsIO)
+  val tileTest    = Flipped(new TileTestIO)   // the binner's, on the raster unit's FMA
 }
 
 /** The triangle record the running shader writes (SOUT) or reads (FATTR), from the sequencers
@@ -391,6 +392,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   attach(Module(new ExpLogUnit(cfg)).io, _.explog)
   private val rastSlot = attach(rasterUnit.io, _.rast, fence = true)
   rasterUnit.io.single := io.drawSingle
+  rasterUnit.io.tileTest <> io.tileTest
   rasterUnit.io.page := slots(rastSlot).page
   rasterUnit.io.unifData := uniformMem.read(
     if (cfg.maxUniforms > 32) Cat(slots(rastSlot).page, rasterUnit.io.unifIdx) else

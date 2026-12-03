@@ -996,6 +996,11 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     b.io.triIndex    := s.io.binner.triIndex
     b.io.bbox        := s.io.binner.bbox
     b.io.clearCounts := s.io.binner.clearCounts
+    b.io.test        := s.io.binner.test
+    b.io.planes      := s.io.binner.planes
+    b.io.originX     := Cat(s.io.mmio.fbOriginX, 0.U(2.W))
+    b.io.originY     := Cat(s.io.mmio.fbOriginY, 0.U(2.W))
+    core.io.tileTest <> b.io.tileTest
     b.io.binBase     := s.io.mmio.binBase
     b.io.binRowBytes := s.io.mmio.binRowBytes
     b.io.tilesPerRow := s.io.mmio.tilesPerRow

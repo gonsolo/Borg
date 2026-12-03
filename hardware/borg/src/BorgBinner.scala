@@ -30,6 +30,13 @@ class BorgBinnerIO(maxTiles: Int = 1024, maxTrianglesPerTile: Int = 256,
 
   val gpuMem      = new GpuMemIO
 
+  /** Tiles where an edge plane is negative everywhere are not binned. */
+  val test       = Input(Bool())
+  val planes     = Input(Vec(9, UInt(32.W)))
+  val originX    = Input(UInt(14.W))   // the window's first pixel in the framebuffer
+  val originY    = Input(UInt(14.W))
+  val tileTest   = new TileTestIO
+
   /** Zero all per-tile counts, once per frame before binning. */
   val clearCounts = Input(Bool())
 
@@ -64,8 +71,10 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
   val fullReg = RegInit(false.B)
   io.full := fullReg
 
-  val sIdle :: sReadCount :: sWaitCount :: sWriteDram :: sStoreCount :: sNextTile :: Nil = Enum(6)
+  val sIdle :: sReadCount :: sWaitCount :: sWriteDram :: sStoreCount :: sNextTile :: sTest :: Nil =
+    Enum(7)
   val state = RegInit(sIdle)
+  private val firstTile = Mux(io.test, sTest, sReadCount)
 
   val tileX = RegInit(0.U(coordWidth.W))   // pixel coords, 4-aligned
   val tileY = RegInit(0.U(coordWidth.W))
@@ -150,6 +159,17 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
   io.fsm  := Cat(clearing, state)
   io.done := false.B
 
+  /** An integer below 2^16 as FP32, exactly. */
+  private def toFp32(v: UInt): UInt = {
+    val lz = PriorityEncoder(Reverse(v.pad(16)))
+    val norm = (v.pad(16) << lz)(15, 0)
+    Mux(v === 0.U, 0.U(32.W), Cat(0.U(1.W), (127 + 15).U(8.W) - lz, norm(14, 0), 0.U(8.W)))
+  }
+  io.tileTest.start  := state === sTest
+  io.tileTest.x      := toFp32(tileX +& io.originX)
+  io.tileTest.y      := toFp32(tileY +& io.originY)
+  io.tileTest.planes := io.planes
+
   io.gpuMem.req   := false.B
   io.gpuMem.addr  := 0.U
   io.gpuMem.wr    := false.B
@@ -192,8 +212,12 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
         tileX     := minX
         tileY     := minY
         pendingStart := false.B
-        state     := sReadCount
+        state     := firstTile
       }
+    }
+
+    is(sTest) {
+      when(io.tileTest.done) { state := Mux(io.tileTest.reject, sNextTile, sReadCount) }
     }
 
     is(sReadCount) {
@@ -245,11 +269,11 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
           state   := sIdle
         }.otherwise {
           tileY := nextY
-          state := sReadCount
+          state := firstTile
         }
       }.otherwise {
         tileX := nextX
-        state := sReadCount
+        state := firstTile
       }
     }
   }

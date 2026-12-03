@@ -57,6 +57,9 @@ class SeqBinnerIO(cfg: BorgConfig) extends Bundle {
   val start = Output(Bool())
   val triIndex = Output(UInt(16.W))
   val bbox = Output(new Bbox(cfg.coordWidth))
+  // The tile test's planes (setup_tile0..8), valid with start; test off: every tile of the box.
+  val test = Output(Bool())
+  val planes = Output(Vec(9, UInt(32.W)))
   val clearCounts = Output(Bool())
   val busy = Input(Bool())
   val full = Input(Bool())
@@ -345,6 +348,7 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.store.addr   := dw.io.store.addr;   io.store.wdata := dw.io.store.wdata
   io.binner.start := dw.io.binner.start; io.binner.triIndex := dw.io.binner.triIndex
   io.binner.bbox  := dw.io.binner.bbox;
+  io.binner.test  := dw.io.binner.test; io.binner.planes := dw.io.binner.planes
   io.binner.clearCounts := dw.io.binner.clearCounts || partClear
   io.ids := dw.io.ids
   io.record := dw.io.record
