@@ -130,6 +130,15 @@ The shader runs once per triangle, not once per unique vertex, which Vulkan
 allows. Vertex-stage stores and atomics are the optional
 `vertexPipelineStoresAndAtomics` feature, which Borg does not report.
 
+Its loads go through the core's load cache (B9): a vertex shader reads nothing
+a pass writes, and each draw's `DESC_FLUSH` starts a new epoch, so the root
+table, descriptors and push constants it loads per triangle hit after the
+first. borgc stores a varying's `a0` and a flat output from corner 0 alone.
+In the vkQuake e1m1 world pass (160x100, a replay at 4:2 cycles memory
+latency) these and the setup ROM on one lane (below) take Pass 1 from
+1.54 M to 1.24 M cycles: 1,379 per triangle, the vertex shader and the
+setup of the triangle before it about 1,230 each, side by side.
+
 ## Setup ROM
 
 After the vertex shader, the walker stages the twelve clip coordinates, the
@@ -153,7 +162,8 @@ orientation of the visible part even when some `w < 0`; with
 counter-clockwise (`det M < 0`).
 
 The ROM reads its inputs as the CSRs `uniform0..24`, writes the record with
-`SOUT` (stride 1), and hands the walker a bounding box (minimum, maximum,
+`SOUT` (stride 1) from lane 0 alone (it is scalar; on four lanes every word
+was stored four times), and hands the walker a bounding box (minimum, maximum,
 maximum), `det M` and whether the box holds for a corner behind the eye through
 the CSRs `setup_screen0..5`, `setup_det` and `setup_clipped`. The box is the
 clip to `0 <= Z <= W` (the raster's Zn and Zf tests), without clipping the
