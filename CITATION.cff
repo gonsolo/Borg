@@ -4,11 +4,20 @@ authors:
 - family-names: "Wendleder"
   given-names: "Andreas"
 title: "Borg (Bring yer Own GRaphics): An Open-Source Tile-Based GPU with Silicon Tapeout"
-abstract: "A RISC-V SoC with a tile-based GPU featuring vertex shading, rasterization, and FP16
-  fragment shading, targeting ECP5 FPGAs and ASIC (IHP SG13G2 tapeout). Funded by NLnet NGI0
-  Commons Fund."
-version: 0.1.0
-date-released: 2026-07-17
+abstract: "An open-source tile-based GPU in Chisel with FP32 shaders and borgvk, its native Mesa
+  Vulkan driver, which passes the Vulkan 1.0 conformance test suite on Borg on a Nexys Video
+  (Artix-7) FPGA board. Borg also runs on the ULX3S (ECP5) and targets ASICs (IHP SG13G2 via
+  Tiny Tapeout, GF180 via wafer.space). Funded by NLnet NGI0 Commons Fund."
+version: vk-conformance-2026-11-27
+date-released: 2026-11-27
+doi: 10.5281/zenodo.24788581
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24788581
+    description: "Source and Vulkan CTS results of tag vk-conformance-2026-11-27"
+  - type: doi
+    value: 10.5281/zenodo.21189252
+    description: "GitHub releases of Borg (without submodules)"
 url: "https://github.com/gonsolo/Borg"
 license: "CERN-OHL-S-2.0"
 preferred-citation:
@@ -23,9 +32,11 @@ preferred-citation:
   url: "https://github.com/gonsolo/Borg"
 keywords:
   - "GPU"
+  - "Vulkan"
   - "RISC-V"
   - "Chisel"
   - "Open Source Hardware"
   - "Tiny Tapeout"
   - "ECP5"
+  - "Artix-7"
   - "High-Performance Graphics"
