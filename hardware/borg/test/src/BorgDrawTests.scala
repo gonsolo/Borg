@@ -331,6 +331,21 @@ object BorgDrawTests extends TestSuite {
     utest.assert(covered > 0)
   }
 
+  /** The setup ROM stores each record word once (lane 0 alone), and a vertex shader's loads go
+    * through the load cache, which no SOUT evicts: eight triangles on the same three vertices
+    * read the first vertex's X once. */
+  def recordAndVertexTraffic(rig: DrawRig): Unit = rig.borg match {
+    case h: BorgDrawHarness =>
+      h.bd.watch.poke(rig.setupBase.U); h.bd.rdWatch.poke(rig.vb.U)
+      val n = 8
+      utest.assert(rig.draw(Seq(at(1, 1, 1), at(4, 1, 1), at(1, 4, 1)),
+                            indices = Seq.fill(n)(Seq(0, 1, 2)).flatten) > 0)
+      val (stores, reads) = (BorgDrawSim.stores(h).size, h.bd.rdCount.peek().litValue)
+      println(s"  record 0 word 0 stored $stores times, vertex 0 X read $reads times")
+      utest.assert(stores == 1 && reads == 1)
+    case _ => println("  (the Scala memory counts nothing)")
+  }
+
   /** Quads in flight branch close together, with different offsets. */
   def branchesPerSlot(rig: DrawRig): Unit = {
     import Opcodes._
@@ -1236,6 +1251,9 @@ object BorgDrawTests extends TestSuite {
     }
     utest.test("vertex_bound_draw_cycles") {
       run("vertex-bound draw", suiteCfg)(vertexBound)
+    }
+    utest.test("setup_stores_once_and_vertex_loads_hit_the_cache") {
+      run("record and vertex traffic", suiteCfg)(recordAndVertexTraffic)
     }
   }
 }

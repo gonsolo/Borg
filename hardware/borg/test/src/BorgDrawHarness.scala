@@ -22,6 +22,8 @@ class HarnessBackdoor extends Bundle {
   val logIndex = Input(UInt(6.W))
   val logCount = Output(UInt(7.W))
   val logData  = Output(UInt(32.W))
+  val rdWatch = Input(UInt(32.W))     // reads of this address since the design's reset: rdCount
+  val rdCount = Output(UInt(16.W))
   // The read being answered this cycle (BORG_DRAW_TRACE).
   val rdValid = Output(Bool())
   val rdAddr  = Output(UInt(32.W))
@@ -75,6 +77,8 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   bd.logCount := logCount
   bd.logData  := logMem(bd.logIndex)
   private val gfull = Reg(UInt(32.W))
+  private val rdCount = RegInit(0.U(16.W))
+  bd.rdCount := rdCount
   bd.rdValid := state === sDelay && gread
   bd.rdAddr  := gfull
   bd.rdData  := gdata
@@ -101,6 +105,7 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
         gdata := Mux(w0 || w1,
             Cat(Mux(w1, halfMem(ra + 1.U), 0.U(16.W)), Mux(w0, halfMem(ra), 0.U(16.W))), romAt(ra))
         gread := true.B; gfull := g.addr
+        when(g.addr === bd.rdWatch) { rdCount := rdCount + 1.U }
         state := sDelay
       }
     }
