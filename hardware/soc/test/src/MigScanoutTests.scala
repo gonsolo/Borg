@@ -3,26 +3,54 @@
 
 package soc
 
-import chisel3.{Module, fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth, fromBigIntToLiteral}
+import chisel3.{Bool, Bundle, Flipped, IO, Module, Output, UInt, fromBooleanToLiteral,
+  fromIntToLiteral, fromIntToWidth, fromLongToLiteral, fromBigIntToLiteral}
 import chisel3.simulator.EphemeralSimulator._
+import borg.GpuMemIO
 import utest._
 
-/** One clock for both sides: the descriptor, the line fetches and the pixels' places. */
-class MigScanoutRig(mode: VideoMode = VideoMode.Vga640) extends Module {
-  val io = chisel3.IO(new MigScanoutIO)
+class MigScanoutRigIO(native: Boolean) extends Bundle {
+  val mig  = Option.when(!native)(new MigUi)
+  val gpu  = Option.when(native)(Flipped(new GpuMemIO))
+  val dram = Option.when(native)(new LiteDramNative)
+  val tick = Output(Bool())
+  val rgb  = Output(UInt(24.W))
+}
+
+/** One clock for both sides: the descriptor, the line fetches and the pixels' places. `native`: as
+  * on the board, behind the arbiter beside GpuMemMig and on LiteDRAM's port.
+  */
+class MigScanoutRig(mode: VideoMode = VideoMode.Vga640, native: Boolean = false) extends Module {
+  val io = IO(new MigScanoutRigIO(native))
   val s  = Module(new MigScanout(0x800, mode))
-  io <> s.io
   s.io.pixClock := clock
   s.io.pixReset := reset.asBool
+  io.tick := s.io.tick
+  io.rgb  := s.io.rgb
+  io.mig.foreach(_ <> s.io.mig)
+  if (native) {
+    val g = Module(new GpuMemMig)
+    g.io.uiClock := clock
+    g.io.uiReset := reset.asBool
+    g.io.gpu <> io.gpu.get
+    val arb = Module(new MigUiArbiter)
+    arb.io.a <> g.io.mig
+    arb.io.b <> s.io.mig
+    val ui = Module(new LiteDramMigUi)
+    ui.io.ui <> arb.io.mig
+    ui.io.initDone := true.B
+    io.dram.get <> ui.io.dram
+  }
 }
 
 object MigScanoutTests extends TestSuite {
   // Linear: a row every `pitch` bytes. Tiled: Borg's 4x4 tiles of 64 bytes, a row of tiles every
   // `pitch` bytes, a tile's rows 16 bytes apart.
   // Rows 0-3 of the picture, shown `k` times larger: `lines` screen lines are checked.
+  // `native`: Borg reads words of the picture meanwhile, each checked.
   def picture(tiled: Boolean, mode: VideoMode = VideoMode.Vga640, w: Int = 8,
-              h: Int = 480, k: Int = 1): Unit =
-      simulate(new MigScanoutRig(mode)) { dut =>
+              h: Int = 480, k: Int = 1, native: Boolean = false): Unit =
+      simulate(new MigScanoutRig(mode, native)) { dut =>
         val base = 0x10000L
         val lines4 = 4 * k
         val pitch = if (tiled) (w / 4) * 64L else 64L
@@ -40,25 +68,53 @@ object MigScanoutTests extends TestSuite {
         put(0x80C, if (tiled) 5 else 1)
         for (y <- 0 until 4; x <- 0 until w) put(at(x, y), pixel(x, y))
 
-        val m = dut.io.mig
         dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
-        m.init_calib_complete.poke(true.B)
-        m.app_wdf_rdy.poke(true.B)
         val rq = scala.collection.mutable.Queue[(Long, BigInt)]()
         var cycle = 0L
         var (hc, vc, frame, checked) = (0, 0, 0, 0)
         val x0 = (mode.w - w * k) / 2
         val y0 = (mode.h - h * k) / 2
+        var (pend, gAddr, gChecked) = (false, 0L, 0)
+        def word(a: Long): Long =
+          ((lines(a >> 4) >> (32 * ((a >> 2) & 3).toInt)) & 0xffffffffL).toLong
+        dut.io.mig.foreach { m => m.init_calib_complete.poke(true.B); m.app_wdf_rdy.poke(true.B) }
         while (frame < 1 || vc < y0 + lines4 - 1) {
           val rdy = rnd.nextInt(3) != 0
-          m.app_rdy.poke(rdy.B)
           val due = rq.headOption.exists(_._1 <= cycle)
-          m.app_rd_data_valid.poke(due.B)
-          m.app_rd_data.poke((if (due) rq.dequeue()._2 else BigInt(0)).U(128.W))
-          if (rdy && m.app_en.peek().litToBoolean) {
-            assert(m.app_cmd.peek().litValue == 1)
-            val a = m.app_addr.peek().litValue.toLong
-            rq.enqueue((cycle + 8 + rnd.nextInt(12), lines(a >> 3)))
+          val data = (if (due) rq.dequeue()._2 else BigInt(0)).U(128.W)
+          def fetch(line: Long): Unit = rq.enqueue((cycle + 8 + rnd.nextInt(12), lines(line)))
+          dut.io.mig.foreach { m =>
+            m.app_rdy.poke(rdy.B)
+            m.app_rd_data_valid.poke(due.B)
+            m.app_rd_data.poke(data)
+            if (rdy && m.app_en.peek().litToBoolean) {
+              assert(m.app_cmd.peek().litValue == 1)
+              fetch(m.app_addr.peek().litValue.toLong >> 3)
+            }
+          }
+          dut.io.dram.foreach { d =>
+            d.cmd.ready.poke(rdy.B)
+            d.wdata.ready.poke(false.B)
+            d.rdata.valid.poke(due.B)
+            d.rdata.bits.poke(data)
+            if (rdy && d.cmd.valid.peek().litToBoolean) {
+              assert(!d.cmd.bits.we.peek().litToBoolean)
+              fetch(d.cmd.bits.addr.peek().litValue.toLong)
+            }
+          }
+          dut.io.gpu.foreach { g =>
+            if (!pend && rnd.nextInt(4) == 0) {
+              pend = true
+              gAddr = if (rnd.nextInt(8) == 0) 0x800L + 4 * rnd.nextInt(4) else
+                at(rnd.nextInt(w), rnd.nextInt(4))
+            }
+            g.req.poke(pend.B); g.wr.poke(false.B); g.addr.poke(gAddr.U)
+            g.wlen.poke(1.U); g.wdata.poke(0.U)
+            if (pend && g.ready.peek().litToBoolean) {
+              assert(g.data.peek().litValue.toLong == word(gAddr))
+              pend = false
+              gChecked += 1
+            }
           }
           if (dut.io.tick.peek().litToBoolean) {
             if (frame == 1 && hc < mode.w && vc >= y0) {
@@ -76,6 +132,7 @@ object MigScanoutTests extends TestSuite {
           cycle += 1
         }
         assert(checked == (lines4 - 1) * mode.w)
+        assert(!native || gChecked > 1000)
       }
 
   val tests = Tests {
@@ -83,6 +140,9 @@ object MigScanoutTests extends TestSuite {
     test("a_tiled_picture_reaches_the_pixels_in_rows") { picture(tiled = true) }
     test("a_160x96_picture_fills_the_panel_five_times_larger") {
       picture(tiled = true, mode = VideoMode.Panel800, w = 160, h = 96, k = 5)
+    }
+    test("a_tiled_picture_reaches_the_pixels_through_litedram_beside_borg") {
+      picture(tiled = true, native = true)
     }
   }
 }
