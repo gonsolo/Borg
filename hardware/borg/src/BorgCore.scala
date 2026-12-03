@@ -378,9 +378,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     Mux(slots(memSlot).byRasterizer, slots(memSlot).outInterleave, io.record.outInterleave)
   memUnit.io.laneHelper := io.laneHelper
   memUnit.io.seqBusy    := io.seqBusy
-  memUnit.io.cacheOk    := slots(memSlot).fragment && !slots(memSlot).fetchRast &&
-                           !slots(memSlot).fetchSetup ||
-                           !slots(memSlot).byRasterizer
+  memUnit.io.cacheOk    := !slots(memSlot).fetchRast && !slots(memSlot).fetchSetup
   memUnit.io.flush      := io.descWritten || io.control.start
 
   private val texUnit = Module(new TexUnit(cfg))

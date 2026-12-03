@@ -10,7 +10,7 @@ class MemUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
   val record     = Input(new CoreRecordIO)
   val laneHelper = Input(Vec(cfg.fragLanes, Bool()))
   val seqBusy    = Input(Bool())
-  val cacheOk    = Input(Bool())   // a fragment or compute load may go through the load cache
+  val cacheOk    = Input(Bool())   // a shader's load (not a ROM's) may go through the load cache
   val flush      = Input(Bool())   // a draw's descriptors or a dispatch: the load cache forgets
   val mem  = new GpuMemIO
   val busy = Output(Bool())
@@ -151,7 +151,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
         amoNew := riscv.Rv.amoResult(amoOp, io.mem.data.pad(32)(31, 0), curData.pad(32),
                                      other = curData.pad(32), cmp = Some(curCmp.pad(32)))
       }.otherwise {
-        lcStore := true.B; lcKeep := rvMem && !isSout && rvWidth === 2.U
+        lcStore := !isSout; lcKeep := rvMem && rvWidth === 2.U
         finishLane()
       }
     }
@@ -240,11 +240,11 @@ class MemUnit(cfg: BorgConfig) extends Module {
     }
   }
 
-  // Loads of fragment and compute shaders through a
+  // Shader loads (vertex, fragment, compute) through a
   // direct-mapped cache of words, epochs as FATTR's:
   // a draw's descriptors or a dispatch move to a new one. A store writes its word through and keeps
-  // it if it is a whole one, else drops it, as an AMO does. Vertex, setup and raster programs read
-  // what other units write during a pass: they bypass it.
+  // it if it is a whole one, else drops it, as an AMO does. A SOUT writes a record, which no load
+  // reads. The setup and raster ROMs bypass it.
   private val lcLog2     = 8
   private val lcTagBits  = GpuMemIO.AddrBits - 2 - lcLog2
   private val lcWidth    = lcTagBits + 8 + 32                  // tag, epoch, word
