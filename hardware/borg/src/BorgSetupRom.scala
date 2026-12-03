@@ -223,6 +223,7 @@ private[borg] object BorgSetupRom {
     // inside and the edges' crossings of Z = 0 and Z = W, where the other test is W >= 0; a
     // crossing a pixel wider for its reciprocals. Reversed depth puts the near plane at Z = W. A
     // point there with W <= 0 leaves it unbounded: setup_clipped 0, the whole grid.
+    var crossPc = 0; var crossEnd = 0
     locally {
       val (bx0, by0, bx1, by1, any, unb) = (21, 22, 23, 24, 25, 26)
       val (v, x, y, r, tmp, a, b, w, nw) = (3, 4, 5, 6, 7, 8, 27, 28, 29)
@@ -250,14 +251,17 @@ private[borg] object BorgSetupRom {
         p += OR(unb, unb, b)
         p += AND(v, sign, a)
       }
+      p += ADDI(nw, 0, 1)                         // every corner inside: no crossing counts
       for (k <- 0 until 3) {
         ldAdd(w, uZ(k))
         p += FLE_S(uu, 0, w); p += FLE_S(tmp, w, rW(k)); p += AND(uu, uu, tmp)
         valid(uu, rW(k))
+        p += AND(nw, nw, v)
         rcp(rW(k), rNW(k), r, tmp)
         p += FMUL_S(x, rX(k), r); p += FMUL_S(y, rY(k), r)
         add(slack = false)
       }
+      crossPc = p.length
       for (far <- Seq(false, true); i <- 0 until 3) {
         val j = (i + 1) % 3
         // The plane's value at corner k: Z, or W - Z.
@@ -279,6 +283,7 @@ private[borg] object BorgSetupRom {
         p += FMUL_S(x, x, r); p += FMUL_S(y, y, r)
         add(slack = true)
       }
+      crossEnd = p.length
       p += CSRRW(0, bx0, Csr.SetupScreen0); p += CSRRW(0, by0, Csr.SetupScreen0 + 1)
       for (s <- Seq(2, 4)) {
         p += CSRRW(0, bx1, Csr.SetupScreen0 + s); p += CSRRW(0, by1, Csr.SetupScreen0 + s + 1) }
@@ -389,7 +394,11 @@ private[borg] object BorgSetupRom {
       p += SOUT(rs2 = t, index = Record.SampleDepth + d)
     }
     // Each part scheduled on its own: the box and short paths still end at boxPc and shortPc.
-    val general = RomSchedule(p.take(boxPc).toSeq) ++ RomSchedule(p.slice(boxPc, shortPc).toSeq) ++
+    // The crossings are skipped when every corner is inside (x29 = 1): they would add nothing.
+    val crossings = RomSchedule(p.slice(crossPc, crossEnd).toSeq)
+    val general = (RomSchedule(p.take(crossPc).toSeq) :+ BRNZ(29, crossings.length + 1)) ++
+      crossings ++ RomSchedule(p.slice(crossEnd, boxPc).toSeq) ++
+      RomSchedule(p.slice(boxPc, shortPc).toSeq) ++
       RomSchedule(p.slice(shortPc, p.length).toSeq) :+ BigInt(0)   // HALT
 
     // A point's triangle (BorgCore, setupPoint): one sample, no bias, and every corner with the
@@ -469,7 +478,7 @@ private[borg] object BorgSetupRom {
     }
     val point = RomSchedule(p.take(pointBox).toSeq) ++
       RomSchedule(p.drop(pointBox).toSeq) :+ BigInt(0)
-    (general ++ point, Seq(boxPc, shortPc, general.length, general.length + pointBox))
+    (general ++ point, Seq(boxPc + 1, shortPc + 1, general.length, general.length + pointBox))
   }
   val instructions: Seq[BigInt] = program._1
   /** A box-only run (box cache mode 3) stops at boxPc, a short one at shortPc; a point's
