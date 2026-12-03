@@ -33,6 +33,8 @@ class LiteDramMigUiIO extends Bundle {
 /** The MIG's user interface on LiteDRAM's native port, so [[GpuMemMig]], [[MigUiArbiter]] and
   * [[MigScanout]] run on either. A line's data may come before its write command, as the MIG takes
   * it; LiteDRAM asks for it only once the write is scheduled, so a FIFO holds it until then.
+  * LiteDRAM's `cmd.ready` decodes the address: commands pass a two-entry FIFO, so no path runs from
+  * the masters into LiteDRAM and back.
   */
 class LiteDramMigUi extends Module {
   val io = IO(new LiteDramMigUiIO)
@@ -52,10 +54,12 @@ class LiteDramMigUi extends Module {
   }
   io.dram.wdata <> wq.io.deq
 
-  io.dram.cmd.valid     := u.app_en
-  io.dram.cmd.bits.we   := u.app_cmd === 0.U
-  io.dram.cmd.bits.addr := u.app_addr(27, 3)
-  u.app_rdy             := io.dram.cmd.ready
+  val cq = Module(new Queue(new LiteDramCmd, 2))
+  cq.io.enq.valid     := u.app_en
+  cq.io.enq.bits.we   := u.app_cmd === 0.U
+  cq.io.enq.bits.addr := u.app_addr(27, 3)
+  u.app_rdy           := cq.io.enq.ready
+  io.dram.cmd <> cq.io.deq
 
   io.dram.rdata.ready   := true.B
   u.app_rd_data_valid   := io.dram.rdata.valid
