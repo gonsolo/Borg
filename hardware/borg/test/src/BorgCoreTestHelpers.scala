@@ -140,6 +140,7 @@ object BorgCoreTestHelpers {
     core.io.coreTrigger.isRast.poke(false.B)
     core.io.coreTrigger.isSetup.poke(false.B)
     core.io.uniformPage.poke(0.U)
+    core.io.render.poke(false.B)
     core.io.control.uniformWritePage.poke(0.U)
     core.io.control.start.poke(false.B)
     core.io.control.reset.poke(false.B)

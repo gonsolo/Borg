@@ -74,8 +74,6 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   // Depth, stencil and the occlusion count are the same every pass; Borg.scala
   // stores the former only in the last pass and counts the latter in the first.
   val attPass = RegInit(0.U(3.W))
-  // Which uniform page the fragment constant window goes to next.
-  val constPage = RegInit(0.U(cfg.pageBits.W))
 
   val tileX = RegInit(0.U(cfg.coordWidth.W))
   val tileY = RegInit(0.U(cfg.coordWidth.W))
@@ -268,7 +266,6 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     desc.dest     := 0.U  // dest=0 -> IMEM
     desc.offset   := 1.U  // BORG_IMEM_FRAG_OFFSET
 
-    constPage := 0.U
     // A list's shaders share one code base, each at its own FRAG_PC: only a new base flushes.
     val base = io.mmio.fragShaderAddr - 4.U
     when(io.listMode) {
@@ -291,8 +288,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     }
   }
 
-  /** The fragment constant window, into every uniform page the setup cache can
-    * select, once per render; the record DMA only writes the words below it. */
+  /** The fragment constant window, into page 0, which the fragment shaders read it from; the
+    * record DMA only writes the words below it. */
   private def handleLoadFsConst(): Unit = {
     val first = BorgSetupRom.Record.FsConstFirst
     val desc = Wire(new DMADescriptor)
@@ -300,20 +297,17 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     desc.length   := (32 - first).U
     desc.dest     := 1.U                      // uniforms, page = uniformPage
     desc.offset   := first.U
-    uniformPage   := constPage
-    val last = constPage === (setupPages - 1).U
-    constPage := constPage + 1.U
+    uniformPage   := 0.U
     val afterFs = Mux(resumeTri, sResumeTri, sStartPass2)
     when(io.mmio.fsConstBase === 0.U || resumeTri && fcValid && fcBase === io.mmio.fsConstBase) {
-      constPage := 0.U
       state := afterFs
     }.otherwise {
-      fcValid := last
+      fcValid := true.B
       fcBase  := io.mmio.fsConstBase
       dmaDescReg   := desc
       io.dma.desc  := desc
       io.dma.start := true.B
-      nextAfterDMA := Mux(last, afterFs, sLoadFsConst)
+      nextAfterDMA := afterFs
       state        := sWaitDMA
     }
   }

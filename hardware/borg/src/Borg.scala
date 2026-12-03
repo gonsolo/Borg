@@ -635,6 +635,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                            Mux(s.io.busy, s.io.uniformWritePage, rast.io.uniformPage))
     rast.io.quadPage := core.io.uniformPage
     core.io.seqBusy     := s.io.seqShaderActive
+    core.io.render      := s.io.busy
 
     val read_addr_del = RegNext(bus.address)
 

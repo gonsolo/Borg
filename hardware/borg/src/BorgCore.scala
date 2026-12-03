@@ -43,6 +43,7 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val regReadData = Output(UInt(cfg.totalBits.W))           // MMIO register read
 
   val seqBusy = Input(Bool())  // a sequencer's program: r30/r31 read 0 unless ids supply them
+  val render  = Input(Bool())  // a render: page 0 holds the fragment constant window
   // compute's or the vertex stage's r30/r31 and lanes
   val ids     = Input(new InvocationIdsIO(cfg))
 
@@ -559,7 +560,11 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val opEn = decoding || stages(cfg.cBusyLoad - 1, 1).orR
     val funct3 = RegEnable(opFlags.funct3, opEn)
     val addr = if (cfg.maxUniforms > 32) {
-      Cat(Mux(slot.byRasterizer, slot.page, io.control.uniformWritePage), regs.rs1(4, 0))
+      // In a render, the fragment constant window is page 0's, whatever page the triangle is in.
+      val window = slot.fragment && io.render &&
+        regs.rs1(4, 0) >= BorgSetupRom.Record.FsConstFirst.U
+      Cat(Mux(slot.byRasterizer, Mux(window, 0.U, slot.page), io.control.uniformWritePage),
+          regs.rs1(4, 0))
     } else {
       regs.rs1(4, 0)
     }
