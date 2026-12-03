@@ -33,6 +33,17 @@
 0x821, "rast_sample_z1"
 0x822, "rast_sample_z2"
 0x823, "rast_sample_z3"
+# The setup ROM's edge planes for the binner's tile test: a, b, and c moved to the corner of the
+# tile at the origin where the plane is largest, past every sample by 1/8 pixel.
+0x824, "setup_tile0"
+0x825, "setup_tile1"
+0x826, "setup_tile2"
+0x827, "setup_tile3"
+0x828, "setup_tile4"
+0x829, "setup_tile5"
+0x82a, "setup_tile6"
+0x82b, "setup_tile7"
+0x82c, "setup_tile8"
 # The per-draw and per-triangle words, through the window's read port.
 0x840, "uniform0"
 0x841, "uniform1"

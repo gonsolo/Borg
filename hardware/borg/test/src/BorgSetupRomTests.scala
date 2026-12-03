@@ -210,6 +210,7 @@ object BorgSetupRomTests extends TestSuite {
         }
         val words = (0 to Record.InvDet).filter(_ != Record.Meta)
         val csrIds = Csr.SetupDet +: (0 until 6).map(Csr.SetupScreen0 + _)
+        val tileIds = (0 until 9).map(Csr.SetupTile0 + _)
         val cycles = scala.collection.mutable.Map[String, Int]().withDefaultValue(0)
         for ((t, n) <- pts.zipWithIndex) {
           def run(pc: Int, box: Boolean) = {
@@ -217,18 +218,20 @@ object BorgSetupRomTests extends TestSuite {
             core.io.setupShort.poke(true.B); core.io.setupBox.poke(box.B)
             val out = runSetup(core, t, mem, pc = pc)
             core.io.setupShort.poke(false.B); core.io.setupBox.poke(false.B)
-            (words.map(i => mem.get(BigInt(recordBase + 4 * i))), csrIds.map(out.get), lastCycles)
+            (words.map(i => mem.get(BigInt(recordBase + 4 * i))), csrIds.map(out.get), lastCycles,
+             tileIds.map(out.get))
           }
-          val (gRec, gCsr, gc) = run(0, box = false)
-          val (pRec, pCsr, pc) = run(BorgSetupRom.pointPc, box = false)
-          val (_, gbCsr, gbc) = run(0, box = true)
-          val (_, pbCsr, pbc) = run(BorgSetupRom.pointPc, box = true)
+          val (gRec, gCsr, gc, gTile) = run(0, box = false)
+          val (pRec, pCsr, pc, pTile) = run(BorgSetupRom.pointPc, box = false)
+          val (_, gbCsr, gbc, _) = run(0, box = true)
+          val (_, pbCsr, pbc, _) = run(BorgSetupRom.pointPc, box = true)
           Predef.assert(gRec.forall(_.isDefined) && pRec == gRec,
                         s"point $n record: $pRec vs $gRec")
           // Behind the eye (n = 11) the general path's near-clipped box
           // is empty; the point's is not clipped.
           if (n != 11) Predef.assert(pCsr.forall(_.isDefined) && pCsr == gCsr, s"point $n CSRs")
           Predef.assert(gbCsr == gCsr && pbCsr == pCsr, s"point $n box CSRs")
+          Predef.assert(pTile.forall(_.isDefined) && pTile == gTile, s"point $n tile CSRs")
           for ((k, c) <- Seq("short" -> gc, "point" -> pc, "box" -> gbc, "point box" -> pbc))
             cycles(k) += c
         }
@@ -279,6 +282,14 @@ object BorgSetupRomTests extends TestSuite {
                           s"tri $n covDelta0 $k")
             Predef.assert(math.abs(word(Record.covDelta(k) + 1) - d1) <= 2e-5 * scale,
                           s"tri $n covDelta1 $k")
+          }
+          // The tile test's planes: c at the 4x samples' corner [0, 4] where the plane is largest.
+          for (k <- 0 until 3) {
+            val Seq(a, b, c) = (0 until 3).map(i => bitsToFloat(
+              mem.getOrElse(BigInt(recordBase + 4 * (3 * k + i)), BigInt(0x7fc00000))))
+            val t = (0 until 3).map(i => bitsToFloat(out(Csr.SetupTile0 + 3 * k + i)))
+            val want = (c + math.max(a * 0f, a * 4f)) + math.max(b * 0f, b * 4f)
+            Predef.assert(t == Seq(a, b, want), s"tri $n tile plane $k: $t, expected $a $b $want")
           }
           Predef.assert(word(Record.DepthScale) == 0.5 && word(Record.DepthOffset) == 0.25 &&
                         word(Record.One) == 1.0)

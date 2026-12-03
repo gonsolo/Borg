@@ -117,6 +117,21 @@ private[borg] object BorgSetupRom {
       delta(a, b, 1); p += SOUT(rs2 = t, index = Record.covDelta(k) + 1)
     }
 
+    // The binner's tile test: c moved to the corner of [lo, hi]^2 where the plane is largest,
+    // the samples' extent plus 1/8 pixel: [0.375, 3.625] at one sample, [0, 4] at 4x.
+    def tileBounds(lo: Int, hi: Int): Unit = {
+      p += LUI(lo, 0x3EC00); ld(uu, uM0375); p += FADD_S(lo, lo, uu)     // 0.375 + u20
+      p += LUI(hi, 0x40680); ld(uu, uP0375); p += FADD_S(hi, hi, uu)     // 3.625 + u21
+    }
+    def tilePlane(k: Int, lo: Int, hi: Int, tmp: Int): Unit = {
+      p += FMUL_S(tmp, ra, lo); p += FMUL_S(uu, ra, hi); p += FMAX_S(tmp, tmp, uu)
+      p += FADD_S(tmp, rc, tmp)
+      p += FMUL_S(t, rb, lo); p += FMUL_S(uu, rb, hi); p += FMAX_S(t, t, uu)
+      p += FADD_S(tmp, tmp, t)
+      p += CSRRW(0, ra, Csr.SetupTile0 + 3 * k); p += CSRRW(0, rb, Csr.SetupTile0 + 3 * k + 1)
+      p += CSRRW(0, tmp, Csr.SetupTile0 + 3 * k + 2)
+    }
+
     // Depth bias, Vulkan's o = m * slope + r * constant, folded into the triangle's depth offset.
     // m = max(|dz/dx|, |dz/dy|) (the approximation the spec allows); r = 2^-15 for D16, and for
     // D32_SFLOAT ulp(max |z|) = asFloat(bits + 1) - z, the far plane 1.0 when a corner is behind
@@ -287,6 +302,7 @@ private[borg] object BorgSetupRom {
         p += FMADD_S(rDet, rW(0), rc, rDet)
         p += CSRRW(0, rDet, Csr.SetupDet)
         boxPc = p.length                              // a box-only run stops here
+        tileBounds(4, 5)
         p += LUI(rSignMask, 0x80000)
         p += AND(rDetSign, rDet, rSignMask)
         p += FNEG(rs1 = rDet, rd = t)
@@ -298,6 +314,7 @@ private[borg] object BorgSetupRom {
       p += SOUT(rs2 = ra, index = Record.plane(k))
       p += SOUT(rs2 = rb, index = Record.plane(k) + 1)
       p += SOUT(rs2 = rc, index = Record.plane(k) + 2)
+      tilePlane(k, 4, 5, 3)
       // Zn = sum(Zk * Ek) / |det| (the normalized planes carry det's sign)
       ld(uu, uZ(k))
       for ((acc, src) <- Seq(za -> ra, zb -> rb, zc -> rc)) {
@@ -426,6 +443,7 @@ private[borg] object BorgSetupRom {
             p += CSRRW(0, hi(1), Csr.SetupScreen0 + s + 1) }
           p += CSRRW(0, 0, Csr.SetupClipped)
           pointBox = p.length
+          tileBounds(19, 20)
           p += LUI(rSignMask, 0x80000)
           p += AND(rDetSign, rDet, rSignMask)
           p += FNEG(rs1 = rDet, rd = t)
@@ -437,6 +455,7 @@ private[borg] object BorgSetupRom {
         p += SOUT(rs2 = ra, index = Record.plane(k))
         p += SOUT(rs2 = rb, index = Record.plane(k) + 1)
         p += SOUT(rs2 = rc, index = Record.plane(k) + 2)
+        tilePlane(k, 19, 20, 27)
       }
       ldAdd(z, uZ(0)); p += FMUL_S(z, z, r2)
       p += XOR(tmp, tmp, tmp)
