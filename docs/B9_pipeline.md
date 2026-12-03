@@ -193,10 +193,13 @@ Stages a to d are built; `quadSlots` is 4 by default and 1 on Wafer, where the c
 exactly. Where it differs from the table above:
 
 - Register files: the step-1 copies, addressed by slot, all three in block RAM on ULX3S.
-- Waits: no counters and no `WAITCNT` yet. A slot with a unit in flight does not issue (the
-  implicit wait); the other slots run. Each unit serves one slot at a time.
+- Waits: no counters and no `WAITCNT` yet. A slot issues past its units in flight; an
+  instruction waits only if it reads or writes a unit's destinations (rd until rd + n: 4 for TEX,
+  3 for FATTR), is a store or AMO against its slot's TEX or a TEX against its store or AMO, or is
+  a halt, `BARRIER`, `ZTEST`, `RAST` or CSR write (these wait for all of the slot's units, and
+  `ZTEST` and `RAST` hold their slot until they finish). Each unit serves one slot at a time.
 - Write port: a unit writes back in a cycle W leaves free, after two starved cycles it forces
-  a bubble; one unit at a time is granted the port.
+  a bubble for the instructions that write back; one unit at a time is granted the port.
 - Fragment order: the dispatcher starts every quad, then holds back its tile-buffer work (early
   tests, destination read, late tests and write) while an older quad on the same 2 × 2 pixels
   is in flight. An age matrix over the slots records which quads are older.
@@ -230,6 +233,14 @@ shared, 84% (66 of 208 block RAMs) and 20.8 MHz; one slot was 84% and 18.5 MHz.
 
 Stage e waits: a register scoreboard (a slot issues past a unit until it reads the result) and
 borgc moving TEX ahead gained 1.5% together on vkcube, and `WAITCNT` could gain no more.
+
+Issue past units (as built, after the issue among ready slots): core cycles -1.3% on 122 CTS
+cases (texture -2.0%), -2.0% on vkcube 256x256, vkQuake 160x100 on the board 7.53 M cycles per
+frame against 7.71 M. The waits left are mostly true dependencies and busy units: on vkcube the
+raster unit is occupied 43% of the core's cycles, the memory unit 27%, the sampler 31%, and a
+second TEX almost never waits for the sampler, so a queue in front of it would not pay. On the
+loop-heavy graphicsfuzz cases the memory unit is occupied up to 80%: its lanes one after another,
+one access at a time, are the limit there.
 
 The limit now is the texture unit: a TEX holds it about 137 cycles, the sampler about 29 cycles
 per lane, lanes one after another. Next levers: the sampler's lanes pipelined, a texel cache
