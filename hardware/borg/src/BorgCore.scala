@@ -23,12 +23,12 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val laneHelper   = Input(Vec(N, Bool()))
 
   val coreTrigger = Flipped(new CoreTriggerIO)
-  val uniformPage = Input(UInt(1.W))    // the 32-word uniform page triggered programs read
-  val control     = Input(new CoreControlIO)
+  val uniformPage = Input(UInt(cfg.pageBits.W))   // the 32-word page triggered programs read
+  val control     = Input(new CoreControlIO(cfg.pageBits))
 
   // DMA loads of programs and uniforms; they take priority over MMIO.
   val dmaImemWrite    = Flipped(new MemWritePort(7, 32))
-  val dmaUniformWrite = Flipped(new MemWritePort(6, cfg.totalBits))
+  val dmaUniformWrite = Flipped(new MemWritePort(cfg.unifAddrBits, cfg.totalBits))
 
   val csrWrite    = Vec(N, new CsrWriteIO(cfg.totalBits))   // fragment outputs, rast_*, setup_*
   val csrSlot     = Output(UInt(cfg.slotBits.W))            // the quad slot csrWrite comes from
@@ -110,7 +110,7 @@ class QuadSlot(cfg: BorgConfig) extends Bundle {
   val startPending = Bool()   // triggered: running from the next cycle
   val byRasterizer = Bool()   // triggered, not started by MMIO: reads uniformPage
   // A quad's triangle: the uniform page and FATTR's record as its trigger saw them.
-  val page         = UInt(1.W)
+  val page         = UInt(cfg.pageBits.W)
   val attrBase     = UInt(GpuMemIO.AddrBits.W)
   // The vertex or setup run's record: where its SOUTs go, as its trigger saw them.
   val outBase      = UInt(GpuMemIO.AddrBits.W)
@@ -532,7 +532,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                        io.bus.data_in(config.totalBits - 1, 0))
     when(unifWen) { uniformMem.write(unifAddr, unifData) }
     rasterUnit.io.pageWritten.valid := unifWen
-    rasterUnit.io.pageWritten.bits  := (if (cfg.maxUniforms > 32) unifAddr(5) else 0.U)
+    rasterUnit.io.pageWritten.bits  := (if (cfg.maxUniforms > 32) unifAddr >> 5 else 0.U)
   }
 
   /** Operands that are no register: x0, LUI's zero, AUIPC's address, immediates, CSRs. Latched

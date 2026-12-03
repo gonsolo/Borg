@@ -42,16 +42,16 @@ class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
   val scissor         = Input(new ScissorConfig)
   val pixelOrigin     = Input(new Coord(14))   // the render window's origin
   val uniformPageReg  = Input(UInt(1.W))
-  val quadPage        = Input(UInt(1.W))      // the page a new quad's triangle is in
+  val quadPage        = Input(UInt(cfg.pageBits.W))   // the page a new quad's triangle is in
   val occOutside      = Input(Bool())
-  val pageBusy        = Output(Vec(2, Bool()))
+  val pageBusy        = Output(Vec(cfg.uniformPages, Bool()))
 
   val iter          = Output(new Coord(cfg.coordWidth))
   // per-lane pre-advance positions
   val shaderIter    = Output(Vec(cfg.fragLanes, new Coord(cfg.coordWidth)))
   val insideFlag    = Output(Bool())
   val iterValid     = Output(Bool())
-  val uniformPage   = Output(UInt(1.W))
+  val uniformPage   = Output(UInt(cfg.pageBits.W))
   val autoRunStall  = Output(Bool())
   val slotStall     = Output(Bool())
   val coreTrigger   = new CoreTriggerIO

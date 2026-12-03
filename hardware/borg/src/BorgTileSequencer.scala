@@ -21,7 +21,7 @@ class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
   val mmio    = new SeqMmioIO(cfg)
   val binner  = new SeqBinnerIO(cfg)  // only countReadAddr/countReadEn/countReadData used
   val flusher = new SeqFlusherIO
-  val iter    = new SeqIteratorIO(cfg.coordWidth)
+  val iter    = new SeqIteratorIO(cfg.coordWidth, cfg.uniformPages)
   val dma     = new SeqDmaIO(cfg)
 
   val covDelta = if (cfg.samples > 1)
@@ -39,8 +39,8 @@ class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
   // The tile renders once per colour attachment.
   val attPass = Output(UInt(3.W))
 
-  val uniformWrite     = new MemWritePort(6, cfg.totalBits)
-  val uniformWritePage = Output(UInt(1.W))
+  val uniformWrite     = new MemWritePort(cfg.unifAddrBits, cfg.totalBits)
+  val uniformWritePage = Output(UInt(cfg.pageBits.W))
 
   // Render lists: a triangle whose state block (record meta word) differs from
   // the registers' has it played before it is rasterized.
@@ -75,7 +75,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   // stores the former only in the last pass and counts the latter in the first.
   val attPass = RegInit(0.U(3.W))
   // Which uniform page the fragment constant window goes to next.
-  val constPage = RegInit(0.U(1.W))
+  val constPage = RegInit(0.U(cfg.pageBits.W))
 
   val tileX = RegInit(0.U(cfg.coordWidth.W))
   val tileY = RegInit(0.U(cfg.coordWidth.W))
@@ -89,24 +89,23 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   val setupLoadIdx = RegInit(0.U(6.W))
 
   // Setup cache: tagReg(p) is the triangle resident in uniform page p
-  // (0xFFFF = invalid), cacheVictim the round-robin victim (2-way == LRU).
-  // A 32-uniform build (Wafer) drops the page bit on uniform read and write,
-  // so it gets one entry: a second tag would alias page 0.
-  private val setupPages = if (cfg.maxUniforms > 32) 2 else 1
-  val tagReg      = RegInit(VecInit(Seq.fill(2)("hFFFF".U(16.W))))
+  // (0xFFFF = invalid); a miss takes the first page from cacheVictim on that no quad in flight
+  // reads, round robin.
+  private val setupPages = cfg.uniformPages
+  val tagReg      = RegInit(VecInit(Seq.fill(setupPages)("hFFFF".U(16.W))))
   private val covDeltaWords = 2 * cfg.coveragePlanesStored
   // Per-page facing flag (meta word bit 1), restored on a cache hit.
-  val backFacingReg = RegInit(VecInit(Seq.fill(2)(false.B)))
+  val backFacingReg = RegInit(VecInit(Seq.fill(setupPages)(false.B)))
   // Render lists: state block word address per page, of the selected
   // triangle, and of what the registers hold now (0 = none yet).
   private val stateBits = GpuMemIO.AddrBits - 2
-  val stateCache = Reg(Vec(2, UInt(stateBits.W)))
+  val stateCache = Reg(Vec(setupPages, UInt(stateBits.W)))
   val triState   = RegInit(0.U(stateBits.W))
   val curState   = RegInit(0.U(stateBits.W))
   io.traceTile  := Cat(tileY, tileX)
   io.traceState := curState
   val resumeTri  = RegInit(false.B)      // the shader reload under way is a state switch
-  val savedPage  = RegInit(0.U(1.W))
+  val savedPage  = RegInit(0.U(cfg.pageBits.W))
   // The fragment shader in IMEM this pass: a state switch to the same one skips the reload.
   private val fsValid = RegInit(false.B)
   private val fsAddr  = Reg(chiselTypeOf(io.mmio.fragShaderAddr))
@@ -114,14 +113,15 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   // Likewise the fragment constants in the uniform pages.
   private val fcValid = RegInit(false.B)
   private val fcBase  = Reg(chiselTypeOf(io.mmio.fsConstBase))
-  val cacheVictim = RegInit(0.U(1.W))
+  val cacheVictim = RegInit(0.U(cfg.pageBits.W))
   val covDeltaCache = if (cfg.samples > 1)
-    Some(RegInit(VecInit(Seq.fill(2)(VecInit(Seq.fill(covDeltaWords)(0.U(cfg.totalBits.W))))))) else
+    Some(RegInit(VecInit(Seq.fill(setupPages)(
+      VecInit(Seq.fill(covDeltaWords)(0.U(cfg.totalBits.W))))))) else
       None
   // Pixels of the previous triangle still drain after uniformPage changes, so
   // the *Active registers are latched once per triangle selection instead of
   // read live from the per-page caches.
-  val topLeftCache  = Reg(Vec(2, Vec(3, Bool())))
+  val topLeftCache  = Reg(Vec(setupPages, Vec(3, Bool())))
   val topLeftActive = RegInit(VecInit(Seq.fill(3)(true.B)))
   val planeA = Reg(Vec(3, UInt(2.W)))   // a: {negative, zero}
   val covDeltaActive = if (cfg.samples > 1)
@@ -130,7 +130,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   // Two-sided stencil picks front or back ops with it.
   val triIsBackFacing = RegInit(false.B)
 
-  val uniformPage = RegInit(0.U(1.W))
+  val uniformPage = RegInit(0.U(cfg.pageBits.W))
 
   // Registered tileComplete breaks the loop advance -> tileComplete ->
   // iteratePixels -> advance; a pixel takes many cycles, so the lag is harmless.
@@ -239,8 +239,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
 
   private def handleIdle(): Unit = {
     when(io.start) {
-      tagReg(0)   := "hFFFF".U
-      tagReg(1)   := "hFFFF".U
+      tagReg.foreach(_ := "hFFFF".U)
       cacheVictim := 0.U
       curState    := 0.U
       resumeTri   := false.B
@@ -302,7 +301,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     desc.dest     := 1.U                      // uniforms, page = uniformPage
     desc.offset   := first.U
     uniformPage   := constPage
-    val last = constPage === (if (cfg.maxUniforms > 32) 1 else 0).U
+    val last = constPage === (setupPages - 1).U
     constPage := constPage + 1.U
     val afterFs = Mux(resumeTri, sResumeTri, sStartPass2)
     when(io.mmio.fsConstBase === 0.U || resumeTri && fcValid && fcBase === io.mmio.fsConstBase) {
@@ -401,26 +400,25 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   }
 
   private def handleLoadTriSetup(): Unit = {
-    // A hit points the core's uniform read page at the resident setup and skips
-    // the DMA; two entries catch the tile-major A,B,A interleaving.
-    when(binEntryData === tagReg(0)) {
-      if (BorgDebug.trace) printf("[SEQ] loadTriSetup HIT page0 triIdx=%d\n", binEntryData)
-      uniformPage := 0.U
-      triState := stateCache(0)
-      triIsBackFacing := backFacingReg(0)
-      covDeltaActive.foreach(_ := covDeltaCache.get(0))
-      topLeftActive := topLeftCache(0)
+    // A hit points the core's uniform read page at the resident setup and skips the DMA.
+    val hits = VecInit(tagReg.map(_ === binEntryData))
+    val hitPage = if (setupPages > 1) PriorityEncoder(hits) else 0.U
+    // The victim: the first page from cacheVictim on that no quad in flight reads.
+    val order =
+      if (setupPages > 1) (0 until setupPages).map(k => (cacheVictim + k.U)(cfg.pageBits - 1, 0))
+      else Seq(0.U)
+    val free = order.map(p => !io.iter.pageBusy(p))
+    when(hits.asUInt.orR) {
+      if (BorgDebug.trace)
+        printf("[SEQ] loadTriSetup HIT page%d triIdx=%d\n", hitPage, binEntryData)
+      uniformPage := hitPage
+      triState := stateCache(hitPage)
+      triIsBackFacing := backFacingReg(hitPage)
+      covDeltaActive.foreach(_ := covDeltaCache.get(hitPage))
+      topLeftActive := topLeftCache(hitPage)
       state       := sEnqueueTile
-    }.elsewhen(binEntryData === tagReg(1) && (setupPages > 1).B) {
-      if (BorgDebug.trace) printf("[SEQ] loadTriSetup HIT page1 triIdx=%d\n", binEntryData)
-      uniformPage := 1.U
-      triState := stateCache(1)
-      triIsBackFacing := backFacingReg(1)
-      covDeltaActive.foreach(_ := covDeltaCache.get(1))
-      topLeftActive := topLeftCache(1)
-      state       := sEnqueueTile
-    }.elsewhen(!io.iter.pageBusy(if (setupPages > 1) cacheVictim else 0.U)) {
-      val victim = if (setupPages > 1) cacheVictim else 0.U
+    }.elsewhen(free.reduce(_ || _)) {
+      val victim = if (setupPages > 1) PriorityMux(free, order) else 0.U
       // covDelta comes in a second snoop-only transfer: BorgDMA's uniform
       // destination is 5 bits, so appending it would alias the edge planes.
       val desc = Wire(new DMADescriptor)
@@ -435,7 +433,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
 
       tagReg(victim) := binEntryData
       uniformPage    := victim
-      cacheVictim    := ~victim
+      cacheVictim    := (if (setupPages > 1) victim + 1.U else 0.U)
       dmaDescReg     := desc
       io.dma.desc    := desc
       io.dma.start   := true.B

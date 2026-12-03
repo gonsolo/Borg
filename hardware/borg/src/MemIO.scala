@@ -21,11 +21,11 @@ class MemWritePort(val addrWidth: Int, val dataWidth: Int) extends Bundle {
 }
 
 /** Core pipeline control signals. */
-class CoreControlIO extends Bundle {
+class CoreControlIO(pageBits: Int = 1) extends Bundle {
   val start       = Output(Bool())
   val reset       = Output(Bool())
   val startPC          = Output(UInt(7.W))  // 7-bit: IMEM=72, scalar-FPU helper at PC 70
-  val uniformWritePage = Output(UInt(1.W))
+  val uniformWritePage = Output(UInt(pageBits.W))
 }
 
 

@@ -86,11 +86,11 @@ class SeqFlusherIO extends Bundle {
   val loadBusy  = Input(Bool())
 }
 
-class SeqIteratorIO(val coordWidth: Int) extends Bundle {
+class SeqIteratorIO(val coordWidth: Int, pages: Int = 2) extends Bundle {
   val clear = Output(Bool())
   // Drained before the tile flush.
   val dispatcherIdle = Input(Bool())
-  val pageBusy = Input(Vec(2, Bool()))   // a quad in flight still reads the uniform page
+  val pageBusy = Input(Vec(pages, Bool()))   // a quad in flight still reads the uniform page
   val enqueue = Valid(new Coord(coordWidth))
   val iterate = Output(Bool())
   val complete = Input(Bool())
@@ -113,7 +113,7 @@ class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
   val binner = new SeqBinnerIO(cfg)
   val store = new SeqStoreIO
   val flusher = new SeqFlusherIO
-  val iter = new SeqIteratorIO(cfg.coordWidth)
+  val iter = new SeqIteratorIO(cfg.coordWidth, cfg.uniformPages)
 
   val dma = new SeqDmaIO(cfg)
 
@@ -134,8 +134,8 @@ class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
 
   val coreTrigger = new CoreTriggerIO
   val coreStatus = Flipped(new CoreStatusIO)
-  val uniformWrite = new MemWritePort(6, cfg.totalBits)
-  val uniformWritePage = Output(UInt(1.W))
+  val uniformWrite = new MemWritePort(cfg.unifAddrBits, cfg.totalBits)
+  val uniformWritePage = Output(UInt(cfg.pageBits.W))
   val slotBusy    = Input(Vec(cfg.quadSlots, Bool()))
   val csrSlot     = Input(UInt(cfg.slotBits.W))
   val triggerSlot = Output(UInt(cfg.slotBits.W))   // Pass 1's vertex and setup runs

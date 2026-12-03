@@ -45,7 +45,7 @@ class BorgComputeSequencerIO(val cfg: BorgConfig) extends Bundle {
   val coreStatus   = Flipped(new CoreStatusIO)
   val barrier      = Input(new ComputeBarrierIO)
   val lanes        = Output(new InvocationIdsIO(cfg))
-  val uniformWrite = new MemWritePort(6, cfg.totalBits)
+  val uniformWrite = new MemWritePort(cfg.unifAddrBits, cfg.totalBits)
   // Sticky until the next start: quads of one workgroup disagreed about a BARRIER.
   val barrierFault = Output(Bool())
 }

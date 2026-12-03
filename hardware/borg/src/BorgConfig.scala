@@ -9,7 +9,8 @@ package borg
   * @param coordWidth      Pixel coordinate bits: framebuffer up to 2^coordWidth.
   * @param maxBinTiles     4x4-pixel tiles the binner tracks: 1024 = 128x128, 4096 = 256x256.
   * @param maxInstructions Shader I-cache words; programs run from memory through it.
-  * @param maxUniforms     Uniform words: 64 = two pages, 32 = one.
+  * @param maxUniforms     Uniform words, 32 per page; pass 2's setup cache keeps a triangle per
+  *                        page.
   * @param samples         1 or 4 (Vulkan requires 4x MSAA).
   * @param hasDepthFlush   Tile depth written to memory: the only way a depth image exists.
   * @param hasBlend        Colour blending, RAW formats and the tile's extension plane.
@@ -33,6 +34,11 @@ case class BorgConfig(
 ) {
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
   require(Integer.bitCount(quadSlots) == 1, s"quadSlots must be a power of two, got $quadSlots")
+  require(maxUniforms >= 32 && Integer.bitCount(maxUniforms) == 1,
+          s"maxUniforms must be 32 times a power of two, got $maxUniforms")
+  def uniformPages: Int = maxUniforms / 32
+  def pageBits: Int = math.max(1, chisel3.util.log2Ceil(uniformPages))
+  def unifAddrBits: Int = 5 + pageBits
   def slotBits: Int = chisel3.util.log2Ceil(quadSlots)
   def fifoDepth: Int = 2
   def fattrCacheLog2: Int = 7           // FATTR's varying cache, 2^n components

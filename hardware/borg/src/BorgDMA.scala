@@ -16,11 +16,11 @@ class DMADescriptor extends Bundle {
 class BorgDMAIO(val cfg: BorgConfig) extends Bundle {
   val start        = Input(Bool())
   val desc         = Input(new DMADescriptor)
-  val uniformWritePage = Input(UInt(1.W))
+  val uniformWritePage = Input(UInt(cfg.pageBits.W))
   val busy         = Output(Bool())
   val gpuMem      = new GpuMemIO
   val imemWrite    = new MemWritePort(7, 32)
-  val uniformWrite = new MemWritePort(6, cfg.totalBits)
+  val uniformWrite = new MemWritePort(cfg.unifAddrBits, cfg.totalBits)
   val snoop        = Output(Valid(UInt(32.W)))
 }
 

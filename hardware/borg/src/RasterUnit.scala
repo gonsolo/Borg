@@ -75,8 +75,8 @@ class TileTestIO extends Bundle {
 
 class RasterUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
   val single      = Input(Bool())             // one sample: no per-sample depths
-  val page        = Input(UInt(1.W))          // the slot's uniform page
-  val pageWritten = Input(Valid(UInt(1.W)))  // a uniform write: the cached record of that page goes
+  val page        = Input(UInt(cfg.pageBits.W))          // the slot's uniform page
+  val pageWritten = Input(Valid(UInt(cfg.pageBits.W)))  // a uniform write: that page's record goes
   val unifEn      = Output(Bool())
   val unifIdx     = Output(UInt(5.W))
   val unifData    = Input(UInt(cfg.totalBits.W))   // a cycle after unifEn
@@ -107,7 +107,7 @@ class RasterUnit(cfg: BorgConfig) extends Module {
 
   // The record: loaded once per triangle.
   private val rec = Reg(Vec(recordWords, UInt(W.W)))
-  private val recValid = RegInit(false.B); private val recPage = RegInit(0.U(1.W))
+  private val recValid = RegInit(false.B); private val recPage = RegInit(0.U(cfg.pageBits.W))
   private val dirty = RegInit(false.B)
   private val li = RegInit(0.U(log2Up(recordWords + 1).W))
   private val k = RegInit(0.U(log2Up(end + 1).W))

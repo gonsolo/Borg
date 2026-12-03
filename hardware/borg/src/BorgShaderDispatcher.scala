@@ -73,9 +73,9 @@ class BorgShaderDispatcherIO(val cfg: BorgConfig) extends Bundle {
   val sampleCfg    = Input(new SampleMaskConfig(cfg.samples))
   // The triangle's uniform page and whether it lies outside the occlusion query; with more
   // than one slot, a quad keeps these and the triangle state above from its start.
-  val uniformPage  = Input(UInt(1.W))
+  val uniformPage  = Input(UInt(cfg.pageBits.W))
   val occOutside   = Input(Bool())
-  val pageBusy     = Output(Vec(2, Bool()))   // a quad in flight reads the page
+  val pageBusy     = Output(Vec(cfg.uniformPages, Bool()))   // a quad in flight reads the page
   val laneCoverage = Output(Vec(cfg.fragLanes, UInt(cfg.samples.W)))   // gl_SampleMaskIn
   // A RAW attachment stores out_c0's bytes unblended; RAW and sRGB read each lane's destination
   // word before the shader starts, for TLD (sRGB: linear FP16, R | G << 16, B | A << 16).
@@ -356,7 +356,7 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.insideFlag   := cov.at(eq).anyInside
   io.phase        := phase(0)
   io.idle         := phase.map(_ === sIdle).reduce(_ && _)
-  for (p <- 0 until 2) io.pageBusy(p) :=
+  for (p <- 0 until cfg.uniformPages) io.pageBusy(p) :=
     (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce(_ || _)
   when(occOf(eq)) { io.occSamples := 0.U }
   require(phase(0).getWidth <= io.phase.getWidth, "the phase port must hold every state")
