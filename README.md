@@ -7,6 +7,10 @@
 
 ## News
 
+- **2026-12-03** — The source and the Vulkan CTS results of `vk-conformance-2026-11-27` are
+  archived on Zenodo: [10.5281/zenodo.24788581](https://doi.org/10.5281/zenodo.24788581), with
+  the Mesa driver as a diff against upstream Mesa, the two CTS fixes, the logs of all 16
+  fractions and the bitstream that ran.
 - **2026-12-01** — [vkQuake on Borg](https://www.youtube.com/watch?v=8dGhg9MU6Tw): E1M1 played on
   the Nexys Video at 2–3 fps, rendered by Borg through borgvk, its native Mesa Vulkan driver.
 - **2026-11-27** — borgvk passes the full Vulkan CTS 1.4.7.1 on Borg on the Nexys Video board:
