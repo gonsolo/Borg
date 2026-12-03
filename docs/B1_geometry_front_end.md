@@ -164,7 +164,9 @@ at `Z = W`. A
 triangle crossing the eye plane gets the box of what it can draw instead of the
 whole grid; a candidate point with `W <= 0` leaves the box unbounded
 (`setup_clipped` 0), and then the walker bins the whole grid when some `W <= 0`.
-The walker culls a triangle when `det M` is zero or its facing is culled, and
+When every corner has `W > 0` and `0 <= Z <= W`, no crossing can count and a branch skips the
+six of them: a setup run alone takes 1,016 cycles instead of 1,725, the result bit for bit the
+same. The walker culls a triangle when `det M` is zero or its facing is culled, and
 skips one whose box misses the render window, with a pixel of slack for the
 reciprocals' rounding.
 
@@ -174,7 +176,7 @@ single-sample draw without depth bias stops before the bias and the sample
 depths (`shortPc`). `DRAW_CFG.points` starts the short path of a draw whose
 triangles have the same Z and W at every corner at `pointPc` instead: one
 `1/W` for all corners, the flat depth plane, no far-plane test and no sample
-deltas, the same record bit for bit in about 60 % of the cycles (40 % for its
+deltas, the same record bit for bit in about half the cycles (also for its
 box-only run, `pointBoxPc`).
 
 `FRCP` and `FRSQ` keep FP32's exponent range for this (the LUT core sees only
@@ -182,6 +184,20 @@ the mantissa); one Newton step gives about 22 bits, enough for the bounding
 box and the raster ROM's `1/sum(E)`. `1/det M` takes two, to full FP32: it
 scales the depth plane, and with one a flat `z = 0.5` rasterized some 2^-20
 low -- more than a D32_SFLOAT ulp.
+
+### Tile test
+
+The binner bins a triangle only into the tiles of its box that no edge excludes. The setup ROM
+also writes the three edge planes to the CSRs `setup_tile0..8` (a, b, c of E0..E2), with c moved
+to the corner of `[lo, hi]^2` where the plane is largest: the samples' extent in a tile at the
+origin plus 1/8 pixel, `[0.375, 3.625]` at one sample and `[0, 4]` at 4x (the offsets in u20,
+u21). Per tile the binner evaluates `x*a + (y*b + c)` at the tile's first pixel on lane 0's FMA
+of the raster unit, idle in pass 1, and skips the tile when an edge is negative and normal there:
+no sample of it can be covered. The 1/8 pixel covers the rounding of this evaluation and the
+raster ROM's (a few ulps of `|a x| + |b y| + |c|`, below 2^-5 of `|a| + |b|` at framebuffer
+coordinates up to 16383); zero, NaN and infinities never reject. A test takes 11 cycles. In a
+vkQuake e1m1 world pass at 160x100 it removes 45 % of the triangle-tile pairs (7,189 to 3,952),
+each a bin entry, a setup transfer and four empty quads in pass 2.
 
 ### Depth bias
 
@@ -472,7 +488,7 @@ Triangle `t`'s record is at `SEQ_SETUP_BASE + (t << DRAW_CFG.record_shift)`:
 | 48-... | varyings, three words per component (`SOUT`, `FATTR`)             |
 
 Pass 2 DMAs words 0-19 into the uniform bank per triangle (the setup cache
-keeps one or two triangles resident) and words 32-39 into the coverage
+keeps one or two triangles resident) and, at 4x, words 32-39 into the coverage
 logic. The uniform bank is thus split in both passes: the low words are the
 hardware's per-triangle data, the high words the stage's constant window,
 which the per-triangle loads never touch.
@@ -571,7 +587,10 @@ holds five varying components; use 10 for up to 64.
 
 - `SOUT` by corner, `FATTR` to every lane, the vertex indices: `BorgCoreDrawTests`
 - `FRCP`/`FRSQ` over FP32's range: `FrcpFp32RangeTests`
-- Setup ROM vs a double-precision inverse, corners behind the eye: `BorgSetupRomTests`
+- Setup ROM vs a double-precision inverse, corners behind the eye, the tile planes:
+  `BorgSetupRomTests`
+- Tile test never drops a tile with a covered pixel or sample, 1x and 4x, slivers, corners behind
+  the eye: `TileTestTests`
 - Raster ROM: planes, barycentrics, 1/w, depth: `BorgSetupRomTests`
 - Whole draws: perspective-correct varyings, depth planes, corners behind the eye, lists, strips,
   fans, restart, instancing; single-lane, 4-lane and Wafer sizing: `BorgDrawTests`
