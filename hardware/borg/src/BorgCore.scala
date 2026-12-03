@@ -436,7 +436,9 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     exec.io.cond := VecInit(lanes.map(_.io.recARaw))
     // A compute quad starts with only its real invocations: a workgroup may not fill the quad.
     exec.io.start.valid := io.control.start || io.coreTrigger.valid
-    exec.io.start.bits  := Mux(io.ids.mode && io.coreTrigger.valid, io.ids.laneMask, allLanes)
+    // The setup ROM is scalar: lane 0 alone, so each of its SOUTs stores once.
+    exec.io.start.bits  := Mux(io.coreTrigger.valid && io.coreTrigger.isSetup, 1.U,
+      Mux(io.ids.mode && io.coreTrigger.valid, io.ids.laneMask, allLanes))
     exec.io.startDepth  := Mux(io.ids.mode && io.coreTrigger.valid, io.ids.depth, 0.U)
   }
 
