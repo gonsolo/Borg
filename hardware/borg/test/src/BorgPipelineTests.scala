@@ -131,6 +131,35 @@ object BorgPipelineTests extends TestSuite {
       utest.assert(r == Seq.fill(4)(BigInt(8)) :+ floatToBits(8.0f))
     }
 
+    utest.test("independent_instructions_run_past_a_unit") {
+      val ops = ints :+ (9 -> floatToBits(3.0f))
+      for (cfg <- Seq(piped, piped.copy(quadSlots = 1))) {
+        val (alone, _) = run(cfg, ops, Seq(Opcodes.FEXP2(7, 9)), Seq(7))
+        val prog = Opcodes.FEXP2(7, 9) +: (3 to 6).map(Opcodes.ADD(_, 1, 2))
+        val (c, r) = run(cfg, ops, prog, 3 to 7)
+        println(s"  FEXP2 alone $alone cycles, with 4 IADDs behind it $c")
+        utest.assert(r == Seq.fill(4)(BigInt(8)) :+ floatToBits(8.0f) && c <= alone + 1)
+      }
+    }
+
+    utest.test("unit_destination_orders_reads_and_writes") {
+      // RAW on r7, WAW on r10, WAR on r9: the unit reads its operand before the ADDI writes it.
+      val prog = Seq(Opcodes.FEXP2(7, 9), Opcodes.FADD_S(8, 7, 7), Opcodes.FEXP2(10, 9),
+                     Opcodes.ADDI(10, 0, 5), Opcodes.ADDI(9, 0, 0))
+      for (cfg <- Seq(piped, piped.copy(quadSlots = 1))) {
+        val (_, r) = run(cfg, Seq(9 -> floatToBits(3.0f)), prog, Seq(7, 8, 10, 9))
+        utest.assert(r == Seq(floatToBits(8.0f), floatToBits(16.0f), BigInt(5), BigInt(0)))
+      }
+    }
+
+    utest.test("load_destination_written_after_the_load") {
+      val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.LW(2, 1, 0), Opcodes.ADDI(2, 0, 9),
+                     Opcodes.LW(3, 1, 0), Opcodes.ADDI(1, 0, 0), Opcodes.ADD(4, 3, 3))
+      val mem = scala.collection.mutable.Map(BigInt(0x100) -> BigInt(21))
+      utest.assert(
+        withMem(piped, prog, Seq(2, 3, 4), mem) == Seq(BigInt(9), BigInt(21), BigInt(42)))
+    }
+
     utest.test("store_then_load_of_the_same_word") {
       val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.ADDI(3, 0, 77), Opcodes.SW(0, 1, 3),
                      Opcodes.LW(4, 1, 0))
