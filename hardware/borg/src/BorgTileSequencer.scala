@@ -437,7 +437,9 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
       dmaDescReg     := desc
       io.dma.desc    := desc
       io.dma.start   := true.B
-      nextAfterDMA   := (if (cfg.samples > 1) sLoadCovDelta else sEnqueueTile)
+      // One sample has no sample deltas (covDelta is 0), so no second transfer.
+      nextAfterDMA   := (if (cfg.samples > 1) Mux(io.mmio.singleSample, sEnqueueTile, sLoadCovDelta)
+                         else sEnqueueTile)
       setupLoadIdx   := 0.U
       state          := sWaitDMA
     }
@@ -564,8 +566,9 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     }
 
     // The record's uniform image: top-left flags, facing and state block.
-    val firstTransferTarget = if (cfg.samples > 1) sLoadCovDelta else sEnqueueTile
-    when(io.dma.uniformSnoop.en && state === sWaitDMA && nextAfterDMA === firstTransferTarget) {
+    // Only the record image goes on to these (the constant window to others).
+    val image = nextAfterDMA === sEnqueueTile || nextAfterDMA === sLoadCovDelta
+    when(io.dma.uniformSnoop.en && state === sWaitDMA && image) {
       setupLoadIdx := setupLoadIdx + 1.U
       // Edge plane k's a (word 3k) and b (3k + 1): the top-left flags.
       val d = io.dma.uniformSnoop.data
@@ -591,8 +594,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
 
     // covDelta: dest=2 never drives uniformSnoop, so read the general snoop tap.
     covDeltaCache.foreach { cache =>
-      when(io.dma.snoop.valid && state === sWaitDMA && nextAfterDMA === sEnqueueTile &&
-           setupLoadIdx < covDeltaWords.U) {
+      when(io.dma.snoop.valid && !io.dma.uniformSnoop.en && state === sWaitDMA &&
+           nextAfterDMA === sEnqueueTile && setupLoadIdx < covDeltaWords.U) {
         // Full datapath width: a 16-bit slice zeroes FP32 sample thresholds.
         val data = io.dma.snoop.bits(cfg.totalBits - 1, 0)
         val idx  = setupLoadIdx(2, 0)
