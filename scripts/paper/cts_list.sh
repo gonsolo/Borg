@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 B=$1; L=$(realpath "$2"); O=$(realpath -m "$3"); M=${MESA_ROOT:-$SRC/mesa}
 host=$SRC/borg/fpga/nexysvideo/host
 mkdir -p "$O"
-! pgrep -x 'borg_ftdi|deqp-vk|openFPGALoader|vkquake' > /dev/null || { echo "board busy"; exit 1; }
+! pgrep -x 'borg_ftdi|openFPGALoader' > /dev/null || { echo "board busy"; exit 1; }
 "$host/board_reload.sh" "$B" > "$O/reload.log" 2>&1 || exit 1
 export BORGVK_HW=1 BORG_HW_RAW=$host/borg_ftdi
 l=$(pkg-config --variable=libdir vulkan)

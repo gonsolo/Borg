@@ -38,7 +38,7 @@ lock() {
   local pat v=LOCKED_$1
   [ -z "${!v:-}" ] || return 0
   case $1 in
-    board) pat='borg_ftdi|deqp-vk|openFPGALoader|vkquake' ;;
+    board) pat='borg_ftdi|openFPGALoader' ;;   # simulator runs use deqp-vk and vkquake too
     vivado) pat='vivado' ;;
   esac
   [ -n "${DRY:-}" ] && { echo "  # lock $1; pgrep -x '$pat' must be empty"; return; }
