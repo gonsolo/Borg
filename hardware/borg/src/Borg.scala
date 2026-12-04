@@ -919,7 +919,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     core.io.ids := Mux(s.io.ids.mode, s.io.ids, computeIds)
     core.io.record := s.io.record
 
-    core.io.descWritten := bus.is_writing && bus.address === BorgGpuRegs.desc_flush_offset
+    // A dispatch is a new epoch too: the host may have rewritten its buffers since the last one.
+    core.io.descWritten := bus.is_writing && bus.address === BorgGpuRegs.desc_flush_offset ||
+                           compute.map(_.io.mmio.start).getOrElse(false.B)
 
     when(bus.is_writing && bus.address === BorgGpuRegs.sample_mask_cfg_offset) {
       smCfg := bus.data_in(6, 0) }

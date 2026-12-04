@@ -73,7 +73,7 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val drawSingle  = Input(Bool())       // one sample: it stops before the per-sample depths
   val setupShort  = Input(Bool())       // one sample, no depth bias
   val setupBox    = Input(Bool())       // box cache mode 3: the setup ROM stops after the box
-  val descWritten = Input(Bool())       // the texture unit forgets its descriptors
+  val descWritten = Input(Bool())       // a list or dispatch: the caches forget
   val issueStats  = Output(new IssueStatsIO)
   val tileTest    = Flipped(new TileTestIO)   // the binner's, on the raster unit's FMA
 }
