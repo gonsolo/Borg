@@ -1,0 +1,8 @@
+# One ablation per line; each branch must already be rebased on TAG (run.sh only checks it).
+#   name  borg-branch  mesa-ref (- = TAG's mesa)  chisel-tests (comma list or -)  extra-cases (-)
+no-caches       feat/ablation-no-caches-freeze       -  -  -
+no-rast         feat/ablation-no-rast-freeze         -  borg.TileTestTests  -
+setup-mem       feat/ablation-setup-mem-freeze       -  borg.BorgSetupRomTests  -
+msaa-multipass  feat/ablation-msaa-multipass-freeze  -  \
+  borg.BorgTileBufferMultiPassTests,borg.BorgAttachmentMsTests  msaa.txt
+tex-software    feat/ablation-tex-software-freeze    feat/ablation-tex-software-freeze  -  -
