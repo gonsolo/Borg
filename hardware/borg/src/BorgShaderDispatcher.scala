@@ -325,6 +325,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   when(phase(eq) === sZWait1) { phase(eq) := sZWait2 }
   when(phase(eq) === sZWait2) { phase(eq) := sTileWrite }
 
+  // The data is held from sZWait2 on: sample 0 then, each next sample while one is written.
+  ops.prefetch(Mux(phase(eq) === sTileWrite, sampleCtr.map(_ +% 1.U).getOrElse(0.U), 0.U))
   when(phase(eq) === sTileWrite) {
     io.tileWrite.idx := tileIndex(laneIdx)
     ops.write(laneIdx, sampleCtr.map(_.asUInt).getOrElse(0.U), earlyActive,

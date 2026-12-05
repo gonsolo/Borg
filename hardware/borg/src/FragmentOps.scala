@@ -20,6 +20,25 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
   // through the tile read's wait.
   private val srcReg = if (cfg.hasBlend) Some(Reg(new Rgba8)) else None
   private val zReg   = Reg(Vec(cfg.samples, UInt(cfg.tileDepthBits.W)))
+  // At MSAA the sample's stored values a cycle ahead too ([[prefetch]]): the write starts at flops.
+  private class Stored extends Bundle {
+    val rd = new ColorZ(16, cfg.tileDepthBits)
+    val dst = new Rgba8
+    val stencil = UInt(8.W)
+    val ext = UInt(32.W)
+  }
+  private val stored = Option.when(perSample)(Reg(new Stored))
+  /** Sample `smp`'s stored values for the next cycle's [[write]]: the tile read's data. */
+  def prefetch(smp: UInt): Unit = stored.foreach { r =>
+    val d = io.tileRead.data(smp)
+    r.rd := d
+    r.dst.r := ColorQuantize.quantize8(d.r)
+    r.dst.g := ColorQuantize.quantize8(d.g)
+    r.dst.b := ColorQuantize.quantize8(d.b)
+    r.dst.a := io.alphaRead.map(_(smp)).getOrElse(0.U)
+    r.stencil := io.stencilRead.map(_(smp)).getOrElse(0.U)
+    r.ext := io.extRead.map(_(smp)).getOrElse(0.U)
+  }
   def stage(lane: UInt): Unit = {
     srcReg.foreach { r =>
       r.r := ColorQuantize.quantize8(outs.frag_r(lane))
@@ -45,7 +64,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
     * from the tile read 3 cycles before. */
   def write(lane: UInt, smp: UInt, early: Bool, earlyDone: Bool,
             earlyPass: Vec[Vec[Bool]]): Unit = {
-    val rd = io.tileRead.data(smp)
+    val rd = stored.map(_.rd).getOrElse(io.tileRead.data(smp))
     val rawActive  = io.rawColor && outs.rawSupported.B
     val srgbActive = io.srgbColor && outs.rawSupported.B
 
@@ -54,11 +73,14 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
     val (blendR, blendG, blendB) = if (cfg.hasBlend) {
       val cfgIn = io.blendCfg.get
       val src = srcReg.get
-      val dst = Wire(new Rgba8)
-      dst.r := ColorQuantize.quantize8(rd.r)
-      dst.g := ColorQuantize.quantize8(rd.g)
-      dst.b := ColorQuantize.quantize8(rd.b)
-      dst.a := io.alphaRead.get(smp)
+      val dst = stored.map(_.dst).getOrElse {
+        val d = Wire(new Rgba8)
+        d.r := ColorQuantize.quantize8(rd.r)
+        d.g := ColorQuantize.quantize8(rd.g)
+        d.b := ColorQuantize.quantize8(rd.b)
+        d.a := io.alphaRead.get(smp)
+        d
+      }
       val out = BorgBlend.blend(cfgIn, src, dst)
       io.alphaWrite.get     := Mux(cfgIn.enable, out.a, src.a)
       io.alphaWriteMask.get := cfgIn.colorWriteMask(3)
@@ -91,7 +113,8 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
              Mux(srgbActive, outs.frag_b(lane), blendB)))
       case None => (blendR, blendG, blendB)
     }
-    io.extWrite.foreach(_ := Mux(early, io.extRead.get(smp), outs.frag_raw1.get(lane)))
+    io.extWrite.foreach(_ := Mux(early, stored.map(_.ext).getOrElse(io.extRead.get(smp)),
+      outs.frag_raw1.get(lane)))
     io.tileWrite.data.r := Mux(early, rd.r, outR)
     io.tileWrite.data.g := Mux(early, rd.g, outG)
     io.tileWrite.data.b := Mux(early, rd.b, outB)
@@ -105,7 +128,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
     // Stencil tests before depth but writes after it on every outcome, so it has its own enable.
     val stencilRes =
       Option.when(cfg.hasStencil)(BorgStencil.evaluate(io.stencilCfg.get, frontFacing.get,
-      io.stencilRead.get(smp), depthPasses(zReg(smp), rd.z)))
+      stored.map(_.stencil).getOrElse(io.stencilRead.get(smp)), depthPasses(zReg(smp), rd.z)))
 
     // Covered, not discarded, inside the scissor, and in the late pass inside alpha to coverage and
     // the shader's mask (the early tests ran without them).
