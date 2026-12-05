@@ -240,23 +240,36 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val sdMem = Option.when(nTd > 1)(Mem(nTd, Vec(4, UInt(32.W))))
   private val tAddr = Reg(UInt(GpuMemIO.AddrBits.W));
   private val sAddr = Reg(UInt(GpuMemIO.AddrBits.W))
-  // Texel cache: 64 words, two ways of 32 sets on a fold of the word address so a tile's
-  // vertical neighbours differ. Bilinear taps and magnified textures reread the same words.
+  // Texel cache: 64 words in lines of 4 (a 4x4 tile's row, one 16-byte burst), two ways of 8 sets
+  // on a fold of the line address so a tile's vertical neighbours differ. Bilinear taps and
+  // magnified textures reread the same words.
   private val tcData = Mem(64, UInt(32.W));
-  private val tcTag = Mem(64, UInt((GpuMemIO.AddrBits - 2).W))
-  private val tcOk = RegInit(VecInit(Seq.fill(64)(false.B)))
-  private val tcOld = RegInit(VecInit(Seq.fill(32)(0.U(1.W))))   // the way to replace next
+  private val tcTag = Mem(16, UInt((GpuMemIO.AddrBits - 4).W))
+  private val tcOk = RegInit(VecInit(Seq.fill(16)(false.B)))
+  private val tcOld = RegInit(VecInit(Seq.fill(8)(0.U(1.W))))   // the way to replace next
+  private val tcK = RegInit(0.U(2.W))      // a fill's next word
+  private val tcReqK = RegInit(0.U(2.W))   // the word its request starts at
   private class TexelLookup(a: UInt) {
-    val set = a(6, 2) ^ a(11, 7)
+    private val la = a(GpuMemIO.AddrBits - 1, 4)
+    val set = la(2, 0) ^ la(5, 3) ^ la(8, 6)
     private val hits = VecInit((0 until 2).map { w =>
-      val i = Cat(w.U(1.W), set); tcOk(i) && tcTag(i) === a(GpuMemIO.AddrBits - 1, 2) })
+      val i = Cat(w.U(1.W), set); tcOk(i) && tcTag(i) === la })
     val hit = hits.asUInt.orR
-    val data = tcData(Cat(hits(1), set))
+    val data = tcData(Cat(hits(1), set, a(3, 2)))
     def use(): Unit = tcOld(set) := ~hits(1)
-    def fill(d: UInt): Unit = {
-      val i = Cat(tcOld(set), set)
-      tcData(i) := d; tcTag(i) := a(GpuMemIO.AddrBits - 1, 2); tcOk(i) := true.B
-      tcOld(set) := ~tcOld(set)
+    /** Reads a's line from `m` into the cache; `onData` gets a's word with the last one. A memory
+      * without bursts answers one word a request: the next goes on from there. */
+    def fill(m: GpuMemIO)(onData: UInt => Unit): Unit = {
+      val line = Cat(tcOld(set), set)
+      m.req := true.B; m.addr := Cat(la, tcReqK, 0.U(2.W)); m.rlen := 4.U - tcReqK
+      when(m.rvalid || m.ready) {
+        tcData(Cat(line, tcK)) := m.data; tcOk(line) := false.B; tcK := tcK + 1.U
+      }
+      when(m.ready) { tcReqK := tcK + 1.U }
+      when(m.ready && tcK === 3.U) {
+        tcTag(line) := la; tcOk(line) := true.B; tcOld(set) := ~tcOld(set); tcReqK := 0.U
+        onData(Mux(a(3, 2) === 3.U, m.data, tcData(Cat(line, a(3, 2)))))
+      }
     }
   }
   when(io.invalidate) {
@@ -594,10 +607,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val tWord = WireDefault(tLook.data); private val tGot = WireDefault(tHit)
   when(ftv(0) && tHit) { tLook.use() }
   when(ftv(0) && !ft(0).border && !tHit) {
-    read(memT, ft(0).addr) { d =>
-      tWord := d; tGot := true.B
-      tLook.fill(d)
-    }
+    tLook.fill(memT) { d => tWord := d; tGot := true.B }
   }
   private val fire0 = ftv(0) && (ft(0).border || tGot) && accept1
   private val accept0 = !ftv(0) || fire0
@@ -974,8 +984,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         when(k === words - 1.U) { k := 0.U; tst := sDecode }.otherwise { k := k + 1.U }
       }
       when(look.hit) { got(look.data); look.use() }.otherwise {
-        read(memT, a) {
-          d => got(d); look.fill(d) }
+        look.fill(memT)(got)
       }
     }
     is(sDecode) {

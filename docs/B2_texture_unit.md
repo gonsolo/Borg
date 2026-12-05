@@ -189,15 +189,16 @@ tens to hundreds of cycles: conformance at the area of a state machine.
 The texture unit writes each lane's four words as it answers, one a cycle,
 the lanes side by side.
 
-A 64-word texel cache (two ways of 32 sets, indexed by a fold of the word
-address) answers the words bilinear taps and magnified textures read again
-without a memory request. `desc_flush` and an MMIO program start clear it, so
-a draw or dispatch never sees texels from before the last write. Its size is
-measured on vkQuake's world pass (160x100, 136,792 texel words fetched,
-`desc_flush` about 1,000 times): 64 words direct-mapped miss 30.5k words,
-two-way 28.3k, and no size gets below 27.7k. With word fills and those
-flushes more words buy nothing; lines of 16 words (a 4x4 tile) would need
-7.1k fills at 256 words, which takes read bursts on the memory port.
+A 64-word texel cache answers the words bilinear taps and magnified textures read again
+without a memory request: 16 lines of 4 words (a row of a 4x4 tile, one 16-byte read burst, one
+line of the Nexys Video's DDR3 bridge), two ways of 8 sets indexed by a fold of the line address.
+A miss reads the whole line and answers with its last word; a memory without bursts answers a
+word a request and the fill goes on. `desc_flush` and an MMIO program start clear it, so a draw
+or dispatch never sees texels from before the last write. Its size is measured on vkQuake's
+world pass (160x100, 136,792 texel words fetched, `desc_flush` about 1,000 times): with word
+fills 64 words direct-mapped miss 30.5k words, two-way 28.3k, and no size gets below 27.7k.
+Lines of 4 words two-way need 14.5k fills at 64 words and 13.4k at 1,024; lines of 16 words
+11.1k at 64 words and 7.1k at 256, each four times the transfer.
 
 vkQuake's world pass on the direct simulator (cycles; images identical):
 
@@ -210,6 +211,8 @@ vkQuake's world pass on the direct simulator (cycles; images identical):
 | One sampler for the quad (one texel cache, LOD and descriptors once) | 4,656,893 |
 | Lanes answer in a cycle, written side by side | 4,551,686 |
 | Two-way texel cache | 4,541,842 |
+| Read bursts: DMA, register player, FATTR (memory port, B9) | 4,025,432 |
+| Texel cache lines of 4 words | 3,988,024 |
 
 Its post pass, 4,001 texelFetch of the 160x100 frame: 990,146 cycles before, 1,133,127 with one
 sampler on the state machines, 933,089 with texelFetch through the fast path.
