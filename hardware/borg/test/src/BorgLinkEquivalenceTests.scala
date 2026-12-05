@@ -102,7 +102,9 @@ object BorgLinkEquivalenceTests extends TestSuite {
           d.io.gpuMem.ready.poke(false.B)
           if (d.io.gpuMem.req.peek().litToBoolean && !d.io.gpuMem.wr.peek().litToBoolean) {
             addr = d.io.gpuMem.addr.peek().litValue.toInt
-            if (!mem.contains(addr) && unexpectedAddr.isEmpty) unexpectedAddr = Some(addr)
+            // The load cache reads whole 16-byte lines: a planted word's neighbours are expected.
+            val planted = (0 until 16 by 4).exists(o => mem.contains((addr & ~15) + o))
+            if (!planted && unexpectedAddr.isEmpty) unexpectedAddr = Some(addr)
             waitLeft = 2
             state = sWait
           }
@@ -388,10 +390,10 @@ object BorgLinkEquivalenceTests extends TestSuite {
       utest.assert(direct._2 == linked._2)
 
       // This scenario's whole point: real gpuMem read traffic actually
-      // happened -- three reads (R, G, B) by the first quad,
-      // which the others find in the load cache.
-      utest.assert(direct._3 == 3)
-      utest.assert(linked._3 == 3)
+      // happened -- R, G and B share a 16-byte line, which the first quad's load cache fill
+      // reads a word a request (this memory has no bursts) and the others find in the cache.
+      utest.assert(direct._3 == 4)
+      utest.assert(linked._3 == 4)
 
       // Independently anchor it: a bug that broke *both* paths identically
       // (e.g. the same reference gpuMem model on both sides) would otherwise

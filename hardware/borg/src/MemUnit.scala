@@ -246,21 +246,27 @@ class MemUnit(cfg: BorgConfig) extends Module {
     }
   }
 
-  // Shader loads (vertex, fragment, compute) through a
-  // direct-mapped cache of words, epochs as FATTR's:
-  // a draw's descriptors or a dispatch move to a new one. A store writes its word through and keeps
-  // it if it is a whole one, else drops it, as an AMO does. A SOUT writes a record, which no load
-  // reads. The setup and raster ROMs bypass it.
-  private val lcLog2     = 8
-  private val lcTagBits  = GpuMemIO.AddrBits - 2 - lcLog2
-  private val lcWidth    = lcTagBits + 8 + 32                  // tag, epoch, word
-  private val lcMem      = SyncReadMem(1 << lcLog2, UInt(lcWidth.W))
+  // Shader loads (vertex, fragment, compute) through a direct-mapped cache of 4-word lines, each
+  // one 16-byte burst, epochs as FATTR's: a draw's descriptors or a dispatch move to a new one. A
+  // store writes its word through and keeps it in a present line if it is a whole one, else drops
+  // the line, as an AMO does. A SOUT writes a record, which no load reads. The setup and raster
+  // ROMs bypass it.
+  private val lcLog2     = 6                                   // lines
+  private val lcTagBits  = GpuMemIO.AddrBits - 4 - lcLog2
+  private val lcMeta     = SyncReadMem(1 << lcLog2, UInt((lcTagBits + 8).W))   // tag, epoch
+  private val lcData     = SyncReadMem(4 << lcLog2, UInt(32.W))
   private val lcEpoch    = RegInit(1.U(8.W))
   private val lcSweeping = RegInit(true.B)
   private val lcSweepIdx = RegInit(0.U(lcLog2.W))
-  private def lcIndex(a: UInt): UInt = a(lcLog2 + 1, 2)
-  private def lcTag(a: UInt): UInt   = a(GpuMemIO.AddrBits - 1, lcLog2 + 2)
-  private val lcRead  = lcMem.read(lcIndex(byteAddr), state === sReq && laneActive && lcLoad)
+  private def lcLine(a: UInt): UInt = a(lcLog2 + 3, 4)
+  private def lcTag(a: UInt): UInt  = a(GpuMemIO.AddrBits - 1, lcLog2 + 4)
+  // Looked up for a store too: memory answers it a cycle later at the earliest, by then the
+  // line's state is out.
+  private val lcLookup = state === sReq && laneActive && (lcLoad || isStore && !isSout)
+  private val lcRead  = lcMeta.read(lcLine(byteAddr), lcLookup)
+  private val lcWord  = lcData.read(byteAddr(lcLog2 + 3, 2), lcLookup && lcLoad)
+  private val lcHit   = !lcSweeping && lcRead(7, 0) === lcEpoch &&
+    lcRead(lcTagBits + 7, 8) === lcTag(byteAddr)
   private val lcFill  = WireDefault(false.B)
   when(lcSweeping) {
     lcSweepIdx := lcSweepIdx + 1.U
@@ -272,21 +278,32 @@ class MemUnit(cfg: BorgConfig) extends Module {
   }
   // One write port: the sweep wins, a lost fill only costs a hit
   // and a lost store meets a swept entry.
-  when(lcSweeping || lcFill || lcStore) {
-    val word = Mux(lcFill, io.mem.data(31, 0), curData.pad(32)(31, 0))
-    lcMem.write(Mux(lcSweeping, lcSweepIdx, lcIndex(byteAddr)),
-      Mux(lcSweeping || !(lcFill || lcKeep), 0.U(lcWidth.W), Cat(lcTag(byteAddr), lcEpoch, word)))
+  private val lcKept = lcStore && lcKeep && lcHit
+  when(lcSweeping || lcFill || lcStore && !lcKept) {
+    lcMeta.write(Mux(lcSweeping, lcSweepIdx, lcLine(byteAddr)),
+      Mux(lcSweeping || !lcFill, 0.U, Cat(lcTag(byteAddr), lcEpoch)))
+  }
+  // One write port for the data too: a fill's words, or a kept store's.
+  private val lcFillWord = state === sFill && (io.mem.ready || io.mem.rvalid)
+  private val lcK    = RegInit(0.U(2.W))
+  when(lcKept || lcFillWord) {
+    lcData.write(Mux(lcKept, byteAddr(lcLog2 + 3, 2), Cat(lcLine(byteAddr), lcK)),
+      Mux(lcKept, curData.pad(32)(31, 0), io.mem.data(31, 0)))
   }
   when(state === sLook) {
-    val hit = !lcSweeping && lcRead(39, 32) === lcEpoch &&
-      lcRead(lcWidth - 1, 40) === lcTag(byteAddr)
-    when(hit) { data := rvLoadData(lcRead(31, 0))(W - 1, 0); state := sWB }.otherwise {
-      state := sFill }
+    when(lcHit) { data := rvLoadData(lcWord)(W - 1, 0); state := sWB }.otherwise { state := sFill }
   }
+  // A miss reads the line as one burst; a memory without bursts answers a word a request.
+  private val lcReqK = RegInit(0.U(2.W))
   when(state === sFill) {
-    io.mem.addr := byteAddr
+    io.mem.addr := Cat(byteAddr(GpuMemIO.AddrBits - 1, 4), lcReqK, 0.U(2.W))
     io.mem.req  := true.B
-    when(io.mem.ready) {
-      lcFill := true.B; data := rvLoadData(io.mem.data.pad(32))(W - 1, 0); state := sWB }
+    io.mem.rlen := 4.U - lcReqK
+    when(io.mem.ready || io.mem.rvalid) {
+      when(lcK === byteAddr(3, 2)) { data := rvLoadData(io.mem.data.pad(32))(W - 1, 0) }
+      lcK := lcK + 1.U
+    }
+    when(io.mem.ready) { lcReqK := lcK + 1.U }
+    when(io.mem.ready && lcK === 3.U) { lcFill := true.B; lcReqK := 0.U; state := sWB }
   }
 }
