@@ -17,7 +17,8 @@ class MemUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
 }
 
 /** Loads, stores and AMOs (byte address rs1 + imm), SOUT and FATTR (docs/B1_geometry_front_end.md),
-  * one lane after another: each lane computes its own address, there is no coalescing. A masked
+  * one lane after another: each lane computes its own address. A cached load serves every lane
+  * whose address lies in the same 4-word line at once, from one lookup or one fill. A masked
   * lane makes no access; a helper lane (no covered sample, discarded, failed ZTEST) makes no store
   * or AMO, but loads, and stores its own spill slots (SWS). Accesses complete in program order. */
 class MemUnit(cfg: BorgConfig) extends Module {
@@ -72,9 +73,22 @@ class MemUnit(cfg: BorgConfig) extends Module {
   // Word accesses are aligned: the low address bits select within the word.
   private val rvAddr = (curIndex.pad(32) + rvImm)(31, 0)
   private val lsAddr = Cat(rvAddr(GpuMemIO.AddrBits - 1, 2), 0.U(2.W))
-  private def rvLoadData(w: UInt): UInt = {
-    val sh = (w >> Cat(rvAddr(1, 0), 0.U(3.W)))(31, 0)
+  private def loadAt(w: UInt, a: UInt): UInt = {
+    val sh = (w >> Cat(a(1, 0), 0.U(3.W)))(31, 0)
     riscv.Rv.loadExtend(rvWidth, sh, 32, full = Some(w))
+  }
+  private def rvLoadData(w: UInt): UInt = loadAt(w, rvAddr)
+  // Cached loads: every lane's address, the lanes served so far, those the write-back serves now.
+  private val laneAddr = VecInit(opA.map(a => (a.pad(32) + rvImm)(31, 0)))
+  private val served   = RegInit(0.U(N.W))
+  private val wbLanes  = RegInit(0.U(N.W))
+  private val ldata    = Reg(Vec(N, UInt(W.W)))
+  private val sameLine = VecInit(laneAddr.zipWithIndex.map { case (a, i) =>
+    mask(i) && !served(i) && a(31, 4) === rvAddr(31, 4) }).asUInt
+  /** Every lane of the line `l` (4 words) gets its word; then the next lane not served. */
+  private def serveLine(l: Vec[UInt]): Unit = {
+    for (i <- 0 until N) ldata(i) := loadAt(l(laneAddr(i)(3, 2)), laneAddr(i))(W - 1, 0)
+    wbLanes := sameLine; served := served | sameLine
   }
 
   // SOUT and FATTR take a component index from the instruction's register fields.
@@ -108,6 +122,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   io.wbWant    := state === sWB || state === sAttrWB
 
   when(io.atOps && state === sIdle && (isLoad || isStore)) {
+    served := 0.U; wbLanes := 0.U
     rd := regs.rd; lane := Mux(isLoad && !isAmo, PriorityEncoder(io.mask), 0.U)
     state := sReq
     compIdx := Cat(regs.rs1, regs.rd)          // SOUT: index in rs1:rd
@@ -134,10 +149,10 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val laneActive = mask(lane) && soutLaneOk &&
     !((isStore && !isSws || isAmo) && !io.seqBusy && io.laneHelper(lane))
 
-  when(state === sReq && !laneActive) {
+  when(state === sReq && (!laneActive || lcLoad && served(lane))) {
     finishLane()
   }
-  when(state === sReq && laneActive && lcLoad) { state := sLook }
+  when(state === sReq && laneActive && lcLoad && !served(lane)) { state := sLook }
   when(state === sReq && laneActive && !lcLoad) {
     io.mem.addr  := byteAddr
     io.mem.req   := isLoad
@@ -165,11 +180,19 @@ class MemUnit(cfg: BorgConfig) extends Module {
     when(io.mem.ready) { lcStore := true.B; state := sWB }
   }
   when(state === sWB) {
+    val coal = wbLanes.orR
     io.wb.zipWithIndex.foreach { case (w, i) =>
-      w.en := io.wbReady && Mux(uniform, mask(i), i.U === lane) && !(rvMem && rd === 0.U);
-      w.addr := rd; w.data := data
+      w.en := io.wbReady && Mux(coal, wbLanes(i), Mux(uniform, mask(i), i.U === lane)) &&
+        !(rvMem && rd === 0.U)
+      w.addr := rd; w.data := Mux(coal, ldata(i), data)
     }
-    when(io.wbReady) { when(uniform) { finishInstr() }.otherwise { finishLane() } }
+    when(io.wbReady) {
+      wbLanes := 0.U
+      val left = mask & ~served
+      when(uniform || coal && !left.orR) { finishInstr() }
+        .elsewhen(coal) { lane := PriorityEncoder(left); state := sReq }
+        .otherwise { finishLane() }
+    }
   }
 
   // FATTR: word k to rd+k of every active lane, three times, through a direct-mapped cache of
@@ -254,7 +277,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val lcLog2     = 6                                   // lines
   private val lcTagBits  = GpuMemIO.AddrBits - 4 - lcLog2
   private val lcMeta     = SyncReadMem(1 << lcLog2, UInt((lcTagBits + 8).W))   // tag, epoch
-  private val lcData     = SyncReadMem(4 << lcLog2, UInt(32.W))
+  private val lcData     = SyncReadMem(1 << lcLog2, Vec(4, UInt(32.W)))
   private val lcEpoch    = RegInit(1.U(8.W))
   private val lcSweeping = RegInit(true.B)
   private val lcSweepIdx = RegInit(0.U(lcLog2.W))
@@ -264,7 +287,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   // line's state is out.
   private val lcLookup = state === sReq && laneActive && (lcLoad || isStore && !isSout)
   private val lcRead  = lcMeta.read(lcLine(byteAddr), lcLookup)
-  private val lcWord  = lcData.read(byteAddr(lcLog2 + 3, 2), lcLookup && lcLoad)
+  private val lcWords = lcData.read(lcLine(byteAddr), lcLookup && lcLoad)
   private val lcHit   = !lcSweeping && lcRead(7, 0) === lcEpoch &&
     lcRead(lcTagBits + 7, 8) === lcTag(byteAddr)
   private val lcFill  = WireDefault(false.B)
@@ -287,23 +310,28 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val lcFillWord = state === sFill && (io.mem.ready || io.mem.rvalid)
   private val lcK    = RegInit(0.U(2.W))
   when(lcKept || lcFillWord) {
-    lcData.write(Mux(lcKept, byteAddr(lcLog2 + 3, 2), Cat(lcLine(byteAddr), lcK)),
-      Mux(lcKept, curData.pad(32)(31, 0), io.mem.data(31, 0)))
+    val k = Mux(lcKept, byteAddr(3, 2), lcK)
+    lcData.write(lcLine(byteAddr), VecInit(Seq.fill(4)(Mux(lcKept, curData.pad(32)(31, 0),
+      io.mem.data(31, 0)))), VecInit((0 until 4).map(_.U === k)))
   }
   when(state === sLook) {
-    when(lcHit) { data := rvLoadData(lcWord)(W - 1, 0); state := sWB }.otherwise { state := sFill }
+    when(lcHit) { serveLine(lcWords); state := sWB }.otherwise { state := sFill }
   }
   // A miss reads the line as one burst; a memory without bursts answers a word a request.
   private val lcReqK = RegInit(0.U(2.W))
+  private val lcBuf  = Reg(Vec(3, UInt(32.W)))   // a fill's first words
   when(state === sFill) {
     io.mem.addr := Cat(byteAddr(GpuMemIO.AddrBits - 1, 4), lcReqK, 0.U(2.W))
     io.mem.req  := true.B
     io.mem.rlen := 4.U - lcReqK
     when(io.mem.ready || io.mem.rvalid) {
-      when(lcK === byteAddr(3, 2)) { data := rvLoadData(io.mem.data.pad(32))(W - 1, 0) }
+      when(lcK =/= 3.U) { lcBuf(lcK(1, 0)) := io.mem.data(31, 0) }
       lcK := lcK + 1.U
     }
     when(io.mem.ready) { lcReqK := lcK + 1.U }
-    when(io.mem.ready && lcK === 3.U) { lcFill := true.B; lcReqK := 0.U; state := sWB }
+    when(io.mem.ready && lcK === 3.U) {
+      lcFill := true.B; lcReqK := 0.U; state := sWB
+      serveLine(VecInit(lcBuf :+ io.mem.data(31, 0)))
+    }
   }
 }
