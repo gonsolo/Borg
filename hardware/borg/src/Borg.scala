@@ -207,12 +207,14 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val pcReg  = RegInit(0.U(6.W))
     val gx, gy, gz = RegInit(0.U(16.W))
     val sx, sy, count = RegInit(0.U(8.W))
+    val independent = RegInit(false.B)
     when(writes(BorgGpuRegs.compute_pc_offset))        { pcReg := bus.data_in(5, 0) }
     when(writes(BorgGpuRegs.compute_groups_xy_offset)) {
       gx := bus.data_in(15, 0); gy := bus.data_in(31, 16) }
     when(writes(BorgGpuRegs.compute_groups_z_offset))  { gz := bus.data_in(15, 0) }
     when(writes(BorgGpuRegs.compute_local_offset)) {
       sx := bus.data_in(7, 0); sy := bus.data_in(15, 8); count := bus.data_in(23, 16)
+      independent := bus.data_in(24)
     }
     val start = writes(BorgGpuRegs.compute_ctrl_offset) && bus.data_in(0)
 
@@ -224,6 +226,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     c.io.mmio.localX     := sx
     c.io.mmio.localY     := sy
     c.io.mmio.localCount := count
+    c.io.mmio.independent := independent
 
     c.io.slotStatus <> core.io.slotStatus
     c.io.idsSlot := core.io.idsSlot
@@ -732,8 +735,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                                          rdlRegs.io.hw.cmd_enqueue_tile_y(cfg.coordWidth - 1, 0))
 
     rast.io.cmdPop <> fifo.io.deq
-    // A compute dispatch reads uniform page 0 -- the page its workgroup IDs are written to.
-    core.io.uniformPage := Mux(computeBusy, 0.U,
+    // A compute quad reads the page its workgroup's IDs are written to.
+    core.io.uniformPage := Mux(computeBusy, compute.map(_.io.page).getOrElse(0.U),
                            Mux(s.io.busy, s.io.uniformWritePage, rast.io.uniformPage))
     rast.io.quadPage := core.io.uniformPage
     core.io.seqBusy     := s.io.seqShaderActive

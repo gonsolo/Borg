@@ -1237,7 +1237,9 @@ reg compute_local_reg_t {
     field { sw = w; hw = r; desc = "Bits 7:0: local size x."; }        x[8] = 0;
     field { sw = w; hw = r; desc = "Bits 15:8: local size y."; }       y[8] = 0;
     field { sw = w; hw = r; desc = "Bits 23:16: invocation count."; }  count[8] = 0;
-    field { sw = w; hw = na; } RSVD[8] = 0;
+    field { sw = w; hw = r; desc = "Bit 24: the shader uses no shared memory and
+            no BARRIER, so workgroups may overlap."; }                  independent[1] = 0;
+    field { sw = w; hw = na; } RSVD[7] = 0;
 };
 
 

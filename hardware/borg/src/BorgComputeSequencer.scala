@@ -17,6 +17,8 @@ class ComputeDispatchIO extends Bundle {
   val localY     = Input(UInt(8.W))
   // localX * localY * localZ: z is just what x and y carry into.
   val localCount = Input(UInt(8.W))
+  // No shared memory and no BARRIER: a workgroup may start while the last one's quads run.
+  val independent = Input(Bool())
 }
 
 /** Sequencer -> BorgCore: per-lane integer IDs for r30/r31 in place of the pixel centre
@@ -54,6 +56,7 @@ class BorgComputeSequencerIO(val cfg: BorgConfig) extends Bundle {
   // The slot whose r30/r31 the lanes read this cycle.
   val idsSlot      = Input(UInt(cfg.slotBits.W))
   val lanes        = Output(new InvocationIdsIO(cfg))
+  val page         = Output(UInt(cfg.pageBits.W))   // the uniform page a trigger's quad reads
   val gprCopy      = Output(Valid(new GprCopyIO(cfg)))
   val uniformWrite = new MemWritePort(cfg.unifAddrBits, cfg.totalBits)
   // Sticky until the next start: quads of one workgroup disagreed about a BARRIER.
@@ -68,7 +71,9 @@ class BorgComputeSequencerIO(val cfg: BorgConfig) extends Bundle {
   *
   * BARRIER: run every quad up to the barrier, then every quad again from its resume PC
   * (a new segment). Quads that disagree about the barrier set `barrierFault` and end the
-  * workgroup instead of hanging. A workgroup ends when its last quad does.
+  * workgroup instead of hanging. A workgroup ends when its last quad does, unless the dispatch's
+  * workgroups are independent: then the next one starts once its last quad is handed out, its
+  * WorkgroupID in the next uniform page.
   */
 class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val io = IO(new BorgComputeSequencerIO(cfg))
@@ -85,6 +90,7 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   private val sizeX   = RegInit(0.U(8.W))
   private val sizeY   = RegInit(0.U(8.W))
   private val count   = RegInit(0.U(8.W))
+  private val indep   = RegInit(false.B)
 
   private val wgX = RegInit(0.U(16.W))
   private val wgY = RegInit(0.U(16.W))
@@ -112,6 +118,10 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   private val laneId  = RegInit(VecInit(Seq.fill(S)(VecInit(Seq.fill(N)(0.U(30.W))))))
   private val laneOn  = RegInit(VecInit(Seq.fill(N)(false.B)))
   private val fill    = RegInit(0.U(cfg.slotBits.W))
+  // The workgroup's uniform page, and the page of each slot's quad.
+  private val page     = RegInit(0.U(cfg.pageBits.W))
+  private val slotPage = RegInit(VecInit(Seq.fill(S)(0.U(cfg.pageBits.W))))
+  private val nextPage = if (cfg.uniformPages > 1) page + 1.U else page
   private val copyAt  = RegInit(0.U((cfg.slotBits + 5).W))
 
   // Slots running a quad of this segment; a slot finishes when it stops running.
@@ -131,6 +141,7 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.coreTrigger.isSetup := false.B
   io.coreTrigger.fragment := false.B
   io.triggerSlot := fill
+  io.page := page
 
   io.lanes.mode     := state =/= sIdle
   io.lanes.laneMask := laneOn.asUInt
@@ -145,7 +156,7 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.gprCopy.bits.reg  := copyAt(4, 0)
 
   io.uniformWrite.en   := state === sWgIds
-  io.uniformWrite.addr := Cat(0.U(1.W), 29.U(5.W) + uniIdx)
+  io.uniformWrite.addr := Cat(page, 29.U(5.W) + uniIdx)
   io.uniformWrite.data := MuxLookup(uniIdx, wgZ)(Seq(0.U -> wgX, 1.U -> wgY))
 
   // Restart the quad walk and rewrite the workgroup IDs (harmless for a new segment).
@@ -179,6 +190,25 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     segSawHalt    := sawHaltNext
   }
   (0 until S).foreach(k => when(finished(k)) { ours(k) := false.B })
+  private val left = (ours.asUInt & ~finished.asUInt).orR
+  private val pageBusy = (0 until S).map(k => ours(k) && !finished(k) && slotPage(k) === nextPage)
+    .reduce(_ || _)
+  private val more = wgX +& 1.U < groupsX || wgY +& 1.U < groupsY || wgZ +& 1.U < groupsZ
+  // The next workgroup's IDs.
+  private def advance(): Unit = {
+    when(wgX +& 1.U < groupsX) {
+      wgX := wgX + 1.U
+    }.elsewhen(wgY +& 1.U < groupsY) {
+      wgX := 0.U
+      wgY := wgY + 1.U
+    }.otherwise {
+      wgX := 0.U
+      wgY := 0.U
+      wgZ := wgZ + 1.U
+    }
+    page := nextPage
+    beginSegment(pc)
+  }
 
   switch(state) {
     is(sIdle) {
@@ -190,6 +220,8 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
         sizeX   := io.mmio.localX
         sizeY   := io.mmio.localY
         count   := io.mmio.localCount
+        indep   := io.mmio.independent
+        page    := 0.U
         wgX := 0.U; wgY := 0.U; wgZ := 0.U
         barrierFault := false.B
         copyAt := 0.U
@@ -197,7 +229,9 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
                     io.mmio.localX === 0.U || io.mmio.localY === 0.U || io.mmio.localCount === 0.U
         // A workgroup of one quad runs in slot 0 alone.
         when(empty) { state := sDone }
-          .elsewhen(io.mmio.localCount > N.U && (S > 1).B) { state := sCopy }
+          .elsewhen((io.mmio.localCount > N.U || io.mmio.independent) && (S > 1).B) {
+            state := sCopy
+          }
           .otherwise { beginSegment(io.mmio.pc) }
       }
     }
@@ -218,28 +252,19 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
 
     // The next quad into a free slot; once every quad has run, the segment's end.
     is(sNext) {
-      val left = (ours.asUInt & ~finished.asUInt).orR
       when(lin < count) {
         when(free.asUInt.orR) {
           fill := PriorityEncoder(free)
           lane := 0.U
           state := sLane
         }
+      }.elsewhen(indep && more) {
+        when(!pageBusy) { advance() }
       }.elsewhen(!left) {
         when(sawBarrierNext && !sawHaltNext) {
           beginSegment(resumePCNext, resumeDepthNext)
-        }.elsewhen(wgX +& 1.U < groupsX) {
-          wgX := wgX + 1.U
-          beginSegment(pc)
-        }.elsewhen(wgY +& 1.U < groupsY) {
-          wgX := 0.U
-          wgY := wgY + 1.U
-          beginSegment(pc)
-        }.elsewhen(wgZ +& 1.U < groupsZ) {
-          wgX := 0.U
-          wgY := 0.U
-          wgZ := wgZ + 1.U
-          beginSegment(pc)
+        }.elsewhen(more) {
+          advance()
         }.otherwise {
           state := sDone
         }
@@ -268,6 +293,7 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
 
     is(sTrigger) {
       ours(fill) := true.B
+      slotPage(fill) := page
       state := sNext
     }
 

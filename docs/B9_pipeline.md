@@ -214,7 +214,9 @@ exactly. Where it differs from the table above:
 - Vertex and setup run on slot 0, as programs started over MMIO; MMIO register reads and writes
   reach slot 0 only. Compute quads go to every free slot: a dispatch first copies slot 0's
   registers (its presets) to the others, a cycle per register, and a `BARRIER` segment ends when
-  its last quad stops. Workgroups still run one after another.
+  its last quad stops. A workgroup waits for the one before it, unless the shader has no shared
+  memory, `BARRIER` or spill slots (COMPUTE_LOCAL bit 24): then it starts once the last one's
+  quads are handed out, its WorkgroupID in the next uniform page.
 
 vkcube per frame (cycles, image identical at every step):
 

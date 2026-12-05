@@ -37,7 +37,8 @@ object BorgComputeTests extends TestSuite {
     * invocations, with the given GPRs preset, and return the DRAM. */
   def dispatch(d: BorgGpuMemWordTests.Dut, prog: Seq[BigInt], gprs: Map[Int, Int],
                groups: (Int, Int, Int), local: (Int, Int, Int),
-               setup: HalfwordDram => Unit = _ => ()): HalfwordDram = {
+               setup: HalfwordDram => Unit = _ => (),
+               independent: Boolean = false): HalfwordDram = {
     val dram = new HalfwordDram
     d.io.data_write_n.poke(3.U)
     d.io.data_read_n.poke(3.U)
@@ -56,7 +57,7 @@ object BorgComputeTests extends TestSuite {
     mmioWrite(d, dram, off(BorgGpuRegs.compute_groups_xy_offset), gx | (gy << 16))
     mmioWrite(d, dram, off(BorgGpuRegs.compute_groups_z_offset), gz)
     mmioWrite(d, dram, off(BorgGpuRegs.compute_local_offset),
-              sx | (sy << 8) | ((sx * sy * sz) << 16))
+              sx | (sy << 8) | ((sx * sy * sz) << 16) | (if (independent) 1 << 24 else 0))
     mmioWrite(d, dram, off(BorgGpuRegs.compute_ctrl_offset), 1)
 
     var status = BigInt(0)
@@ -136,6 +137,18 @@ object BorgComputeTests extends TestSuite {
         for (g <- 0 until 2; l <- 0 until 32)
           utest.assert(word(dram, g * 32 + l) == packed(l, 0, 0))
         utest.assert(wordsWritten(dram) == 64)
+      }
+    }
+
+    utest.test("independent_workgroups_overlap_in_their_own_uniform_pages") {
+      // 12 workgroups of 3 invocations, one quad each, several in flight: each reads its own
+      // WorkgroupID and the presets.
+      simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
+        val dram = dispatch(d, flatIdsProgram, Map(10 -> 0, 11 -> 4, 12 -> 3), (4, 3, 1),
+                            (3, 1, 1), independent = true)
+        for (g <- 0 until 12; l <- 0 until 3)
+          utest.assert(word(dram, g * 3 + l) == packed(l, 0, 0))
+        utest.assert(wordsWritten(dram) == 36)
       }
     }
 
