@@ -240,12 +240,25 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val sdMem = Option.when(nTd > 1)(Mem(nTd, Vec(4, UInt(32.W))))
   private val tAddr = Reg(UInt(GpuMemIO.AddrBits.W));
   private val sAddr = Reg(UInt(GpuMemIO.AddrBits.W))
-  // Texel cache: 64 words, direct-mapped on a fold of the word address so a tile's vertical
-  // neighbours differ. Bilinear taps and magnified textures reread the same words.
-  private val tcIdx = (a: UInt) => a(7, 2) ^ a(13, 8)
+  // Texel cache: 64 words, two ways of 32 sets on a fold of the word address so a tile's
+  // vertical neighbours differ. Bilinear taps and magnified textures reread the same words.
   private val tcData = Mem(64, UInt(32.W));
   private val tcTag = Mem(64, UInt((GpuMemIO.AddrBits - 2).W))
   private val tcOk = RegInit(VecInit(Seq.fill(64)(false.B)))
+  private val tcOld = RegInit(VecInit(Seq.fill(32)(0.U(1.W))))   // the way to replace next
+  private class TexelLookup(a: UInt) {
+    val set = a(6, 2) ^ a(11, 7)
+    private val hits = VecInit((0 until 2).map { w =>
+      val i = Cat(w.U(1.W), set); tcOk(i) && tcTag(i) === a(GpuMemIO.AddrBits - 1, 2) })
+    val hit = hits.asUInt.orR
+    val data = tcData(Cat(hits(1), set))
+    def use(): Unit = tcOld(set) := ~hits(1)
+    def fill(d: UInt): Unit = {
+      val i = Cat(tcOld(set), set)
+      tcData(i) := d; tcTag(i) := a(GpuMemIO.AddrBits - 1, 2); tcOk(i) := true.B
+      tcOld(set) := ~tcOld(set)
+    }
+  }
   when(io.invalidate) {
     tdOk.foreach(_ := false.B); sdOk.foreach(_ := false.B); tcOk.foreach(_ := false.B) }
   // Level offsets (descriptor words 4..15) last read, two by texture and level.
@@ -567,13 +580,14 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val sums = Reg(Vec(4, UInt(32.W))); private val fin = Reg(Vec(4, UInt(32.W)))
   private val fire1 = ftv(1) && (!ft(1).last || !fAnswering || io.respReady)
   private val accept1 = !ftv(1) || fire1
-  private val tIdx = tcIdx(ft(0).addr)
-  private val tHit = tcOk(tIdx) && tcTag(tIdx) === ft(0).addr(GpuMemIO.AddrBits - 1, 2)
-  private val tWord = WireDefault(tcData(tIdx)); private val tGot = WireDefault(tHit)
+  private val tLook = new TexelLookup(ft(0).addr)
+  private val tHit = tLook.hit
+  private val tWord = WireDefault(tLook.data); private val tGot = WireDefault(tHit)
+  when(ftv(0) && tHit) { tLook.use() }
   when(ftv(0) && !ft(0).border && !tHit) {
     read(memT, ft(0).addr) { d =>
       tWord := d; tGot := true.B
-      tcData(tIdx) := d; tcTag(tIdx) := ft(0).addr(GpuMemIO.AddrBits - 1, 2); tcOk(tIdx) := true.B
+      tLook.fill(d)
     }
   }
   private val fire0 = ftv(0) && (ft(0).border || tGot) && accept1
@@ -945,14 +959,14 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       // 128*(k>>1) + 4*(k&1)
       val wordOff = Mux(split16, Cat(k(1), 0.U(4.W), k(0), 0.U(2.W)), k << 2)
       val a = Cat(addr(GpuMemIO.AddrBits - 1, 2), 0.U(2.W)) + wordOff
-      val i = tcIdx(a)
+      val look = new TexelLookup(a)
       def got(d: UInt): Unit = {
         raw(k(1, 0)) := d
         when(k === words - 1.U) { k := 0.U; tst := sDecode }.otherwise { k := k + 1.U }
       }
-      when(tcOk(i) && tcTag(i) === a(GpuMemIO.AddrBits - 1, 2)) { got(tcData(i)) }.otherwise {
+      when(look.hit) { got(look.data); look.use() }.otherwise {
         read(memT, a) {
-          d => got(d); tcData(i) := d; tcTag(i) := a(GpuMemIO.AddrBits - 1, 2); tcOk(i) := true.B }
+          d => got(d); look.fill(d) }
       }
     }
     is(sDecode) {
