@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
-/* Borg GPU render node: register writes and word access to the GPU memory carve-out. */
+/* Borg GPU render node: the command processor's ring and fences, buffer objects, and for
+ * bring-up register writes and word access to the GPU memory carve-out. */
 #ifndef _UAPI_BORG_DRM_H_
 #define _UAPI_BORG_DRM_H_
 
@@ -16,6 +17,9 @@ extern "C" {
 #define DRM_BORG_MEM_READ    0x04
 #define DRM_BORG_GEM_CREATE  0x05
 #define DRM_BORG_GEM_MMAP    0x06
+#define DRM_BORG_CP_RING     0x07
+#define DRM_BORG_SUBMIT      0x08
+#define DRM_BORG_WAIT        0x09
 
 /* Sizes in bytes of the register block and of the GPU memory. */
 struct drm_borg_info {
@@ -59,6 +63,31 @@ struct drm_borg_gem_mmap {
 	__u64 offset;
 };
 
+/* The command processor's ring: the first `size` bytes of buffer object `handle`, and its fence
+ * word (CP_FENCE_ADDR) at byte `fence` of the same object. Needs the command processor idle or
+ * stopped on an error, which this clears; the fence and error interrupts are enabled. */
+struct drm_borg_cp_ring {
+	__u32 handle;
+	__u32 size;
+	__u32 fence;
+	__u32 pad;
+};
+
+/* Runs the ring up to byte `tail` of it (CP_TAIL). */
+struct drm_borg_submit {
+	__u32 tail;
+	__u32 pad;
+};
+
+/* Sleeps until the fence word reaches `seqno` (a wrapping compare) or the command processor stops
+ * on an error, for at most `timeout_ms` (-ETIME after). `status`: 0, or IRQ_STATUS of the error. */
+struct drm_borg_wait {
+	__u32 seqno;
+	__u32 timeout_ms;
+	__u32 status;
+	__u32 pad;
+};
+
 /*
  * Borg's 4x4 tiles (a tile's 16 pixels in a row of memory, tile after tile; a row of tiles after
  * the other), as Borg renders and the scan-out reads them. A framebuffer's pitch is a pixel row's
@@ -81,6 +110,12 @@ enum {
 					     struct drm_borg_gem_create),
 	DRM_IOCTL_BORG_GEM_MMAP   = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_GEM_MMAP,
 					     struct drm_borg_gem_mmap),
+	DRM_IOCTL_BORG_CP_RING    = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_CP_RING,
+					    struct drm_borg_cp_ring),
+	DRM_IOCTL_BORG_SUBMIT     = DRM_IOW(DRM_COMMAND_BASE + DRM_BORG_SUBMIT,
+					    struct drm_borg_submit),
+	DRM_IOCTL_BORG_WAIT       = DRM_IOWR(DRM_COMMAND_BASE + DRM_BORG_WAIT,
+					     struct drm_borg_wait),
 };
 
 #if defined(__cplusplus)
