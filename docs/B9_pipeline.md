@@ -252,6 +252,36 @@ busy unit in 135k of the pass's 4.66M cycles (2.9%), an upper bound for several 
 not built. The sampler's time now goes to texel misses (one word per memory request), the
 LOD's FMA chain and descriptor reads after each `desc_flush`.
 
+## Memory port: bursts and the handshake (2026-12-05)
+
+Memory latency is the pipeline's largest lever: vkQuake's world pass grows about 0.36M cycles
+per extra read cycle. The readers now ask for bursts (`GpuMemIO.rlen`; a memory without bursts
+answers the first word and the reader goes on from there):
+
+| Reader | Burst | World pass, read latency 6 | 12 |
+|---|---|---|---|
+| Before | | 4,541,842 | 6,029,311 |
+| BorgDMA (setup records, bins, list entries) | up to 16 words | 4,255,813 | 5,356,031 |
+| Register player: count and 7 pairs, then 8 pairs | up to 16 | 4,143,095 | 5,175,698 |
+| FATTR | 3 | 4,025,432 | 4,939,507 |
+| Texel cache: lines of 4 words (B2) | 4 | 3,988,024 | 4,822,383 |
+| I-cache miss: the word and 7 after it (alone on the register player) | 8 | -2.6% | -2.9% |
+| Load cache: 64 lines of 4 words (alone on FATTR) | 4 | -2.6% | -4.6% |
+| All of them | | 3,778,194 | 4,443,953 |
+
+A 4-word line at a 16-byte address is one line of the Nexys Video's DDR3 bridge. On the 122
+CTS cases, vkcube and every captured vkQuake pass the results, images and memories are the same;
+cycles: graphicsfuzz -2.2%, pipeline -8.0%, texture -1.3%, vkQuake's world passes -13% to -19%
+(the compute warp pass -1.1%).
+
+The answer to a request goes to the master an arbiter granted in an earlier cycle (its
+`owner`), never to the one asking now: no memory answers in the cycle a request appears, so
+`ready` no longer depends on the requests through the core's, Borg's and the board's arbiters
+(the 37 ns paths of the 26 MHz Nexys build). The memory unit's request waits on a registered copy
+of the dispatcher's helper bits. Neither costs a cycle (3,988,024 cycles either way).
+`GpuMemMig` registers the request (the long wire ends at a flop) and answers a read within its
+held line in that cycle, a cycle after the request, as before it was registered.
+
 ## Wafer
 
 Superseded: Wafer runs step 1 with three read ports (see "As built"). The plan was:
