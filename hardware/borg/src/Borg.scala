@@ -472,7 +472,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
     core.io.root := rdlRegs.io.hw.root_addr
     mem.wlen  := Mux(fOn, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
-    mem.rlen  := 0.U
+    mem.rlen  := Mux(dOn, d.io.gpuMem.rlen, 0.U)
     // The copy engine runs alone: nothing else starts while it holds the register bus.
     val c = copier.io.mem
     when(copier.io.busy) {
@@ -491,7 +491,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     d.io.gpuMem.data  := mem.data
     d.io.gpuMem.ready := mem.ready && dOn
     d.io.gpuMem.waccept := false.B
-    d.io.gpuMem.rvalid  := false.B
+    d.io.gpuMem.rvalid  := mem.rvalid && dOn
     ld.io.gpuMem.data  := mem.data
     ld.io.gpuMem.ready := mem.ready && ldOn
     ld.io.gpuMem.waccept := false.B

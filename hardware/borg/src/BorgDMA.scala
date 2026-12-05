@@ -32,15 +32,20 @@ class BorgDMA(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val sIdle :: sRead :: Nil = Enum(2)
   val state = RegInit(sIdle)
 
-  val addrReg  = RegInit(0.U(GpuMemIO.AddrBits.W))
-  val countReg = RegInit(0.U(6.W))
+  // A request reads up to 16 words as one burst; a memory without bursts answers its first word
+  // alone and the next request goes on from there.
+  val addrReg  = RegInit(0.U(GpuMemIO.AddrBits.W))   // the next word's
+  val reqAddr  = RegInit(0.U(GpuMemIO.AddrBits.W))
+  val countReg = RegInit(0.U(7.W))
+  val rlen     = RegInit(0.U(5.W))
+  def burst(left: UInt): UInt = Mux(left > 16.U, 16.U, left)
 
   io.gpuMem.req   := false.B
-  io.gpuMem.addr  := 0.U
+  io.gpuMem.addr  := reqAddr
   io.gpuMem.wr    := false.B
   io.gpuMem.wdata := 0.U
   io.gpuMem.wlen  := 1.U
-  io.gpuMem.rlen  := 0.U
+  io.gpuMem.rlen  := rlen
 
   io.snoop.valid  := false.B
   io.snoop.bits   := 0.U
@@ -59,16 +64,17 @@ class BorgDMA(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     is(sIdle) {
       when(io.start) {
         addrReg  := io.desc.baseAddr
+        reqAddr  := io.desc.baseAddr
         countReg := 0.U
+        rlen     := burst(io.desc.length)
         state    := sRead
       }
     }
 
     is(sRead) {
-      io.gpuMem.req  := true.B
-      io.gpuMem.addr := addrReg
+      io.gpuMem.req := true.B
 
-      when(io.gpuMem.ready) {
+      when(io.gpuMem.ready || io.gpuMem.rvalid) {
         val destIdx = (io.desc.offset + countReg)(6, 0)
 
         io.snoop.valid := true.B
@@ -95,8 +101,10 @@ class BorgDMA(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
         addrReg  := addrReg + 4.U
         countReg := countReg + 1.U
-        when(countReg + 1.U >= io.desc.length) {
-          state := sIdle
+        when(io.gpuMem.ready) {
+          reqAddr := addrReg + 4.U
+          rlen    := burst(io.desc.length - countReg - 1.U)
+          when(countReg + 1.U >= io.desc.length) { state := sIdle }
         }
       }
     }

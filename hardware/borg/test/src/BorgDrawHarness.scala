@@ -85,7 +85,12 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   private def store(i: UInt): Unit = { halfMem.write(i, g.wdata(15, 0)); tagMem.write(i, bd.gen) }
 
   private val ra = idx(g.addr)
-  private val w0 = tagMem(ra) === bd.gen; private val w1 = tagMem(ra + 1.U) === bd.gen
+  // The halfwords the GPU wrote at i and i + 1 if it wrote either, else the test's word.
+  private def word(i: UInt): UInt = {
+    val w0 = tagMem(i) === bd.gen; val w1 = tagMem(i + 1.U) === bd.gen
+    Mux(w0 || w1, Cat(Mux(w1, halfMem(i + 1.U), 0.U(16.W)), Mux(w0, halfMem(i), 0.U(16.W))),
+      romAt(i))
+  }
   g.data    := gdata
   g.ready   := false.B
   g.waccept := false.B
@@ -101,11 +106,9 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
           grem := g.wlen - 1.U; gaddr := ra + 1.U; g.waccept := true.B; state := sSample }
           .otherwise { state := sDelay }
       }.elsewhen(g.req) {
-        // The halfwords the GPU wrote at addr and addr + 2 if it
-        // wrote either, else the test's word.
-        gdata := Mux(w0 || w1,
-            Cat(Mux(w1, halfMem(ra + 1.U), 0.U(16.W)), Mux(w0, halfMem(ra), 0.U(16.W))), romAt(ra))
+        gdata := word(ra)
         gread := true.B; gfull := g.addr
+        gaddr := ra + 2.U; grem := Mux(g.rlen > 1.U, g.rlen - 1.U, 0.U)
         when(g.addr === bd.rdWatch) { rdCount := rdCount + 1.U }
         state := sDelay
       }
@@ -118,9 +121,11 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
       grem  := grem - 1.U
       when(grem > 1.U) { g.waccept := true.B }.otherwise { state := sDelay }
     }
-    is(sDelay) {
-      g.ready := true.B
-      state := sIdle
+    is(sDelay) {  // a read burst's words a cycle apart, the last with ready
+      when(gread && grem =/= 0.U) {
+        g.rvalid := true.B; gdata := word(gaddr); gaddr := gaddr + 2.U; grem := grem - 1.U
+        gfull := gfull + 4.U
+      }.otherwise { g.ready := true.B; state := sIdle }
     }
   }
 
