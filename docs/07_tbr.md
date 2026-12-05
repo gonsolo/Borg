@@ -158,8 +158,10 @@ graph TD
 - **TEXU (BorgSampler)**: Samples a texture through its descriptor for a shader's `TEX` instruction:
   fetches, decodes and filters texels from DRAM ([Texture Unit](B2_texture_unit.md)).
 - **TBUF (BorgTileBuffer)**: On-chip SRAM holding the current 4x4 tile's Color and Z values for fast
-  blending.
-- **FLUSH (BorgTileFlusher)**: Bursts the finished 16 pixels from TBUF to the DRAM framebuffer.
+  blending. With several quad slots it holds two tiles (banks), each with its own ports: the next
+  tile clears and renders in one while the last one drains and flushes from the other.
+- **FLUSH (BorgTileFlusher)**: Bursts the finished 16 pixels from TBUF to the DRAM framebuffer,
+  resolving 4x MSAA on the way; a pixel whose samples are equal takes one cycle.
 
 ## Memory Layout
 
@@ -342,10 +344,14 @@ reload cost from Step 31.
 - `sEnqueueTile` (Pass 2): Enqueue tile coordinates for rasterizer
 - `sIteratePixels` (Pass 2): Start rasterizer iteration over pixels
 - `sWaitRast` (Pass 2): Wait for tileComplete (all pixels shaded)
-- `sWaitFlush` (Pass 2): Trigger flusher: writes tile SRAM -> DRAM
-- `sWaitFlushSync` (Pass 2): Wait for flusher to finish
+- `sWaitFlush` (Pass 2): Hand the tile to the flush, which starts once the tile's own quads are
+  done (one tile waits at a time). With two banks the sequencer moves on to the next tile, whose
+  clear waits only until the flusher no longer reads that bank.
+- `sWaitFlushSync` (Pass 2): One bank, or a tile rendered once per colour attachment: wait for the
+  flush to finish
 - `sNextBinTri` (Pass 2): Advance to next triangle in this tile's bin list, or flush
 - `sNextRenderTile` (Pass 2): Advance to next tile in full-screen iteration
+- `sEndPass` (Pass 2): Wait for the last flush; MMIO tile reads then see the last tile's bank
 - `sDone` (Pass 2): Sequencer complete — pulse done for one cycle, return to idle
 
 ## Hardware Components
@@ -366,6 +372,9 @@ DRAM arbitration priority (highest → lowest):
 ```text
 DMA  >  Flusher  >  Geo (Binner + SeqStore)  >  Rasterizer
 ```
+
+Each holds the port only until its access is answered (the flusher a burst), so a tile's flush or
+load runs under the next tile's quads.
 
 ## Driver API
 
