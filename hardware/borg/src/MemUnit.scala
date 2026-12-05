@@ -145,9 +145,11 @@ class MemUnit(cfg: BorgConfig) extends Module {
       .otherwise { lane := lane + 1.U; state := sReq }
   }
 
-  // The helper bits describe the quad the dispatcher shades, never a sequencer's program.
+  // The helper bits describe the quad the dispatcher shades, never a sequencer's program. A cycle
+  // old: the unit's slot is set from issue on, and the request must not wait on the dispatcher.
+  private val helper = RegNext(io.laneHelper)
   private val laneActive = mask(lane) && soutLaneOk &&
-    !((isStore && !isSws || isAmo) && !io.seqBusy && io.laneHelper(lane))
+    !((isStore && !isSws || isAmo) && !io.seqBusy && helper(lane))
 
   when(state === sReq && (!laneActive || lcLoad && served(lane))) {
     finishLane()
