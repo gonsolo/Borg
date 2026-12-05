@@ -65,3 +65,29 @@ Writes have no byte enables: a write is a burst of halfwords from any halfword a
 destination block whose written bytes leave a gap, an odd first or last byte included, is read
 first and the gap filled from memory, then written whole. The smallest change for byte writes would
 be a 2-bit mask per beat on the port; the DDR3 bridge already masks bytes per line.
+
+## Cost
+
+Measured on 2026-12-05 against main with the load-cache fix (3bf278d0), the board's bitstream:
+
+- Nexys Video (Vivado 2026.1, NexysLinkTop): the engine takes 5,666 LUTs (44 as memory) and
+  3,418 flip-flops, no block RAM or DSP; the DDR3 bridge's read bursts 377 LUTs and 662
+  flip-flops more. The two 256-byte buffers became flip-flops. The 25 MHz clock's slack went from
+  1.78 to 3.38 ns: the engine is not on the critical path.
+- GF180 (Yosys of the engine alone, 7-track cells, buffers as flip-flops): 0.73 mm², half of it
+  the 5,433 flip-flops. SRAM macros or 32-byte blocks would shrink it most.
+
+## In the driver
+
+borgvk (`engine.rs`) runs buffer-image, buffer and image copies, fills, updates and colour and
+depth/stencil image clears as one copy list per command. The host keeps what the engine cannot do
+exactly: blits and resolves, multisampled images, depth formats stored as FP32 (D24), tiled
+images of compressed blocks, texel sizes that are not a power of two between a linear and a tiled
+side, regions over 65535 texels in a dimension and memory outside the device heap.
+
+On the Nexys Video over USB each command is a job of its own: the heap's changes up, the list,
+COPY_LIST, a poll, the dirty pages back. In the 2,649-case sample of 2026-12-05 an image-to-buffer
+copy (14,300 texels on average) took 13.4 ms: 3.1 ms the engine, the rest the job (1.9 ms the
+poll alone, 5.9 ms fetching 55 KB of written pages). A buffer-to-image copy (27,700 texels) took
+28 ms, 9 ms of it the engine. The sample took 550 s against 390 s on the host. A command
+processor that runs the copies with the passes saves the job, not the engine time.
