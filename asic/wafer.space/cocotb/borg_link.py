@@ -54,7 +54,7 @@ MAP_1X0P5 = LaneMap(
     link_up=38, link_err=39, dbg_o_lo=40)
 
 # 1x1: 40 bidir + 12 input. dn_d[7:0] moves onto input_PAD[11:4],
-# dn_d[15:8] sits on bidir[7:0]; bidir[38:39] are spare.
+# dn_d[15:8] sits on bidir[7:0]; bidir[38] is the interrupt, bidir[39] is spare.
 MAP_1X1 = LaneMap(
     "1x1", 40, 12,
     dn_d=[("input", 4 + i) for i in range(8)] + [("bidir", i) for i in range(8)],

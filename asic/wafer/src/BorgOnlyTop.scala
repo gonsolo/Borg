@@ -49,6 +49,7 @@ class BorgOnlyCoreIO(val p: LinkParams) extends Bundle {
   val dbgO       = Output(UInt(6.W))
   val linkFast   = Input(Bool())
   val linkNarrow = Input(Bool())
+  val irq        = Output(Bool())   // the command processor's interrupt
 }
 
 class BorgOnlyCore(val cfg: BorgConfig, val p: LinkParams) extends Module {
@@ -74,6 +75,7 @@ class BorgOnlyCore(val cfg: BorgConfig, val p: LinkParams) extends Module {
   slave.io.narrow   := io.linkNarrow
   io.linkUp  := slave.io.linkUp
   io.linkErr := slave.io.linkErr
+  io.irq     := borgCore.io.irq
 
   // Debug views to tell apart the bring-up faults that all look like
   // link_up never rising. A static heartbeat means no core clock.
@@ -113,7 +115,8 @@ case object Slot1x1 extends WaferSlot {
 
 /** One bit per wafer.space pad, in chip_core's bidir_in/out/oe and input_in
   * convention. 27 output and 23 input lanes: 1x0.5 puts every link lane on
-  * bidir; 1x1 moves the straps and dn_d[7:0] to the input-only pads to keep w=16.
+  * bidir; 1x1 moves the straps and dn_d[7:0] to the input-only pads to keep w=16,
+  * and has room for the interrupt, a 28th output.
   */
 class BorgOnlyTop(
     val cfg: BorgConfig,
@@ -177,7 +180,7 @@ class BorgOnlyTop(
 
     case Slot1x1 =>
       // dn_d is split: low half on the input-only pads, high half on bidir.
-      // 38 of 40 bidir used; bidir[38..39] are spare and tied off.
+      // bidir[38] is the interrupt; bidir[39] is spare and tied off.
       core.io.dnD    := Cat(bidirIn(7, 0), inputIn(11, 4))
       core.io.dnV    := bidirIn(8)
       core.io.dnP    := bidirIn(9)
@@ -200,6 +203,8 @@ class BorgOnlyTop(
       oeVec(30) := true.B
       oeVec(31) := true.B
       for (i <- 32 until 38) oeVec(i) := true.B
+      outVec(38) := core.io.irq
+      oeVec(38)  := true.B
   }
 
   bidirOut := outVec.asUInt
