@@ -25,6 +25,8 @@ static void report_faults(DirectSim &sim) {
 //   'W' n32 (off32 val32)*n   register writes        'R' off32  -> val32
 //   'M' off32 len32 data      memory write           'm' off32 len32 -> data
 //   'P' off32 mask32 val32    -> val32 once (reg & mask) == val, or after 200M cycles
+//   'V' addr32 val32          -> the word at addr once it is at least val (a fence's sequence
+//                                number, (int32)(word - val) >= 0), or after 200M cycles
 //   'S'                       -> one byte once everything before it is done
 static bool rd(void *p, size_t n) {
   uint8_t *b = (uint8_t *)p;
@@ -70,6 +72,13 @@ static int raw_loop(DirectSim &sim) {
       const auto until = sim.cycles + 200000000ull;
       while (((v = sim.mmio_read(q[0])) & q[1]) != q[2] && sim.cycles < until)
         ;
+      wr(&v, 4);
+    } else if (c == 'V') {
+      if (!rd(a, 8)) return 0;
+      uint32_t v;
+      const auto until = sim.cycles + 200000000ull;
+      while ((int32_t)((v = sim.r32(a[0])) - a[1]) < 0 && sim.cycles < until)
+        for (int i = 0; i < 64; i++) sim.tick();
       wr(&v, 4);
     } else if (c == 'S') {
       uint8_t ok = 1;
