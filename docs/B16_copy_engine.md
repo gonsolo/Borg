@@ -59,7 +59,7 @@ reads what the one before it wrote.
 
 The GPU port (`GpuMemIO`) reads in bursts: `rlen` words, each returned with `rvalid`, the last with
 `ready`. A slave without bursts answers the first word with `ready`, and the engine asks again for
-the rest. `direct_sim` bursts.
+the rest. `direct_sim` and the Nexys Video's DDR3 bridge (`GpuMemMig`) burst.
 
 Writes have no byte enables: a write is a burst of halfwords from any halfword address. A
 destination block whose written bytes leave a gap, an odd first or last byte included, is read

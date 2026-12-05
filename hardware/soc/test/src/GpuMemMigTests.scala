@@ -99,19 +99,26 @@ object GpuMemMigTests extends TestSuite {
           val a = if (rnd.nextBoolean()) (last & ~15L) + 2 * rnd.nextInt(8) else
             base + 2 * rnd.nextInt(256)
           last = a
-          var busy = true
+          // A burst of up to 16 words from a word address; a halfword address answers one.
+          val n = if (rnd.nextInt(3) == 0) 2 + rnd.nextInt(15) else 1
+          val got = if (n > 1 && (a & 2) == 0) n else 1
+          var (busy, w) = (true, 0)
           while (busy) {
-            g.wr.poke(false.B); g.req.poke(true.B); g.addr.poke(a.U)
-            if (g.ready.peek().litToBoolean) {
-              val want = (0 until 4).map(b => ref(a + b).toLong << (8 * b)).sum
+            g.wr.poke(false.B); g.req.poke(true.B); g.addr.poke(a.U); g.rlen.poke(n.U)
+            val ready = g.ready.peek().litToBoolean
+            if (ready || g.rvalid.peek().litToBoolean) {
+              val at = a + 4 * w
+              val want = (0 until 4).map(b => ref(at + b).toLong << (8 * b)).sum
               assert(g.data.peek().litValue.toLong == want)
               checked += 1
-              busy = false
+              w += 1
+              busy = !ready
             }
             step()
           }
+          assert(w == got)
         }
-        g.wr.poke(false.B); g.req.poke(false.B)
+        g.wr.poke(false.B); g.req.poke(false.B); g.rlen.poke(0.U)
         if (gaps) step()
       }
       assert(checked > 200)
