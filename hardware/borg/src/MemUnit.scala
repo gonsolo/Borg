@@ -223,11 +223,16 @@ class MemUnit(cfg: BorgConfig) extends Module {
       attrWords := VecInit.tabulate(3)(k => fcRead((k + 1) * W - 1, k * W)); state := sAttrWB
     }.otherwise { state := sAttrMem }
   }
+  // The three words as one burst; a memory without bursts answers one and the rest follow.
+  private val attrReqK = RegInit(0.U(2.W))
+  when(state === sAttrLook) { attrReqK := 0.U }
   when(state === sAttrMem) {
-    io.mem.addr := byteAddr
+    io.mem.addr := (attrHead +& (attrReqK << 2))(GpuMemIO.AddrBits - 1, 0)
     io.mem.req  := true.B
-    when(io.mem.ready) {
+    io.mem.rlen := 3.U - attrReqK
+    when(io.mem.ready || io.mem.rvalid) {
       attrWords(attrK) := memWord
+      when(io.mem.ready) { attrReqK := attrK + 1.U }
       when(attrK === 2.U) { fcFill := true.B; attrK := 0.U; state := sAttrWB }.otherwise {
         attrK := attrK + 1.U }
     }

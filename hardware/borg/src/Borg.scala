@@ -462,7 +462,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       val coreOn = !dOn && !tileOn && !geoOn && coreMem
       g.ready   := mem.ready && coreOn
       g.waccept := false.B
-      g.rvalid  := false.B
+      g.rvalid  := mem.rvalid && coreOn
       def hold(r: Bool, on: Bool): Unit =
         when(mem.ready) { r := false.B }.elsewhen(on) { r := true.B }
       hold(coreHolds, coreOn && (g.req || g.wr))
@@ -472,7 +472,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
     core.io.root := rdlRegs.io.hw.root_addr
     mem.wlen  := Mux(fOn, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
-    mem.rlen  := Mux(dOn, d.io.gpuMem.rlen, 0.U)
+    mem.rlen  := Mux(dOn, d.io.gpuMem.rlen, Mux(tileOn || geoOn, 0.U, coreOr(_.rlen, 0.U)))
     // The copy engine runs alone: nothing else starts while it holds the register bus.
     val c = copier.io.mem
     when(copier.io.busy) {
