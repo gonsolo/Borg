@@ -287,7 +287,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val split16 = layout =/= Linear.U && fmt.bytes === 16.U   // see sTapAddr
   private val magLin  = sd(0)(0); private val minLin = sd(0)(1); private val mipLin = sd(0)(2)
   private def addrMode(a: UInt) =
-    MuxLookup(a, sd(0)(5, 3))(Seq(1.U -> sd(0)(8, 6), 2.U -> sd(0)(11, 9)))
+    MuxLookup(a.pad(2), sd(0)(5, 3))(Seq(1.U -> sd(0)(8, 6), 2.U -> sd(0)(11, 9)))
   private val border  = sd(0)(14, 12)
   private val cmpOp   = sd(0)(18, 16)
   private val unnorm  = sd(0)(19)
@@ -371,10 +371,16 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // Taps overlap the sums still in the pipeline; only the answer waits for them.
   private val accBusy = (1 to fmaLatency).map(ShiftRegister(accIssue, _)).reduce(_ || _)
 
-  io.busy := state =/= sIdle || tst =/= tIdle
+  // The fast path owns the request; its answer stage converts channel fAns - 1 in 1..4 and
+  // answers in 5.
+  private val fOn = RegInit(false.B)
+  private val fAns = RegInit(0.U(3.W)); private val fAnsLane = Reg(UInt(log2Up(N).W))
+  private val fAnswering = fAns === 5.U
+
+  io.busy := state =/= sIdle || tst =/= tIdle || fOn
   io.done := false.B
-  io.resp.valid := tst === sResp && !accBusy
-  io.resp.bits.lane := tj.lane
+  io.resp.valid := tst === sResp && !accBusy || fAnswering
+  io.resp.bits.lane := Mux(fAnswering, fAnsLane, tj.lane)
   // The image view's component swizzle (VkComponentMapping), on the result
   // (gather applied it to its component instead).
   private def oneOf: UInt = Mux(isInt, 1.U(32.W), "h3F800000".U(32.W))
@@ -402,6 +408,11 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     tMulA := a; tMulB := b; tMulRet := next
     tst := tMul
   }
+  /** After the LOD: the lanes one after another, or all through the fast path. */
+  private def lanes(): Unit = {
+    lane := firstLane
+    when(fastOk) { fastStart(); state := sEnd }.otherwise { state := sLane }
+  }
   /** Axis `a` next, or the job to the taps after the last. */
   private def toAxis(a: UInt): Unit = {
     ax := a
@@ -410,6 +421,214 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   /** Tile row: (y / 4) * tiles per row. Linear layout: y * row pitch. */
   private def rowMul(): Unit =
     mulT(Mux(layout === Linear.U, ty, ty >> 2), Mux(layout === Linear.U, stride, tj.tpr), sTapSlice)
+
+  /** A lane's lambda, clamped, and before the clamp (textureQueryLod), Q.8: the base plus
+    * clamp(sampler bias + shader bias, +-maxSamplerLodBias), then the sampler's min and max. */
+  private def laneLambda(a: SamplerLaneArgs): (SInt, SInt) = {
+    val lod = fpToFixed(a.lod, 8, 24)
+    val base0 = Mux(lodMode(ctl) === LodExplicit.U, lod, quadLod)
+    val biasSum = sd(1)(23, 0).asSInt +& Mux(lodMode(ctl) === LodBias.U, lod, 0.S)
+    val maxB = (MaxLodBias << 8).S
+    val biased = base0 + Mux(biasSum > maxB, maxB, Mux(biasSum < -maxB, -maxB, biasSum))
+    val minL = sd(2)(23, 0).asSInt; val maxL = sd(3)(23, 0).asSInt
+    (Mux(biased < minL, minL, Mux(biased > maxL, maxL, biased)), biased)
+  }
+  /** The levels a sample reads at lambda `lam`, their weights (256 = 1) and the filter. */
+  private class LevelPick extends Bundle {
+    val l = Vec(2, UInt(4.W)); val w = Vec(2, UInt(9.W)); val n = UInt(2.W); val filt = Bool()
+  }
+  private def pickLevels(lam: SInt, level0: Bool): LevelPick = {
+    val p = Wire(new LevelPick)
+    val mag = lam <= 0.S
+    p.filt := Mux(mag, magLin, minLin)
+    val lamPos = Mux(mag, 0.S, lam)
+    val lastLvl = levels - 1.U
+    // Nearest level: ceil(lambda + 0.5) - 1, i.e. round half down.
+    val dNear = ((lamPos + 127.S) >> 8).asUInt
+    val dFloor = (lamPos >> 8).asUInt
+    val fl = lamPos.asUInt(7, 0)
+    p.l(0) := 0.U; p.l(1) := dFloor + 1.U; p.w(0) := 256.U; p.w(1) := fl; p.n := 1.U
+    when(level0 || mag || levels === 1.U) {
+    }.elsewhen(lamPos >= ((levels - 1.U).zext << 8)) { p.l(0) := lastLvl
+    }.elsewhen(!mipLin) { p.l(0) := Mux(dNear > lastLvl, lastLvl, dNear)
+    }.otherwise {
+      p.l(0) := dFloor; p.w(0) := 256.U - fl; p.n := Mux(fl === 0.U, 1.U, 2.U)
+    }
+    p
+  }
+  /** Axis coordinate to scale by the level's size: REPEAT and MIRRORED_REPEAT wrap the float
+    * exactly first (Q0.24, Q1.24), clamp modes clamp to [-4, 4) (Q3.24). */
+  private def axisCoord(c: UInt, mode: UInt): SInt =
+    Mux(mode === Repeat.U, fpToFixedMod(c, 0).zext,
+        Mux(mode === Mirror.U, fpToFixedMod(c, 1).zext, fpToFixed(c, 24, 28)))
+  /** The scaled coordinate's first texel and fraction, normalized and not texelFetch. Rounded,
+    * so a coordinate an FP32 error under a texel edge stays on it (Vulkan allows it): to the 8
+    * bits of the linear weights, and for nearest to 12, so one truly short of it is not. */
+  private def axisTexel(product: SInt, linear: Bool): (SInt, SInt, UInt) = {
+    val x8 = ((product + (1 << 15).S) >> 16).asSInt                // Q.8
+    val near = ((product + (1 << 11).S) >> 12).asSInt >> 12
+    val xs = Mux(linear, x8 - 128.S, x8)                           // texel centres at +0.5
+    (x8, Mux(linear, xs >> 8, near), Mux(linear, xs(7, 0).asUInt, 0.U))
+  }
+
+  // The fast path: 2D, tiled, one layer, four 8-bit UNORM channels, a plain sample. A job per
+  // lane and level enters a pipeline a cycle (lambda and coordinates; level, offset and sizes;
+  // scale; texels and wrap; tile rows), its taps leave it one a cycle (address and weight; the
+  // texel cache or memory; weighted sum in fixed point), and each lane answers as FP32.
+  private val fastOk = op(ctl) === OpSample.U && !compare(ctl) && lodMode(ctl) =/= LodQuery.U &&
+    ttype === T2D.U && dimD === 1.U && layout === Tiled.U && fmt.unorm8x4 && !unnorm &&
+    offU(ctl) === 0.S && offV(ctl) === 0.S && td(1)(15, 12) === 0.U && actBits.orR
+  private class FastJob extends Bundle {
+    val lane = UInt(log2Up(N).W); val lv = UInt(1.W); val first = Bool(); val last = Bool()
+    val lin = Bool(); val lam = SInt(25.W); val lvW = UInt(9.W); val off = UInt(32.W)
+    val size = Vec(2, UInt(13.W)); val tpr = UInt(11.W)
+    val c = Vec(2, SInt(30.W)); val p = Vec(2, SInt(44.W))
+    val i0 = Vec(2, SInt(16.W)); val i1 = Vec(2, SInt(16.W)); val b0 = Vec(2, Bool())
+    val b1 = Vec(2, Bool()); val fr = Vec(2, UInt(8.W)); val row = Vec(2, UInt(20.W))
+  }
+  private val fIssue = RegInit(false.B)
+  private val fLane = Reg(UInt(log2Up(N).W)); private val fLv = RegInit(0.U(1.W))
+  private val fj = Seq.fill(5)(Reg(new FastJob))           // stages 1..4 and the job out
+  private val fv = Seq.fill(5)(RegInit(false.B))
+  private def fastStart(): Unit = {
+    fOn := true.B; fIssue := true.B; fLane := firstLane; fLv := 0.U }
+  // Stage 1 holds while a level offset comes from memory, and drops a lane's second level.
+  private val pk1 = pickLevels(fj(0).lam, false.B)
+  private val drop1 = fj(0).lv >= pk1.n
+  private val l1 = pk1.l(fj(0).lv)
+  private val off1 = WireDefault(0.U(32.W)); private val has1 = WireDefault(false.B)
+  when(fv(0) && !drop1) { levelOffset(l1) { d => off1 := d; has1 := true.B } }
+  private val tapTake = WireDefault(false.B)
+  private val acceptOut = !fv(4) || tapTake
+  private val accept = Seq.fill(4)(Wire(Bool()))           // stage k + 1 takes stage k
+  accept(3) := acceptOut
+  for (k <- 2 to 1 by -1) accept(k) := !fv(k + 1) || accept(k + 1)
+  accept(0) := !fv(1) || accept(1)
+  private val done1 = fv(0) && (drop1 || has1) && accept(0)
+  private val take0 = !fv(0) || done1
+  when(take0) {
+    fv(0) := fIssue
+    val j = fj(0); val a = args(fLane)
+    j.lane := fLane; j.lv := fLv; j.lam := laneLambda(a)._1
+    j.c(0) := axisCoord(a.u, addrMode(0.U)); j.c(1) := axisCoord(a.v, addrMode(1.U))
+    when(fIssue) {
+      when(mipLin && levels =/= 1.U && fLv === 0.U) { fLv := 1.U }.otherwise {
+        fLv := 0.U
+        when(fLane === lastLane) { fIssue := false.B }.otherwise { fLane := nextLane(fLane) }
+      }
+    }
+  }
+  when(accept(0)) {
+    fv(1) := fv(0) && !drop1 && has1
+    val j = fj(1); j := fj(0)
+    def shr(x: UInt) = { val s = x >> l1; Mux(s === 0.U, 1.U, s) }
+    j.first := fj(0).lv === 0.U; j.last := fj(0).lv === pk1.n - 1.U; j.lin := pk1.filt
+    j.lvW := pk1.w(fj(0).lv); j.off := off1
+    j.size(0) := shr(dimW); j.size(1) := shr(dimH); j.tpr := (shr(dimW) +& 3.U) >> 2
+  }
+  when(accept(1)) {
+    fv(2) := fv(1)
+    val j = fj(2); j := fj(1)
+    for (a <- 0 until 2) j.p(a) := fj(1).c(a) * fj(1).size(a).zext
+  }
+  when(accept(2)) {
+    fv(3) := fv(2)
+    val j = fj(3); j := fj(2)
+    for (a <- 0 until 2) {
+      val (_, first, fr) = axisTexel(fj(2).p(a), fj(2).lin)
+      val size = fj(2).size(a).zext; val mode = addrMode(a.U)
+      // One wrap step: with no offsets a coordinate lies within a period of the texture.
+      def wrap(i: SInt): (SInt, Bool) = {
+        val period = Mux(mode === Mirror.U, size << 1, size)
+        val r = Mux(i < 0.S, i + period, Mux(i >= period, i - period, i))
+        val m = Mux(i < 0.S, -1.S - i, i)
+        val c = Mux(i < 0.S, 0.S, Mux(i >= size, size - 1.S, i))
+        (MuxLookup(mode, c)(Seq(Repeat.U -> r, Mirror.U -> Mux(r >= size, period - 1.S - r, r),
+          MirrorClampEdge.U -> Mux(m >= size, size - 1.S, m), ClampBorder.U -> i)),
+         mode === ClampBorder.U && (i < 0.S || i >= size))
+      }
+      val (w0, b0) = wrap(first); val (w1, b1) = wrap(first + 1.S)
+      j.i0(a) := w0; j.i1(a) := w1; j.b0(a) := b0; j.b1(a) := b1; j.fr(a) := fr
+    }
+  }
+  when(accept(3)) {
+    fv(4) := fv(3)
+    val j = fj(4); j := fj(3)
+    j.row(0) := fj(3).i0(1).asUInt(11, 2) * fj(3).tpr
+    j.row(1) := fj(3).i1(1).asUInt(11, 2) * fj(3).tpr
+  }
+
+  // Taps: tap bit a picks axis a's second texel.
+  private val fTap = RegInit(0.U(2.W))
+  private class FastTap extends Bundle {
+    val addr = UInt(GpuMemIO.AddrBits.W); val w = UInt(27.W); val border = Bool()
+    val lane = UInt(log2Up(N).W); val first = Bool(); val last = Bool(); val data = UInt(32.W)
+  }
+  private val ft = Seq.fill(2)(Reg(new FastTap)); private val ftv = Seq.fill(2)(RegInit(false.B))
+  private val sums = Reg(Vec(4, UInt(32.W))); private val fin = Reg(Vec(4, UInt(32.W)))
+  private val fire1 = ftv(1) && (!ft(1).last || fAns === 0.U)
+  private val accept1 = !ftv(1) || fire1
+  private val tIdx = tcIdx(ft(0).addr)
+  private val tHit = tcOk(tIdx) && tcTag(tIdx) === ft(0).addr(GpuMemIO.AddrBits - 1, 2)
+  private val tWord = WireDefault(tcData(tIdx)); private val tGot = WireDefault(tHit)
+  when(ftv(0) && !ft(0).border && !tHit) {
+    read(memT, ft(0).addr) { d =>
+      tWord := d; tGot := true.B
+      tcData(tIdx) := d; tcTag(tIdx) := ft(0).addr(GpuMemIO.AddrBits - 1, 2); tcOk(tIdx) := true.B
+    }
+  }
+  private val fire0 = ftv(0) && (ft(0).border || tGot) && accept1
+  private val accept0 = !ftv(0) || fire0
+  when(accept0) {
+    val j = fj(4); val t = fTap; val x = Wire(SInt(16.W)); val y = Wire(SInt(16.W))
+    def sec(a: Int) = t(a) && j.lin
+    x := Mux(sec(0), j.i1(0), j.i0(0)); y := Mux(sec(1), j.i1(1), j.i0(1))
+    def aw(a: Int) = Mux(!j.lin, 256.U(9.W), Mux(t(a), j.fr(a).pad(9), 256.U - j.fr(a)))
+    val texel = ((Mux(sec(1), j.row(1), j.row(0)) +& x.asUInt(13, 2)) << 4) +
+      (y.asUInt(1, 0) << 2) + x.asUInt(1, 0)
+    val nTaps = Mux(j.lin, 3.U, 0.U)
+    ftv(0) := fv(4)
+    ft(0).addr := (base + j.off + (texel << 2))(GpuMemIO.AddrBits - 1, 0)
+    ft(0).w := aw(0) * aw(1) * j.lvW
+    ft(0).border := Mux(sec(0), j.b1(0), j.b0(0)) || Mux(sec(1), j.b1(1), j.b0(1))
+    ft(0).lane := j.lane; ft(0).first := j.first && t === 0.U; ft(0).last := j.last && t === nTaps
+    when(fv(4)) {
+      fTap := Mux(t === nTaps, 0.U, t + 1.U)
+      tapTake := t === nTaps
+    }
+  }
+  when(accept1) { ftv(1) := fire0; ft(1) := ft(0); ft(1).data := tWord }
+  // Weighted sum: weights Q.24 (they add up to 1), channels 0..255.
+  when(fire1) {
+    val f = ft(1)
+    for (k <- 0 until 4) {
+      val bv = Mux((k == 3).B, border >= 2.U, border >= 4.U)
+      val c = Mux(f.border, Mux(bv, 255.U, 0.U), (f.data >> (fmt.off(k)(4, 3) << 3))(7, 0))
+      val sum = Mux(f.first, 0.U, sums(k)) + f.w * c
+      sums(k) := sum
+      when(f.last) { fin(k) := sum }
+    }
+    when(f.last) { fAns := 1.U; fAnsLane := f.lane }
+  }
+  // Answer: sum / (255 * 2^24) to FP32, a channel a cycle, truncated. 2^32 / 255 =
+  // 0x01010101 + 1/255, so floor(sum * 2^32 / 255) = P + floor((P + 0x01010101) / 2^32) with
+  // P = sum * 0x01010101: exact, so one texel equals unormToFp32.
+  when(fAns =/= 0.U && !fAnswering) {
+    val k = fAns - 1.U
+    val f = fin(k(1, 0))
+    val pm = f +& (f << 8) +& (f << 16) +& (f << 24)
+    val x = (pm +& ((pm +& "h01010101".U) >> 32))(56, 0)     // value * 2^56
+    val lz = PriorityEncoder(Reverse(x))
+    acc(k(1, 0)) := Mux(x === 0.U, 0.U, Cat(0.U(1.W), 127.U(8.W) - lz, (x << lz)(55, 33)))
+    fAns := fAns + 1.U
+  }
+  when(fAnswering && io.respReady) {
+    fAns := 0.U
+    when(fAnsLane === lastLane) { io.done := true.B; fOn := false.B }
+  }
+  when(fOn) {
+    io.prof := Mux(ftv(0) && !ft(0).border && !tGot, 6.U, Mux(fAnswering, 8.U, 5.U))
+  }
 
   switch(state) {
     is(sIdle) {
@@ -464,7 +683,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       val matters = levels =/= 1.U || magLin =/= minLin
       val is3D = ttype === T3D.U
       when(!needQuad || (!matters && !isQuery)) {
-        quadLod := 0.S; lane := firstLane; state := sLane
+        quadLod := 0.S; lanes()
       }.otherwise {
         val a = args
         def neg(x: UInt) = Cat(~x(31), x(30, 0))
@@ -497,7 +716,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         when(ks === Mux(is3D, 22.U, 17.U)) {
           val rx = lodSum(0); val ry = lodSum(1)
           quadLod := fpLog2(Mux(ordered(rx) >= ordered(ry), rx, ry))
-          ks := 0.U; lane := firstLane; state := sLane
+          ks := 0.U; lanes()
         }
       }
     }
@@ -509,45 +728,18 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         .otherwise { kind := kZero; state := sHand }      // inactive: answer zeros
     }
     is(sLodLam) {
-      val a = args(lane)
-      // All Q.8. lambda = base + clamp(sampler bias + shader bias, +-maxSamplerLodBias).
-      val lod = fpToFixed(a.lod, 8, 24)
-      val base0 = Mux(lodMode(ctl) === LodExplicit.U, lod, quadLod)
-      val biasSum = sd(1)(23, 0).asSInt +& Mux(lodMode(ctl) === LodBias.U, lod, 0.S)
-      val maxB = (MaxLodBias << 8).S
-      val biased = base0 + Mux(biasSum > maxB, maxB, Mux(biasSum < -maxB, -maxB, biasSum))
-      val minL = sd(2)(23, 0).asSInt; val maxL = sd(3)(23, 0).asSInt
-      lamR := Mux(biased < minL, minL, Mux(biased > maxL, maxL, biased))
-      biasedR := biased
+      val (lam, biased) = laneLambda(args(lane))
+      lamR := lam; biasedR := biased
       state := sLaneSetup
     }
     is(sLaneSetup) {
       val a = args(lane)
-      val q = (levels - 1.U).zext << 8
-      val lam = lamR
-      val mag = lam <= 0.S
-      val filt = Mux(isFetch, false.B, Mux(isGather, true.B, Mux(mag, magLin, minLin)))
-      val lamPos = Mux(mag, 0.S, lam)
-      // Nearest level: ceil(lambda + 0.5) - 1, i.e. round half down.
-      val dNear = ((lamPos + 127.S) >> 8).asUInt
-      val dFloor = (lamPos >> 8).asUInt
-      val lastLvl = levels - 1.U
+      val pk = pickLevels(lamR, isGather)
       when(isFetch) {
         val lv = a.lod(3, 0)                                // texelFetch: an integer level
-        lvl(0) := Mux(lv > lastLvl, lastLvl, lv); nLev := 1.U; lvlW(0) := 256.U
-      }.elsewhen(isGather || mag || levels === 1.U) {
-        lvl(0) := 0.U; nLev := 1.U; lvlW(0) := 256.U
-      }.elsewhen(lamPos >= q) {
-        lvl(0) := lastLvl; nLev := 1.U; lvlW(0) := 256.U
-      }.elsewhen(!mipLin) {
-        lvl(0) := Mux(dNear > lastLvl, lastLvl, dNear); nLev := 1.U; lvlW(0) := 256.U
-      }.otherwise {
-        val fl = lamPos.asUInt(7, 0)
-        lvl(0) := dFloor; lvl(1) := dFloor + 1.U
-        lvlW(0) := 256.U - fl; lvlW(1) := fl
-        nLev := Mux(fl === 0.U, 1.U, 2.U)
-      }
-      sj.linear := filt
+        lvl(0) := Mux(lv > levels - 1.U, levels - 1.U, lv); nLev := 1.U; lvlW(0) := 256.U
+      }.otherwise { lvl := pk.l; lvlW := pk.w; nLev := pk.n }
+      sj.linear := Mux(isFetch, false.B, Mux(isGather, true.B, pk.filt))
       // Array layer: 1D arrays take it from v, 2D arrays and cubes from w.
       val lsrc = Mux(ttype === T1D.U, a.v, a.w)
       val lr = Mux(isFetch, lsrc(15, 0).asSInt, fpToFixed(lsrc, 1, 18) + 1.S >> 1)  // round
@@ -590,32 +782,21 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       val a = args(lane)
       val c = MuxLookup(ax, a.u)(Seq(1.U -> a.v, 2.U -> a.w))
       val size = MuxLookup(ax, sj.lw)(Seq(1.U -> lh, 2.U -> ld))
-      val mode = addrMode(ax)
-      // x = coordinate * size, Q.8: repeat modes wrap the float
-      // first, clamp modes clamp to [-4, 4).
-      val repeatF = fpToFixedMod(c, 0)                    // Q0.24
-      val mirrorF = fpToFixedMod(c, 1)                    // Q1.24
-      val clampF  = fpToFixed(c, 24, 28)                  // Q3.24
-      mul(Mux(mode === Repeat.U, repeatF.zext, Mux(mode === Mirror.U, mirrorF.zext, clampF)),
-          size, sAxisFix)
+      mul(axisCoord(c, addrMode(ax)), size, sAxisFix)
     }
     is(sAxisFix) {
       val a = args(lane)
       val c = MuxLookup(ax, a.u)(Seq(1.U -> a.v, 2.U -> a.w))
-      // Rounded, so a coordinate an FP32 error under a texel edge stays on it (Vulkan allows it):
-      // to the 8 bits of the linear weights, and for nearest to
-      // 12, so one truly short of it is not.
-      val scaled = ((product + (1 << 15).S) >> 16).asSInt // Q.8
-      val scaled12 = ((product + (1 << 11).S) >> 12).asSInt // Q.12
+      val (scaled, firstN, frN) = axisTexel(product, sj.linear)
       val fixed = fpToFixed(c, 16, 32) // Q.16
       val x8 = Mux(isFetch, (c(19, 0).asSInt << 8), Mux(unnorm, (fixed +& 128.S) >> 8, scaled))
       val off = MuxLookup(ax, 0.S(4.W))(Seq(0.U -> offU(ctl), 1.U -> offV(ctl),
                                             2.U -> Mux(ttype === T3D.U, offW(ctl), 0.S)))
       val xs = Mux(sj.linear, x8 - 128.S, x8)                // texel centres at +0.5
-      val near = Mux(isFetch, x8 >> 8, Mux(unnorm, (fixed +& 8.S) >> 16, scaled12 >> 12))
-      val first = Mux(sj.linear, xs >> 8, near) + off
+      val near = Mux(isFetch, x8 >> 8, (fixed +& 8.S) >> 16)
+      val first = Mux(isFetch || unnorm, Mux(sj.linear, xs >> 8, near), firstN) + off
       sj.i0(ax) := first; sj.i1(ax) := first + 1.S
-      sj.fr(ax) := Mux(sj.linear, xs(7, 0).asUInt, 0.U)
+      sj.fr(ax) := Mux(isFetch || unnorm, Mux(sj.linear, xs(7, 0).asUInt, 0.U), frN)
       wrapEnd := 0.U
       state := sWrap
     }

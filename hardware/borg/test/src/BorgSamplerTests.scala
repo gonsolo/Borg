@@ -428,15 +428,17 @@ object BorgSamplerTests extends TestSuite {
       withSampler { d =>
         val fm = TexFormat.byName("R8G8B8A8_UNORM")
         var n = 0
-        for (mode <- Seq(Repeat, Mirror, ClampEdge, ClampBorder, MirrorClampEdge);
+        // The fast path's formats, and one it leaves to the general path.
+        for (f <- Seq(fm, TexFormat.byName("B8G8R8A8_UNORM"), TexFormat.byName("R8G8B8A8_SNORM"));
+             mode <- Seq(Repeat, Mirror, ClampEdge, ClampBorder, MirrorClampEdge);
              lin <- Seq(false, true);
              border <- if (mode == ClampBorder) 0 until 6 else Seq(0)) {
-          val t = Tex(fm, 5, 3)                             // not square, not powers of two
+          val t = Tex(f, 5, 3)                              // not square, not powers of two
           val s = Samp(magLin = lin, minLin = lin, mode = (mode, mode, mode), border = border)
           val lanes =
             Seq(Lane(-0.3f, 1.7f), Lane(2.61f, -1.05f), Lane(0.99f, 0.01f), Lane(-7.4f, 13.2f))
-          sample(d, s"mode $mode lin $lin border $border", t, s, LodExplicit.toLong << 21,
-                 lanes, seed = 11 + n)
+          sample(d, s"${f.name} mode $mode lin $lin border $border", t, s,
+                 LodExplicit.toLong << 21, lanes, seed = 11 + n)
           n += 1
         }
         // Unnormalized: -0.0027 rounds to -1/256, a border texel; nearest

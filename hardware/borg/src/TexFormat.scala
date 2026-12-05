@@ -37,12 +37,14 @@ object TexFormat {
     val kind  = UInt(3.W)
     val off   = Vec(4, UInt(7.W))
     val bits  = Vec(4, UInt(6.W))    // field widths (not `width`: Data has one)
+    val unorm8x4 = Bool()            // four 8-bit UNORM channels in a word: the sampler's fast path
   }
   def info(code: UInt): Info = {
     val w = Wire(new Info)
     w := 0.U.asTypeOf(w)
     for (fm <- all) when(code === fm.code.U) {
       w.bytes := fm.bytes.U; w.kind := fm.kind.U
+      w.unorm8x4 := (fm.kind == UNORM && fm.bytes == 4 && fm.ch.forall(_._2 == 8)).B
       for (c <- 0 until 4) { w.off(c) := fm.ch(c)._1.U; w.bits(c) := fm.ch(c)._2.U }
     }
     w
