@@ -240,10 +240,11 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     rdlRegs.io.bus.readEn    := bus.is_reading
   }
 
-  // Counters reset when the sequencer starts and freeze when it stops, so firmware reads the
-  // last frame's breakdown. They overlap: a stalled flush cycle counts in flush and stall.
+  // Counters reset when the sequencer or a dispatch starts and freeze when it stops, so the
+  // driver reads the last one's breakdown. They overlap: a stalled flush cycle counts in flush
+  // and stall.
   private def wirePerf(): Unit = {
-    val running = s.io.busy
+    val running = s.io.busy || computeBusy
     val runPrev = RegNext(running, false.B)
     val start   = running && !runPrev
     def counter(gate: Bool): UInt = {
