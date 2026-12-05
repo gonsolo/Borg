@@ -371,11 +371,9 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // Taps overlap the sums still in the pipeline; only the answer waits for them.
   private val accBusy = (1 to fmaLatency).map(ShiftRegister(accIssue, _)).reduce(_ || _)
 
-  // The fast path owns the request; its answer stage converts channel fAns - 1 in 1..4 and
-  // answers in 5.
+  // The fast path owns the request; it answers lane fAnsLane while fAnswering.
   private val fOn = RegInit(false.B)
-  private val fAns = RegInit(0.U(3.W)); private val fAnsLane = Reg(UInt(log2Up(N).W))
-  private val fAnswering = fAns === 5.U
+  private val fAnswering = RegInit(false.B); private val fAnsLane = Reg(UInt(log2Up(N).W))
 
   io.busy := state =/= sIdle || tst =/= tIdle || fOn
   io.done := false.B
@@ -384,10 +382,11 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // The image view's component swizzle (VkComponentMapping), on the result
   // (gather applied it to its component instead).
   private def oneOf: UInt = Mux(isInt, 1.U(32.W), "h3F800000".U(32.W))
-  io.resp.bits.data := Mux(isGather || isSize || isQuery, acc, VecInit((0 until 4).map { i =>
-    MuxLookup(swz(i), acc(i))(
-        Seq(1.U -> 0.U, 2.U -> oneOf, 3.U -> acc(0), 4.U -> acc(1), 5.U -> acc(2), 6.U -> acc(3)))
-  }))
+  private def swizzled(v: Vec[UInt]): Vec[UInt] = VecInit((0 until 4).map { i =>
+    MuxLookup(swz(i), v(i))(
+        Seq(1.U -> 0.U, 2.U -> oneOf, 3.U -> v(0), 4.U -> v(1), 5.U -> v(2), 6.U -> v(3)))
+  })
+  io.resp.bits.data := Mux(isGather || isSize || isQuery, acc, swizzled(acc))
   // The taps' fetches first, then the setup's descriptor and level reads.
   private val memT = Wire(new GpuMemIO); private val memS = Wire(new GpuMemIO)
   Seq(memT, memS).foreach {
@@ -566,7 +565,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   }
   private val ft = Seq.fill(2)(Reg(new FastTap)); private val ftv = Seq.fill(2)(RegInit(false.B))
   private val sums = Reg(Vec(4, UInt(32.W))); private val fin = Reg(Vec(4, UInt(32.W)))
-  private val fire1 = ftv(1) && (!ft(1).last || fAns === 0.U)
+  private val fire1 = ftv(1) && (!ft(1).last || !fAnswering || io.respReady)
   private val accept1 = !ftv(1) || fire1
   private val tIdx = tcIdx(ft(0).addr)
   private val tHit = tcOk(tIdx) && tcTag(tIdx) === ft(0).addr(GpuMemIO.AddrBits - 1, 2)
@@ -598,6 +597,10 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     }
   }
   when(accept1) { ftv(1) := fire0; ft(1) := ft(0); ft(1).data := tWord }
+  when(fAnswering && io.respReady) {
+    fAnswering := false.B
+    when(fAnsLane === lastLane) { io.done := true.B; fOn := false.B }
+  }
   // Weighted sum: weights Q.24 (they add up to 1), channels 0..255.
   when(fire1) {
     val f = ft(1)
@@ -608,24 +611,18 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       sums(k) := sum
       when(f.last) { fin(k) := sum }
     }
-    when(f.last) { fAns := 1.U; fAnsLane := f.lane }
+    when(f.last) { fAnswering := true.B; fAnsLane := f.lane }
   }
-  // Answer: sum / (255 * 2^24) to FP32, a channel a cycle, truncated. 2^32 / 255 =
-  // 0x01010101 + 1/255, so floor(sum * 2^32 / 255) = P + floor((P + 0x01010101) / 2^32) with
-  // P = sum * 0x01010101: exact, so one texel equals unormToFp32.
-  when(fAns =/= 0.U && !fAnswering) {
-    val k = fAns - 1.U
-    val f = fin(k(1, 0))
+  // Answer: sum / (255 * 2^24) to FP32, truncated. 2^32 / 255 = 0x01010101 + 1/255, so
+  // floor(sum * 2^32 / 255) = P + floor((P + 0x01010101) / 2^32) with P = sum * 0x01010101:
+  // exact, so one texel equals unormToFp32.
+  private def sumToFp32(f: UInt): UInt = {
     val pm = f +& (f << 8) +& (f << 16) +& (f << 24)
-    val x = (pm +& ((pm +& "h01010101".U) >> 32))(56, 0)     // value * 2^56
+    val x = (pm +& ((pm +& "h01010101".U) >> 32))(56, 0)      // value * 2^56
     val lz = PriorityEncoder(Reverse(x))
-    acc(k(1, 0)) := Mux(x === 0.U, 0.U, Cat(0.U(1.W), 127.U(8.W) - lz, (x << lz)(55, 33)))
-    fAns := fAns + 1.U
+    Mux(x === 0.U, 0.U, Cat(0.U(1.W), 127.U(8.W) - lz, (x << lz)(55, 33)))
   }
-  when(fAnswering && io.respReady) {
-    fAns := 0.U
-    when(fAnsLane === lastLane) { io.done := true.B; fOn := false.B }
-  }
+  when(fAnswering) { io.resp.bits.data := swizzled(VecInit(fin.map(sumToFp32))) }
   when(fOn) {
     io.prof := Mux(ftv(0) && !ft(0).border && !tGot, 6.U, Mux(fAnswering, 8.U, 5.U))
   }

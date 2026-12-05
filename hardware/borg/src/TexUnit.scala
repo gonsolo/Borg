@@ -45,12 +45,11 @@ class TexUnit(cfg: BorgConfig) extends Module {
     isTex := rv.texd; isTexa := rv.texad; isTexs := rv.texs; rd := io.issue.bits.regs.rd
   }
 
-  private val sIdle :: sWait :: sWB :: Nil = Enum(3)
+  private val sIdle :: sWait :: Nil = Enum(2)
   private val st = RegInit(sIdle)
-  private val lastResp = RegInit(false.B)
-  private val wbK = RegInit(0.U(2.W))
-  private val respLane = RegInit(0.U(log2Up(N).W))
-  private val respData = Reg(Vec(4, UInt(32.W)))
+  // Each lane's answer, its words written one a cycle beside the other lanes'; 4: none left.
+  private val laneData = Reg(Vec(N, Vec(4, UInt(32.W))))
+  private val laneK = RegInit(VecInit(Seq.fill(N)(4.U(3.W))))
 
   private def finish(): Unit = {
     st := sIdle
@@ -68,15 +67,16 @@ class TexUnit(cfg: BorgConfig) extends Module {
     val a = req.lane(i)
     a.u := io.a(i); a.v := io.b(i); a.w := auxW(q)(i); a.lod := auxLod(q)(i); a.dref := auxRef(q)(i)
   }
-  // Taken into respData at once: the sampler works on the next lane during the write-back.
   private val answering = VecInit(samplers.map(_.io.resp.valid))
   private val take = PriorityEncoderOH(answering.asUInt)
+  private val r = Mux1H(take, samplers.map(_.io.resp.bits))
+  private val free = laneK(r.lane)(2)                       // that lane's words are written
   private val left = RegInit(0.U(K.W))                      // samplers not done yet
   samplers.zipWithIndex.foreach { case (s, h) =>
     s.io.req.valid := false.B
     s.io.req.bits := req
     for (i <- 0 until N) s.io.req.bits.active(i) := io.mask(i) && (owner(i) == h).B
-    s.io.respReady := st === sWait && take(h)
+    s.io.respReady := st === sWait && take(h) && free
   }
 
   when(io.atOps && isTexs) {
@@ -94,30 +94,22 @@ class TexUnit(cfg: BorgConfig) extends Module {
     left := ((1 << K) - 1).U
     st := sWait
   }
-  when(st === sWait && answering.asUInt.orR) {
-    val r = Mux1H(take, samplers.map(_.io.resp.bits))
-    val last = (left & ~VecInit(samplers.map(_.io.done)).asUInt) === 0.U
+  private val writing = VecInit(laneK.map(!_(2)))
+  io.wb.zipWithIndex.foreach { case (w, i) =>
+    val k = laneK(i)(1, 0)
+    w.en := io.wbReady && writing(i); w.addr := rd + k; w.data := laneData(i)(k)
+    when(w.en) { laneK(i) := laneK(i) + 1.U }
+  }
+  when(st === sWait && answering.asUInt.orR && free) {
     left := left & ~VecInit(samplers.map(_.io.done)).asUInt
-    respLane := r.lane; respData := r.data
-    lastResp := last
-    wbK := 0.U
+    laneData(r.lane) := r.data
     // A lane the other sampler or no pixel has needs no write-back.
     when(mask(r.lane) && VecInit((0 until N).map(i => owner(i).U))(r.lane) === OHToUInt(take)) {
-      st := sWB }
-      .elsewhen(last) { finish() }
+      laneK(r.lane) := 0.U }
   }
-  when(st === sWB) {
-    io.wb.zipWithIndex.foreach { case (w, i) =>
-      w.en := io.wbReady && i.U === respLane && mask(i); w.addr := rd + wbK; w.data := respData(wbK)
-    }
-    when(io.wbReady) {
-      when(wbK === 3.U) {
-        when(lastResp) { finish() }.otherwise { st := sWait }
-      }.otherwise { wbK := wbK + 1.U }
-    }
-  }
+  when(st === sWait && left === 0.U && !writing.asUInt.orR) { finish() }
 
   io.busy := samplers.map(_.io.busy).reduce(_ || _)
-  io.wbWant := st === sWB
+  io.wbWant := writing.asUInt.orR
   GpuMemIO.arbitrate(samplers.map(_.io.gpuMem), io.mem)
 }
