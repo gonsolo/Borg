@@ -163,6 +163,13 @@ class BorgCopyEngine extends Module {
   private val chunk = Mux(fill, pattern, word >> Cat(curSrc(1, 0), 0.U(3.W)))
   private val shifted = (chunk << Cat(curDst(1, 0), 0.U(3.W)))(31, 0)
   private val lanes = (bytes << curDst(1, 0))(3, 0)
+  // One write port, so the destination blocks fit a LUT RAM.
+  private val wAddr = WireDefault(0.U(6.W))
+  private val wData = WireDefault(0.U(32.W))
+  private val wMask = WireDefault(0.U(4.W))
+  when(wMask =/= 0.U) {
+    wMem.write(wAddr, VecInit((0 until 4).map(i => wData(8 * i + 7, 8 * i))), wMask.asBools)
+  }
 
   io.mem.req   := false.B
   io.mem.wr    := false.B
@@ -204,8 +211,7 @@ class BorgCopyEngine extends Module {
       when(curV) {
         when(rHit && (wHit || !wUsed(wPtr))) {
           val at = Mux(wHit, OHToUInt(wHits), wPtr)
-          wMem.write(Cat(at, curDst(5, 2)),
-            VecInit((0 until 4).map(i => shifted(8 * i + 7, 8 * i))), lanes.asBools)
+          wAddr := Cat(at, curDst(5, 2)); wData := shifted; wMask := lanes
           val mask = (lanes << Cat(curDst(5, 2), 0.U(2.W)))(63, 0)
           when(wHit) { wValid(at) := wValid(at) | mask }.otherwise {
             wTag(at) := curDst(31, 6); wUsed(at) := true.B; wValid(at) := mask; wPtr := wPtr + 1.U
@@ -236,8 +242,7 @@ class BorgCopyEngine extends Module {
     is(sMerge) {
       burst(Cat(wTag(e), 0.U(6.W)), 16) { i =>
         val keep = (wValid(e) >> Cat(i(3, 0), 0.U(2.W)))(3, 0)
-        wMem.write(Cat(e, i(3, 0)), VecInit((0 until 4).map(b => io.mem.data(8 * b + 7, 8 * b))),
-          (~keep).asBools)
+        wAddr := Cat(e, i(3, 0)); wData := io.mem.data; wMask := ~keep
       }(state := sWrite)
     }
     is(sWrite) {
