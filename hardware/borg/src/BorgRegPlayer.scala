@@ -26,62 +26,66 @@ class BorgRegPlayerIO extends Bundle {
 
 /** Plays a state block from memory into the MMIO registers (docs/B1_geometry_front_end.md):
   * a count `n`, then `n` (register byte offset, value) pairs, each written as if over the bus.
+  * The block is read in bursts of up to 8 pairs, the first with the count and 7 pairs.
   */
 class BorgRegPlayer extends Module {
   val io = IO(new BorgRegPlayerIO)
 
-  private val sIdle :: sCount :: sWaitCount :: sPair :: sWaitPair :: sWrite :: sSettle :: Nil =
-    Enum(7)
+  private val sIdle :: sRead :: sWaitRead :: sWrite :: sSettle :: Nil = Enum(5)
   private val state = RegInit(sIdle)
-  private val cur   = Reg(UInt(GpuMemIO.AddrBits.W))
-  private val left  = Reg(UInt(16.W))
-  private val word  = RegInit(0.U(1.W))
-  private val pair  = Reg(new RegWrite)
+  private val cur   = Reg(UInt(GpuMemIO.AddrBits.W))   // the next word to read
+  private val left  = Reg(UInt(16.W))                   // pairs not yet read
+  private val first = Reg(Bool())                       // the burst starts with the count
+  private val pairs = Reg(Vec(8, new RegWrite))
+  private val n     = Reg(UInt(4.W))                    // pairs read, to write
+  private val w     = Reg(UInt(4.W))                    // words of this burst so far
+  private val k     = Reg(UInt(3.W))                    // the next pair to write
   private val settle = RegInit(0.U(2.W))
+  private def upTo(x: UInt, m: Int): UInt = Mux(x > m.U, m.U, x)
 
   io.busy := state =/= sIdle
   io.done := false.B
   io.dmaStart := false.B
   io.dmaDesc.baseAddr := cur
-  io.dmaDesc.length   := 1.U
+  io.dmaDesc.length   := Mux(first, 15.U, upTo(left, 8) << 1)
   io.dmaDesc.dest     := 2.U      // snoop only
   io.dmaDesc.offset   := 0.U
   io.write.valid := state === sWrite
-  io.write.bits  := pair
+  io.write.bits  := pairs(k)
 
   switch(state) {
     is(sIdle) {
-      when(io.start) { cur := io.addr; state := sCount }
+      when(io.start) { cur := io.addr; first := true.B; state := sRead }
     }
-    is(sCount) {
+    is(sRead) {
       io.dmaStart := true.B
-      state := sWaitCount
+      w := 0.U
+      state := sWaitRead
     }
-    is(sWaitCount) {
-      when(io.snoop.valid) { left := io.snoop.bits(15, 0); cur := cur + 4.U }
-      when(!io.dmaBusy) { state := Mux(left === 0.U, sSettle, sPair); settle := 0.U }
-    }
-    is(sPair) {
-      io.dmaDesc.length := 2.U
-      io.dmaStart := true.B
-      word  := 0.U
-      state := sWaitPair
-    }
-    is(sWaitPair) {
-      io.dmaDesc.length := 2.U
+    is(sWaitRead) {
       when(io.snoop.valid) {
-        when(word === 0.U) { pair.addr := io.snoop.bits(9, 0) }.otherwise {
-          pair.data := io.snoop.bits }
-        word := 1.U
+        val j = w - first.asUInt
+        w := w + 1.U
+        when(first && w === 0.U) { left := io.snoop.bits(15, 0) }
+          .elsewhen(!j(0)) { pairs(j >> 1).addr := io.snoop.bits(9, 0) }
+          .otherwise { pairs(j >> 1).data := io.snoop.bits }
       }
-      when(!io.dmaBusy) { state := sWrite }
+      when(!io.dmaBusy) {
+        val got = Mux(first, upTo(left, 7), upTo(left, 8))
+        n := got
+        k := 0.U
+        cur := cur + Mux(first, 4.U, 0.U) + (got << 3)
+        left := left - got
+        first := false.B
+        settle := 0.U
+        state := Mux(got === 0.U, sSettle, sWrite)
+      }
     }
     is(sWrite) {
       when(io.write.ready) {
-        cur  := cur + 8.U
-        left := left - 1.U
+        k := k + 1.U
         settle := 0.U
-        state := Mux(left === 1.U, sSettle, sPair)
+        when(k === n - 1.U) { state := Mux(left === 0.U, sSettle, sRead) }
       }
     }
     is(sSettle) {
