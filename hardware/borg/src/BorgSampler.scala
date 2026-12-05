@@ -483,12 +483,14 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     (x8, Mux(linear, xs >> 8, near), Mux(linear, xs(7, 0).asUInt, 0.U))
   }
 
-  // The fast path: 2D, tiled, one layer, four 8-bit UNORM channels, a plain sample. A job per
+  // The fast path: 2D, tiled, one layer, four 8-bit UNORM channels, a plain sample or
+  // texelFetch (which reads no sampler descriptor: nearest, clamped, its own level). A job per
   // lane and level enters a pipeline a cycle (lambda and coordinates; level, offset and sizes;
   // scale; texels and wrap; tile rows), its taps leave it one a cycle (address and weight; the
   // texel cache or memory; weighted sum in fixed point), and each lane answers as FP32.
-  private val fastOk = op(ctl) === OpSample.U && !compare(ctl) && lodMode(ctl) =/= LodQuery.U &&
-    ttype === T2D.U && dimD === 1.U && layout === Tiled.U && fmt.unorm8x4 && !unnorm &&
+  private val fastOk = (isFetch ||
+    op(ctl) === OpSample.U && !compare(ctl) && lodMode(ctl) =/= LodQuery.U && !unnorm) &&
+    ttype === T2D.U && dimD === 1.U && layout === Tiled.U && fmt.unorm8x4 &&
     offU(ctl) === 0.S && offV(ctl) === 0.S && td(1)(15, 12) === 0.U && actBits.orR
   private class FastJob extends Bundle {
     val lane = UInt(log2Up(N).W); val lv = UInt(1.W); val first = Bool(); val last = Bool()
@@ -505,7 +507,12 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private def fastStart(): Unit = {
     fOn := true.B; fIssue := true.B; fLane := firstLane; fLv := 0.U }
   // Stage 1 holds while a level offset comes from memory, and drops a lane's second level.
-  private val pk1 = pickLevels(fj(0).lam, false.B)
+  private val pk1 = WireDefault(pickLevels(fj(0).lam, false.B))
+  when(isFetch) {                                          // lam holds texelFetch's level
+    val lv = fj(0).lam.asUInt(3, 0)
+    pk1.l(0) := Mux(lv > levels - 1.U, levels - 1.U, lv); pk1.w(0) := 256.U; pk1.n := 1.U
+    pk1.filt := false.B
+  }
   private val drop1 = fj(0).lv >= pk1.n
   private val l1 = pk1.l(fj(0).lv)
   private val off1 = WireDefault(0.U(32.W)); private val has1 = WireDefault(false.B)
@@ -521,10 +528,11 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   when(take0) {
     fv(0) := fIssue
     val j = fj(0); val a = args(fLane)
-    j.lane := fLane; j.lv := fLv; j.lam := laneLambda(a)._1
-    j.c(0) := axisCoord(a.u, addrMode(0.U)); j.c(1) := axisCoord(a.v, addrMode(1.U))
+    j.lane := fLane; j.lv := fLv; j.lam := Mux(isFetch, a.lod(3, 0).zext, laneLambda(a)._1)
+    j.c(0) := Mux(isFetch, a.u(19, 0).asSInt, axisCoord(a.u, addrMode(0.U)))
+    j.c(1) := Mux(isFetch, a.v(19, 0).asSInt, axisCoord(a.v, addrMode(1.U)))
     when(fIssue) {
-      when(mipLin && levels =/= 1.U && fLv === 0.U) { fLv := 1.U }.otherwise {
+      when(!isFetch && mipLin && levels =/= 1.U && fLv === 0.U) { fLv := 1.U }.otherwise {
         fLv := 0.U
         when(fLane === lastLane) { fIssue := false.B }.otherwise { fLane := nextLane(fLane) }
       }
@@ -541,14 +549,15 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   when(accept(1)) {
     fv(2) := fv(1)
     val j = fj(2); j := fj(1)
-    for (a <- 0 until 2) j.p(a) := fj(1).c(a) * fj(1).size(a).zext
+    // texelFetch's integer as if scaled: the axis math then takes it as it is.
+    for (a <- 0 until 2) j.p(a) := Mux(isFetch, fj(1).c(a) << 24, fj(1).c(a) * fj(1).size(a).zext)
   }
   when(accept(2)) {
     fv(3) := fv(2)
     val j = fj(3); j := fj(2)
     for (a <- 0 until 2) {
       val (_, first, fr) = axisTexel(fj(2).p(a), fj(2).lin)
-      val size = fj(2).size(a).zext; val mode = addrMode(a.U)
+      val size = fj(2).size(a).zext; val mode = Mux(isFetch, ClampEdge.U, addrMode(a.U))
       // One wrap step: with no offsets a coordinate lies within a period of the texture.
       def wrap(i: SInt): (SInt, Bool) = {
         val period = Mux(mode === Mirror.U, size << 1, size)

@@ -772,6 +772,12 @@ object BorgSamplerTests extends TestSuite {
         sample(d, "texelFetch RGBA16F",
                Tex(TexFormat.byName("R16G16B16A16_SFLOAT"), 8, 8, levels = 3), Samp(),
                OpFetch.toLong << 16, lanes)
+        // The fast path's texelFetch: one layer, four 8-bit UNORM channels.
+        val lanes2d = Seq(Lane(0, fetch = (1, 2, 0, 0)), Lane(0, fetch = (3, 1, 0, 1)),
+                          Lane(0, fetch = (0, 1, 0, 2)), Lane(0, fetch = (7, 7, 0, 0)))
+        for (f <- Seq("R8G8B8A8_UNORM", "B8G8R8A8_UNORM"))
+          sample(d, s"texelFetch 2D $f", Tex(TexFormat.byName(f), 8, 8, levels = 3), Samp(),
+                 OpFetch.toLong << 16, lanes2d)
         sample(d, "texelFetch 2D array",
                Tex(TexFormat.byName("R8G8B8A8_UNORM"), 8, 8, d = 4, levels = 3), Samp(),
                OpFetch.toLong << 16, lanes)
