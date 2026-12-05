@@ -15,15 +15,17 @@ class TexUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
 
 /** TEX, TEXA and TEXS (docs/B2_texture_unit.md). TEXA keeps each lane's w or layer, LOD or bias
   * and depth reference, TEXS the sampler descriptor and control word, for the TEXs after them.
-  * TEX hands the quad to two [[BorgSampler]]s, each sampling half of its lanes with the LOD from
-  * the quad's derivatives, and writes each lane's four words to rd..rd+3 as they answer. */
+  * TEX hands the quad to the [[BorgSampler]]s, each sampling a share of its lanes with the LOD
+  * from the quad's derivatives, and writes each lane's four words to rd..rd+3 as they answer. */
 class TexUnit(cfg: BorgConfig) extends Module {
   val io = IO(new TexUnitIO(cfg))
   private val N = cfg.fragLanes
   io.idle()
 
-  // Two samplers, each a half of the quad's lanes; both take the LOD from all four.
-  private val samplers = Seq.fill(2)(Module(new BorgSampler(cfg)))
+  // Samplers, each a share of the quad's lanes; all take the LOD from all four.
+  private val K = 1
+  private val samplers = Seq.fill(K)(Module(new BorgSampler(cfg)))
+  private def owner(i: Int): Int = i * K / N
   samplers.foreach(_.io.invalidate := io.descWritten)
   io.prof := samplers.head.io.prof
 
@@ -69,11 +71,11 @@ class TexUnit(cfg: BorgConfig) extends Module {
   // Taken into respData at once: the sampler works on the next lane during the write-back.
   private val answering = VecInit(samplers.map(_.io.resp.valid))
   private val take = PriorityEncoderOH(answering.asUInt)
-  private val left = RegInit(0.U(2.W))                      // samplers not done yet
+  private val left = RegInit(0.U(K.W))                      // samplers not done yet
   samplers.zipWithIndex.foreach { case (s, h) =>
     s.io.req.valid := false.B
     s.io.req.bits := req
-    for (i <- 0 until N) s.io.req.bits.active(i) := io.mask(i) && (i * 2 / N == h).B
+    for (i <- 0 until N) s.io.req.bits.active(i) := io.mask(i) && (owner(i) == h).B
     s.io.respReady := st === sWait && take(h)
   }
 
@@ -89,7 +91,7 @@ class TexUnit(cfg: BorgConfig) extends Module {
   private val mask = RegEnable(io.mask, start)   // the sampler latches the rest
   when(start) {
     samplers.foreach(_.io.req.valid := true.B)
-    left := 3.U
+    left := ((1 << K) - 1).U
     st := sWait
   }
   when(st === sWait && answering.asUInt.orR) {
@@ -100,8 +102,8 @@ class TexUnit(cfg: BorgConfig) extends Module {
     lastResp := last
     wbK := 0.U
     // A lane the other sampler or no pixel has needs no write-back.
-    when(mask(r.lane) &&
-         VecInit((0 until N).map(i => (i * 2 / N).U(1.W)))(r.lane) === OHToUInt(take)) { st := sWB }
+    when(mask(r.lane) && VecInit((0 until N).map(i => owner(i).U))(r.lane) === OHToUInt(take)) {
+      st := sWB }
       .elsewhen(last) { finish() }
   }
   when(st === sWB) {
