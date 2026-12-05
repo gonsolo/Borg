@@ -921,13 +921,6 @@ reg scissor_y_reg_t {
     field { sw = rw; hw = na; } RSVD[5] = 0;
 };
 
-// --- Reserved: v1's LS_BASE (ISA v2 addresses memory by register + immediate) ---
-reg reserved_word_t {
-    name = "Reserved";
-    desc = "Was LS_BASE; kept so the registers after it keep their offsets.";
-    field { sw = r; hw = na; } RSVD[32] = 0;
-};
-
 // --- ISA v2 root table (docs/B8_isa_v2.md) ---
 reg root_reg_t {
     name = "Root Table Address";
@@ -1631,8 +1624,10 @@ addrmap borg_gpu {
     scissor_x_reg_t scissor_x;
     scissor_y_reg_t scissor_y;
 
-    // ---- Reserved (was LS_BASE). ----
-    reserved_word_t rsvd_ls_base;
+    // ---- Copy list (docs/B16_copy_engine.md): a write runs the list at that byte address
+    //      once the GPU is idle; register accesses wait until it is done. Was LS_BASE. ----
+    draw_word_reg_t copy_list;
+    copy_list->nogen = true;
 
     // ---- Sampler configuration — fully generated (hw=r). Reset = NEAREST. ----
     sampler_cfg_reg_t sampler_cfg;

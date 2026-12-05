@@ -47,6 +47,13 @@ lint_off -rule UNUSEDSIGNAL -file "*BorgDrawWalker.sv"
 // The sampler reads descriptor words whose reserved bits it ignores, and its
 // fixed-point shifters and format decoder keep only the bits a field needs.
 lint_off -rule UNUSEDSIGNAL -file "*BorgSampler.sv"
+// The copy engine ignores a list entry's reserved bits and keeps only the lanes a shift needs;
+// its read and write blocks are async-read memories with an unused read clock.
+lint_off -rule UNUSEDSIGNAL -file "*BorgCopyEngine.sv"
+lint_off -rule UNUSEDSIGNAL -file "*rMem_*.sv"
+lint_off -rule UNUSEDSIGNAL -file "*wMem_*.sv"
+// With one read port the texel cache's data has rMem's shape: firtool merges the two.
+lint_off -rule UNUSEDSIGNAL -file "*mem_64x32.sv"
 lint_off -rule UNUSEDSIGNAL -file "*ram_*.sv"
 lint_off -rule UNUSEDSIGNAL -file "*tagMem*.sv"
 lint_off -rule UNUSEDSIGNAL -file "*dataMem*.sv"

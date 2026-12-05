@@ -154,7 +154,8 @@ object BorgDrawTests extends TestSuite {
     def draw(verts: Seq[V], topology: Int = 0, indices: Seq[Int] = Nil, restart: Boolean = false,
              instances: Int = 1, count: Int = -1, frag: Seq[BigInt] = fs, keep: Boolean = false,
              sampleMaskCfg: Int = 0xF, depthCfg: Int = 7 | (1 << 3), occ: (Int, Int) = (0, 0xFFFF),
-             extra: Seq[(UInt, BigInt)] = Nil, recordShift: Int = 8): BigInt = {
+             extra: Seq[(UInt, BigInt)] = Nil, recordShift: Int = 8,
+             after: Seq[(UInt, BigInt)] = Nil): BigInt = {
       val fragW = CsrOutputs(frag)
       rom ++= fragW.zipWithIndex.map { case (w, i) => (fsAddr + 4 * i) -> w }
       borg.reset.poke(true.B)
@@ -205,9 +206,10 @@ object BorgDrawTests extends TestSuite {
       reg(BorgGpuRegs.draw_vs_const_offset, vsConst); reg(BorgGpuRegs.draw_fs_const_offset, fsConst)
       reg(BorgGpuRegs.desc_flush_offset, 0)
       reg(BorgGpuRegs.sample_mask_cfg_offset, sampleMaskCfg)
-      for ((r, v) <- extra) reg(r, v)
       syncRom()
+      for ((r, v) <- extra) reg(r, v)
       reg(BorgGpuRegs.seq_trigger_offset, 1)
+      for ((r, v) <- after) reg(r, v)
       var seen = false; var cleared = false
       // The harness serves memory itself: only the status poll crosses to the simulator.
       val trace = sys.env.contains("BORG_DRAW_TRACE")  // every GPU read, for comparing the two rigs
@@ -1185,7 +1187,41 @@ object BorgDrawTests extends TestSuite {
     }
   }
 
+  /** A copy list written just before SEQ_TRIGGER runs before the pass, one written while the
+    * pass renders runs after it. */
+  def copiesAroundPasses(rig: DrawRig): Unit = {
+    rig.draw(Seq(at(0.25, 0.25, 1.0, r = 1), at(8, 0.5, 4.0, g = 1), at(0.5, 8, 2.0)))
+    val list = 0xD000; val buf = 0xC000; val tileRow = 64 * rig.pitch
+    def copy(a: Int, w: Seq[Long]): Unit =
+      for ((v, i) <- (w ++ Seq.fill(16 - w.size)(0L) :+ 0L).zipWithIndex) rig.rom(a + 4 * i) = v
+    // RGBA8 (10, 20, 30, 255) into every texel of the tiled framebuffer.
+    copy(list, Seq((1L << 31) | 32 | 16 | 2, (8L << 16) | 8, 1, 0, 0, 0, rig.fbBase, tileRow, 0,
+      0xFF1E140AL))
+    val tri = Seq(at(0, 0, 1, r = 1, g = 1), at(4, 0, 1, r = 1, g = 1), at(0, 4, 1, r = 1, g = 1))
+    rig.draw(tri, keep = true, sampleMaskCfg = 0x4F,
+      extra = Seq(BorgGpuRegs.tile_load_offset -> BigInt(1), BorgGpuRegs.copy_list_offset -> list))
+    Predef.assert(rig.pixel(0, 0) == ((255, 255, 0)), s"pixel (0,0): ${rig.pixel(0, 0)}")
+    for (y <- 0 until Size; x <- 0 until Size if x + y >= 5)
+      Predef.assert(rig.pixel(x, y) == ((10, 20, 30)), s"pixel ($x,$y): ${rig.pixel(x, y)}")
+    // The framebuffer into a linear buffer, 8 texels a row.
+    copy(list, Seq((1L << 31) | 8 | 2, (8L << 16) | 8, 1, rig.fbBase, tileRow, 0, buf, 32, 0))
+    rig.draw(Seq(at(8, 8, 1, g = 1), at(4, 8, 1, g = 1), at(8, 4, 1, g = 1)), keep = true,
+      sampleMaskCfg = 0x4F, extra = Seq(BorgGpuRegs.tile_load_offset -> BigInt(1)),
+      after = Seq(BorgGpuRegs.copy_list_offset -> BigInt(list)))
+    Predef.assert(rig.pixel(7, 7) == ((0, 255, 0)), s"pixel (7,7): ${rig.pixel(7, 7)}")
+    for (y <- 0 until Size; x <- 0 until Size) {
+      val a = buf + 32 * y + 4 * x
+      val got = (rig.half.getOrElse(a, -1) & 0xFF, (rig.half.getOrElse(a, -1) >> 8) & 0xFF,
+        rig.half.getOrElse(a + 2, -1) & 0xFF)
+      Predef.assert(got == rig.pixel(x, y), s"copy of ($x,$y): $got, pixel ${rig.pixel(x, y)}")
+    }
+    println("  copies ran before and after the passes they were written around")
+  }
+
   val tests = Tests {
+    utest.test("copies_are_ordered_with_passes") {
+      run("copies around passes", suiteCfg)(copiesAroundPasses)
+    }
     utest.test("several_colour_attachments") {
       run("colour attachments", suiteCfg)(attachments)
     }

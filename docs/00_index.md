@@ -82,6 +82,8 @@ depending on your goal:
   custom GPU ops
 - [Pipeline](B9_pipeline.md) — An in-order pipeline with interlocks, then several quads in flight
 - [Partial render](B11_partial_render.md) — Render what is binned when a bin fills, then continue
+- [Copy engine](B16_copy_engine.md) — Copy lists: buffer and image copies and fills in bursts,
+  ordered with the render passes
 - [SPIR-B](spirb.md) — The shader binary format borgc writes and borgvk loads
 - [The Hutt CPU](A3_hutt_cpu.md) — Multi-cycle RV32I/RV64I core with Decoupled buses
 

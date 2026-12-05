@@ -71,6 +71,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val sequencer = withReset(resetCopy("seq"))    { Module(new BorgSequencer(cfg)) }
   val binner    = withReset(resetCopy("bin")) {
     Module(new BorgBinner(cfg.maxBinTiles, cfg.maxTrianglesPerTile, cfg.coordWidth)) }
+  val copier    = withReset(resetCopy("copy"))   { Module(new BorgCopyEngine) }
   val compute   = Option.when(cfg.hasCompute) {
     withReset(resetCopy("comp")) { Module(new BorgComputeSequencer(cfg)) }
   }
@@ -106,6 +107,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val attFirst    = WireDefault(true.B)
   private val attLast     = WireDefault(true.B)
   private val tileLoadColor = WireDefault(false.B)
+  // A copy list waits for the GPU to be idle, register accesses for the list (wireCopy).
+  private val copyHolds = WireDefault(false.B)
   private def b = binner
 
   // Declared before the wire* calls: Scala initializes vals in declaration order.
@@ -150,6 +153,20 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   wireDMA()
   wirePerf()
   wireCompute()
+  wireCopy()
+
+  private def wireCopy(): Unit = {
+    val pending = RegInit(false.B)
+    val list    = Reg(UInt(GpuMemIO.AddrBits.W))
+    when(bus.is_writing && bus.address === BorgGpuRegs.copy_list_offset) {
+      pending := true.B; list := bus.data_in }
+    val gpuBusy = s.io.busy || computeBusy || f.io.busy || ld.io.busy || d.io.busy || b.io.busy ||
+      core.io.status.running
+    copier.io.start.valid := pending && !gpuBusy
+    copier.io.start.bits  := list
+    when(copier.io.start.valid) { pending := false.B }
+    copyHolds := pending || copier.io.busy
+  }
 
   // COMPUTE_* are nogen in the RDL, so a build without compute has no storage for them.
   private def wireCompute(): Unit = compute.foreach { c =>
@@ -254,7 +271,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       bus.is_reading := false.B
     }
 
-    io.mmio.req.ready := !mmioRespPending && !rast.io.autoRunStall && !play.valid
+    io.mmio.req.ready := !mmioRespPending && !rast.io.autoRunStall && !play.valid && !copyHolds
 
     when(io.mmio.req.fire) { mmioRespPending := true.B }
     when(io.mmio.resp.fire) { mmioRespPending := false.B }
@@ -391,6 +408,16 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     core.io.root := rdlRegs.io.hw.root_addr
     io.gpuMem.wlen  := Mux(f.io.busy, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
     io.gpuMem.rlen  := 0.U
+    // The copy engine runs alone: nothing else starts while it holds the register bus.
+    val c = copier.io.mem
+    when(copier.io.busy) {
+      io.gpuMem.req := c.req; io.gpuMem.addr := c.addr; io.gpuMem.wr := c.wr
+      io.gpuMem.wdata := c.wdata; io.gpuMem.wlen := c.wlen; io.gpuMem.rlen := c.rlen
+    }
+    c.data    := io.gpuMem.data
+    c.ready   := io.gpuMem.ready && copier.io.busy
+    c.waccept := io.gpuMem.waccept && copier.io.busy
+    c.rvalid  := io.gpuMem.rvalid && copier.io.busy
     f.io.gpuMem.data  := io.gpuMem.data
     f.io.gpuMem.ready := io.gpuMem.ready && !dOn && f.io.busy
     // waccept is only high in the flusher's own burst; a f.io.busy guard would loop through
