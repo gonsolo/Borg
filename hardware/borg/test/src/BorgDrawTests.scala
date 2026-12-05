@@ -92,6 +92,7 @@ object BorgDrawTests extends TestSuite {
       if (half.contains(a) || half.contains(a + 2))
         BigInt(half.getOrElse(a, 0)) | (BigInt(half.getOrElse(a + 2, 0)) << 16)
       else rom.getOrElse(a, BigInt(0))
+    private var readSeen = false
     def service(): Unit = if (harness.isEmpty) {
       if (borg.io.gpuMem.wr.peek().litToBoolean) {
         val base = borg.io.gpuMem.addr.peek().litValue.toInt
@@ -105,7 +106,12 @@ object BorgDrawTests extends TestSuite {
           half(base + 2 * i) = (borg.io.gpuMem.wdata.peek().litValue & 0xFFFF).toInt
         }
         borg.io.gpuMem.waccept.poke(false.B); borg.io.gpuMem.ready.poke(true.B)
+      } else if (borg.io.gpuMem.req.peek().litToBoolean && !readSeen) {
+        // A read is answered from the cycle after it appears, one word a request.
+        readSeen = true
+        borg.io.gpuMem.waccept.poke(false.B); borg.io.gpuMem.ready.poke(false.B)
       } else if (borg.io.gpuMem.req.peek().litToBoolean) {
+        readSeen = false
         if (sys.env.contains("BORG_DRAW_TRACE")) {
           val a = borg.io.gpuMem.addr.peek().litValue.toInt
           println(f"[rd] $a%07x = ${read32(a) & BigInt(0xFFFFFFFFL)}%08x")

@@ -354,11 +354,19 @@ object BorgSamplerTests extends TestSuite {
     val out = Array.fill(4)(Seq.fill(4)(0L))
     var done = false; var cycles = 0
     d.io.respReady.poke(true.B)
+    // The memory answers a request from the next cycle on, a burst's words one a cycle.
+    var burst = Seq.empty[Long]
     while (!done && cycles < 200000) {
-      if (d.io.gpuMem.req.peek().litToBoolean) {
-        d.io.gpuMem.data.poke(mem.word(d.io.gpuMem.addr.peek().litValue.toInt).U)
-        d.io.gpuMem.ready.poke(true.B)
-      } else d.io.gpuMem.ready.poke(false.B)
+      val g = d.io.gpuMem
+      g.ready.poke(false.B); g.rvalid.poke(false.B)
+      if (burst.nonEmpty) {
+        g.data.poke(burst.head.U)
+        (if (burst.length == 1) g.ready else g.rvalid).poke(true.B)
+        burst = burst.tail
+      } else if (g.req.peek().litToBoolean) {
+        val a = g.addr.peek().litValue.toInt
+        burst = (0 until (g.rlen.peek().litValue.toInt max 1)).map(i => mem.word(a + 4 * i))
+      }
       if (d.io.resp.valid.peek().litToBoolean) {
         val ln = d.io.resp.bits.lane.peek().litValue.toInt
         out(ln) = (0 until 4).map(c => d.io.resp.bits.data(c).peek().litValue.toLong)
@@ -366,7 +374,7 @@ object BorgSamplerTests extends TestSuite {
       if (d.io.done.peek().litToBoolean) done = true
       d.clock.step(1); cycles += 1
     }
-    d.io.gpuMem.ready.poke(false.B)
+    d.io.gpuMem.ready.poke(false.B); d.io.gpuMem.rvalid.poke(false.B)
     Predef.assert(done, "sampler never finished")
     out.toSeq
   }

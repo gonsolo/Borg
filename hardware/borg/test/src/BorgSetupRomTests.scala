@@ -60,13 +60,11 @@ object BorgSetupRomTests extends TestSuite {
     core.io.coreTrigger.valid.poke(false.B); core.io.coreTrigger.isSetup.poke(false.B)
     var started = false; var done = false; var cycles = 0
     val csrs = scala.collection.mutable.Map[Int, BigInt]()
+    val port = new PortMem(core, _ => BigInt(0), (a, d) => mem(a) = d)
     while (!done && cycles < 20000) {
       val cw = core.io.csrWrite(0)
       if (cw.en.peek().litToBoolean) csrs(cw.addr.peek().litValue.toInt) = cw.data.peek().litValue
-      if (core.io.gpuMem.wr.peek().litToBoolean) {
-        mem(core.io.gpuMem.addr.peek().litValue) = core.io.gpuMem.wdata.peek().litValue
-        core.io.gpuMem.ready.poke(true.B)
-      } else core.io.gpuMem.ready.poke(false.B)
+      port.cycle()
       core.clock.step(1); cycles += 1
       val running = core.io.status.running.peek().litToBoolean
       if (running) started = true

@@ -107,18 +107,13 @@ object BorgCoreTestsC extends TestSuite {
           writeImem(core, 1, 0)
           core.io.control.start.poke(true.B); core.clock.step(1);
           core.io.control.start.poke(false.B)
-          var reads = 0; var writes = 0; var wd = 0
+          val port = new PortMem(core, _ => BigInt(0)); var wd = 0
           while (core.io.status.running.peek().litToBoolean && wd < 500) {
-            val rd = core.io.gpuMem.req.peek().litToBoolean
-            val wr = core.io.gpuMem.wr.peek().litToBoolean
-            if (rd) reads += 1
-            if (wr) writes += 1
-            core.io.gpuMem.ready.poke((rd || wr).B)
-            core.clock.step(1); wd += 1
+            port.cycle(); core.clock.step(1); wd += 1
           }
-          core.io.gpuMem.ready.poke(false.B)
+          port.idle()
           utest.assert(wd < 500)
-          (reads, writes)
+          (port.reads, port.writes)
         }
         val (_, allW)    = run(Opcodes.SW(rs1 = 3, rs2 = 1), Seq(false, false, false, false))
         val (_, helperW) = run(Opcodes.SW(rs1 = 3, rs2 = 1), Seq(false, true, false, true))
@@ -149,22 +144,17 @@ object BorgCoreTestsC extends TestSuite {
       core.io.icacheFlush.poke(true.B); core.clock.step(1); core.io.icacheFlush.poke(false.B)
       for (i <- 0 until preload) writeImem(core, i, image(i))
       core.io.control.start.poke(true.B); core.clock.step(1); core.io.control.start.poke(false.B)
-      var fetches = 0; var wd = 0
+      // One word a request, so the count is of words.
+      val port = new PortMem(core, { a =>
+        val w = ((a - CODE_BASE) / 4).toInt
+        utest.assert(a >= CODE_BASE && w < image.length); image(w) }, bursts = false)
+      var wd = 0
       while (core.io.status.running.peek().litToBoolean && wd < 20000) {
-        val rd = core.io.gpuMem.req.peek().litToBoolean
-        if (rd) {
-          val a = core.io.gpuMem.addr.peek().litValue.toInt
-          val w = (a - CODE_BASE) / 4
-          utest.assert(a >= CODE_BASE && w < image.length)
-          core.io.gpuMem.data.poke(image(w).U)
-          fetches += 1
-        }
-        core.io.gpuMem.ready.poke(rd.B)
-        core.clock.step(1); wd += 1
+        port.cycle(); core.clock.step(1); wd += 1
       }
-      core.io.gpuMem.ready.poke(false.B)
+      port.idle()
       utest.assert(wd < 20000)
-      fetches
+      port.reads
     }
     /** Word i adds r(2 + i%3) = 1, 10 or 100 to r1, then HALT. The words
       * differ, so executing the wrong one -- a stale line from the wrong PC
@@ -200,17 +190,12 @@ object BorgCoreTestsC extends TestSuite {
           resetCore(core)
           core.io.control.start.poke(true.B); core.clock.step(1);
           core.io.control.start.poke(false.B)
-          var wd = 0; var f2 = 0
+          var wd = 0
+          val port = new PortMem(core, a => prog(((a - CODE_BASE) / 4).toInt), bursts = false)
           while (core.io.status.running.peek().litToBoolean && wd < 20000) {
-            val rd = core.io.gpuMem.req.peek().litToBoolean
-            if (rd) {
-              val w = (core.io.gpuMem.addr.peek().litValue.toInt - CODE_BASE) / 4
-              core.io.gpuMem.data.poke(prog(w).U); f2 += 1
-            }
-            core.io.gpuMem.ready.poke(rd.B)
-            core.clock.step(1); wd += 1
+            port.cycle(); core.clock.step(1); wd += 1
           }
-          core.io.gpuMem.ready.poke(false.B)
+          port.idle(); val f2 = port.reads
           println(s"  run 2: r1=${readReg(core, 1)} (expect ${countingSum(len)}), $f2 fetches")
           utest.assert(readReg(core, 1) == countingSum(len))
         }
@@ -406,13 +391,9 @@ object BorgCoreTestsC extends TestSuite {
           BigInt(LS_BASE + 4) -> BigInt("00ff", 16))
         var idle = false
         var wd = 0
+        val port = new PortMem(core, a => mem.getOrElse(a, BigInt(0)))
         while (!idle && wd < 200) {
-          val rq = core.io.gpuMem.req.peek().litToBoolean
-          if (rq) {
-            val a = core.io.gpuMem.addr.peek().litValue
-            core.io.gpuMem.data.poke((mem.getOrElse(a, BigInt(0))).U)
-            core.io.gpuMem.ready.poke(true.B)
-          } else core.io.gpuMem.ready.poke(false.B)
+          port.cycle()
           core.clock.step(1)
           idle = !core.io.status.running.peek().litToBoolean
           wd += 1

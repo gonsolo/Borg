@@ -278,7 +278,8 @@ class HostLink(mmioBits: Int = 10) extends Module {
   when(marks.io.enq.valid && !marks.io.enq.ready) { lost := true.B }   // after the readout's clear
 }
 
-/** Masters in priority order onto one memory port; a grant lasts until the port's `ready`. */
+/** Masters in priority order onto one memory port; a grant lasts until the port's `ready`, which
+  * goes to the master granted in an earlier cycle (the port never answers a request at once). */
 class GpuMemArbiterIO(n: Int) extends Bundle {
   val in  = Vec(n, Flipped(new GpuMemIO))
   val out = new GpuMemIO
@@ -302,8 +303,8 @@ class GpuMemArbiter(n: Int) extends Module {
   io.out.rlen  := m.rlen
   for ((s, i) <- io.in.zipWithIndex) {
     s.data    := io.out.data
-    s.ready   := io.out.ready && cur === i.U
+    s.ready   := io.out.ready && busy && sel === i.U
     s.waccept := io.out.waccept && cur === i.U
-    s.rvalid  := io.out.rvalid && cur === i.U
+    s.rvalid  := io.out.rvalid && busy && sel === i.U
   }
 }

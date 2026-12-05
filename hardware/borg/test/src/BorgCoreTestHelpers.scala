@@ -153,6 +153,7 @@ object BorgCoreTestHelpers {
     // tests that never execute a memory instruction.
     core.io.gpuMem.data.poke(0.U)
     core.io.gpuMem.ready.poke(false.B)
+    core.io.gpuMem.rvalid.poke(false.B)
     core.io.ids.mode.poke(false.B)
     core.io.ids.laneMask.poke(0.U)
     core.io.ids.depth.poke(0.U)
@@ -170,36 +171,50 @@ object BorgCoreTestHelpers {
     core.clock.step(1)
   }
 
-  /** Run the shader with a model DRAM attached to the core's gpuMem port.
-    *
-    * Acks every request in the cycle it is made, which is the fastest a
-    * controller could possibly be -- deliberately, so the test exercises the
-    * FSM's same-cycle-ready path. `mem` is keyed by byte address and is
-    * read/written in place, so a test can seed it, run, and inspect it.
+  /** A memory on the core's port, as direct_sim's: a request is answered from the cycle after it
+    * appears, a read burst's words one a cycle (one word a request without `bursts`). Call
+    * `cycle()` once a cycle before the clock steps; `reads` and `writes` count the requests. */
+  class PortMem(core: BorgCore, read: BigInt => BigInt,
+                write: (BigInt, BigInt) => Unit = (_, _) => (), bursts: Boolean = true) {
+    private var words = Seq.empty[BigInt]; private var wrAt: Option[BigInt] = None
+    var reads = 0; var writes = 0
+    def cycle(): Unit = {
+      val g = core.io.gpuMem
+      g.ready.poke(false.B); g.rvalid.poke(false.B)
+      if (words.nonEmpty) {
+        g.data.poke((words.head & BigInt("ffffffff", 16)).U)
+        (if (words.length == 1) g.ready else g.rvalid).poke(true.B)
+        words = words.tail
+      } else if (wrAt.nonEmpty) {
+        write(wrAt.get, g.wdata.peek().litValue); g.ready.poke(true.B); wrAt = None
+      } else if (g.req.peek().litToBoolean) {
+        val a = g.addr.peek().litValue
+        val n = if (bursts) g.rlen.peek().litValue.toInt max 1 else 1
+        words = (0 until n).map(i => read(a + 4 * i)); reads += 1
+      } else if (g.wr.peek().litToBoolean) { wrAt = Some(g.addr.peek().litValue); writes += 1 }
+    }
+    def idle(): Unit = { core.io.gpuMem.ready.poke(false.B); core.io.gpuMem.rvalid.poke(false.B) }
+  }
+
+  /** Run the shader with a model DRAM attached to the core's gpuMem port ([[PortMem]]). `mem` is
+    * keyed by byte address and is read/written in place, so a test can seed it, run, and inspect
+    * it.
     */
   def startAndWaitWithMem(core: BorgCore,
                           mem: scala.collection.mutable.Map[BigInt, BigInt]): Unit = {
     core.io.control.start.poke(true.B)
     core.clock.step(1)
     core.io.control.start.poke(false.B)
+    val port = new PortMem(core, a => mem.getOrElse(a, BigInt(0)), (a, d) => mem(a) = d)
     var idle = false
     var watchdog = 0
     while (!idle && watchdog < 500) {
-      val rd = core.io.gpuMem.req.peek().litToBoolean
-      val wr = core.io.gpuMem.wr.peek().litToBoolean
-      if (rd || wr) {
-        val addr = core.io.gpuMem.addr.peek().litValue
-        if (wr) mem(addr) = core.io.gpuMem.wdata.peek().litValue
-        core.io.gpuMem.data.poke((mem.getOrElse(addr, BigInt(0)) & BigInt("ffffffff", 16)).U)
-        core.io.gpuMem.ready.poke(true.B)
-      } else {
-        core.io.gpuMem.ready.poke(false.B)
-      }
+      port.cycle()
       core.clock.step(1)
       idle = !core.io.status.running.peek().litToBoolean
       watchdog += 1
     }
-    core.io.gpuMem.ready.poke(false.B)
+    port.idle()
     utest.assert(idle)
   }
 

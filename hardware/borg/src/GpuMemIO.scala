@@ -10,7 +10,8 @@ import chisel3.util._
   * or the write's completion. A write word is one halfword, wdata(15, 0): every memory behind the
   * port stores halfwords, so Borg sends a 32-bit word as a two-beat burst, low half first. A read
   * of [[rlen]] words returns them one a cycle at the earliest, each with [[rvalid]] and the last
-  * with [[ready]]; a slave without bursts answers the first word alone, with [[ready]].
+  * with [[ready]]; a slave without bursts answers the first word alone, with [[ready]]. A read is
+  * answered a cycle after its request first appears at the earliest.
   */
 class GpuMemIO extends Bundle {
   val addr  = Output(UInt(GpuMemIO.AddrBits.W))  // byte address
@@ -33,14 +34,17 @@ object GpuMemIO {
     */
   val AddrBits = 32
 
-  /** Shares `port` between `users`, the first first; a request keeps it until it is answered. */
+  /** Shares `port` between `users`, the first first; a request keeps it until it is answered.
+    * The answer goes to the user the register `owner` names: a read is never answered in the
+    * cycle its request first appears, so `ready` does not depend on who asks now.
+    */
   def arbitrate(users: Seq[GpuMemIO], port: GpuMemIO): Unit = {
     val want  = VecInit(users.map(m => m.req || m.wr)).asUInt
     val owner = RegInit(0.U(users.length.W))
     val grant = Mux((owner & want).orR, owner, PriorityEncoderOH(want))
     owner := Mux(port.ready, 0.U, grant)
-    users.zip(grant.asBools).foreach { case (m, g) => m.data := port.data;
-      m.ready := port.ready && g; m.waccept := port.waccept && g; m.rvalid := port.rvalid && g }
+    users.zip(grant.asBools).zip(owner.asBools).foreach { case ((m, g), o) => m.data := port.data
+      m.ready := port.ready && o; m.waccept := port.waccept && g; m.rvalid := port.rvalid && o }
     def pick[T <: Data](f: GpuMemIO => T): T = Mux1H(grant, users.map(f))
     port.req   := pick(_.req)
     port.addr  := pick(_.addr)
