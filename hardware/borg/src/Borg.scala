@@ -100,9 +100,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val attClearB   = WireDefault(0.U(16.W))
   private val attClearA   = WireDefault(0.U(8.W))
   private val attClearExt = WireDefault(0.U(32.W))    // RAW64's word 1
-  // The memory port's grants (wireRasterizer), for the binner's
-  // and setup store's ready (wireBinner).
-  private val memDmaOn = WireDefault(false.B)
+  // The memory port's grant to the binner and setup store (wireRasterizer), for their
+  // ready (wireBinner).
   private val memGeoOn = WireDefault(false.B)
   private val attLoad     = WireDefault(false.B)
   private val attFirst    = WireDefault(true.B)
@@ -419,52 +418,58 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     def coreOrB(sel: GpuMemIO => Bool, fallback: Bool): Bool =
       Mux(coreMem, sel(core.io.gpuMem), fallback)
     // An access keeps the port until answered: a DMA starting under the core's, the binner's or
-    // the setup store's waits, and the binner and store wait for the core's.
+    // the setup store's waits, and the binner and store wait for the core's. The flusher (a burst)
+    // and the loader take it per access too, so they run under the next tile's quads.
     val coreHolds = RegInit(false.B)
     val geoHolds  = RegInit(false.B)
-    val dOn = d.io.busy && !coreHolds && !geoHolds
-    val geoOn = geoBusy && !coreHolds && !dOn
-    memDmaOn := dOn; memGeoOn := geoOn
+    val fHolds    = RegInit(false.B)
+    val ldHolds   = RegInit(false.B)
+    val dOn  = d.io.busy && !coreHolds && !geoHolds && !fHolds && !ldHolds
+    val fOn  = f.io.gpuMem.wr && !dOn && !coreHolds && !geoHolds && !ldHolds
+    val ldOn = ld.io.gpuMem.req && !dOn && !fOn && !coreHolds && !geoHolds && !fHolds
+    val tileOn = fOn || ldOn
+    val geoOn = geoBusy && !coreHolds && !dOn && !tileOn
+    memGeoOn := geoOn
 
     mem.req   := Mux(dOn, d.io.gpuMem.req,
-                       Mux(f.io.busy, f.io.gpuMem.req,
-                       Mux(ld.io.busy, ld.io.gpuMem.req,
+                       Mux(fOn, false.B,
+                       Mux(ldOn, true.B,
                        Mux(geoOn, geoReq, coreOrB(_.req, false.B)))))
     mem.addr  := Mux(dOn, d.io.gpuMem.addr,
-                       Mux(f.io.busy, f.io.gpuMem.addr,
-                       Mux(ld.io.busy, ld.io.gpuMem.addr,
+                       Mux(fOn, f.io.gpuMem.addr,
+                       Mux(ldOn, ld.io.gpuMem.addr,
                        Mux(geoOn, geoAddr, coreOr(_.addr, 0.U)))))
     mem.wr    := Mux(dOn, false.B,  // DMA only reads — never assert wr
-                       Mux(f.io.busy, f.io.gpuMem.wr,
-                       Mux(ld.io.busy, false.B,  // the loader only reads
+                       Mux(fOn, true.B,
+                       Mux(ldOn, false.B,  // the loader only reads
                        Mux(geoOn, geoWr, coreOrB(_.wr, false.B)))))
     // Every memory behind this port stores a write word as one halfword. The setup store and
     // STORE write wider words, so they go out as a two-beat burst, low halfword first.
     val wordData = Mux(geoOn, geoWdata, coreOr(_.wdata, 0.U))
-    val wideWr   = !dOn && !f.io.busy && !ld.io.busy &&
-      Mux(geoOn, !b.io.busy, coreOrB(_.wr, false.B))
+    val wideWr   = !dOn && !tileOn && Mux(geoOn, !b.io.busy, coreOrB(_.wr, false.B))
     // Registered, so no combinational path from waccept back into wdata.
     val upperHalf = RegInit(false.B)
     when(mem.ready) { upperHalf := false.B }
       .elsewhen(wideWr && mem.waccept) { upperHalf := true.B }
     val splitData = Mux(upperHalf, wordData(31, 16), wordData(15, 0))
-    mem.wdata := Mux(f.io.busy, f.io.gpuMem.wdata,
+    mem.wdata := Mux(fOn, f.io.gpuMem.wdata,
                        Mux(wideWr, splitData, wordData))
     locally {
       val g = core.io.gpuMem
       g.data    := mem.data
-      g.ready   := mem.ready && !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
+      val coreOn = !dOn && !tileOn && !geoOn && coreMem
+      g.ready   := mem.ready && coreOn
       g.waccept := false.B
       g.rvalid  := false.B
-      val coreOn = !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
-      when(mem.ready) { coreHolds := false.B }.elsewhen(coreOn && (g.req || g.wr)) {
-        coreHolds := true.B }
-      val geoGranted = geoOn && !f.io.busy && !ld.io.busy
-      when(mem.ready) { geoHolds := false.B }.elsewhen(geoGranted && (geoReq || geoWr)) {
-        geoHolds := true.B }
+      def hold(r: Bool, on: Bool): Unit =
+        when(mem.ready) { r := false.B }.elsewhen(on) { r := true.B }
+      hold(coreHolds, coreOn && (g.req || g.wr))
+      hold(geoHolds, geoOn && (geoReq || geoWr))
+      hold(fHolds, fOn)
+      hold(ldHolds, ldOn)
     }
     core.io.root := rdlRegs.io.hw.root_addr
-    mem.wlen  := Mux(f.io.busy, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
+    mem.wlen  := Mux(fOn, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
     mem.rlen  := 0.U
     // The copy engine runs alone: nothing else starts while it holds the register bus.
     val c = copier.io.mem
@@ -477,17 +482,16 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     c.waccept := mem.waccept && copier.io.busy
     c.rvalid  := mem.rvalid && copier.io.busy
     f.io.gpuMem.data  := mem.data
-    f.io.gpuMem.ready := mem.ready && !dOn && f.io.busy
-    // waccept is only high in the flusher's own burst; a f.io.busy guard would loop through
-    // io_read_en, which arcilator mishandles.
-    f.io.gpuMem.waccept := mem.waccept
+    f.io.gpuMem.ready := mem.ready && fOn
+    // fOn rests on the flusher's state alone, so this guard makes no loop through io_read_en.
+    f.io.gpuMem.waccept := mem.waccept && fOn
     f.io.gpuMem.rvalid  := false.B
     d.io.gpuMem.data  := mem.data
     d.io.gpuMem.ready := mem.ready && dOn
     d.io.gpuMem.waccept := false.B
     d.io.gpuMem.rvalid  := false.B
     ld.io.gpuMem.data  := mem.data
-    ld.io.gpuMem.ready := mem.ready && ld.io.busy && !dOn && !f.io.busy
+    ld.io.gpuMem.ready := mem.ready && ldOn
     ld.io.gpuMem.waccept := false.B
     ld.io.gpuMem.rvalid  := false.B
 
@@ -1113,12 +1117,11 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     s.io.binner.full := b.io.full
 
     b.io.gpuMem.data  := mem.data
-    b.io.gpuMem.ready := mem.ready && b.io.busy && !memDmaOn && !f.io.busy &&
-      !ld.io.busy && memGeoOn
+    b.io.gpuMem.ready := mem.ready && b.io.busy && memGeoOn
     b.io.gpuMem.waccept := false.B   // binner writes single words, never bursts
     b.io.gpuMem.rvalid  := false.B
 
     s.io.store.ready := mem.ready && s.io.store.active &&
-                        !memDmaOn && !f.io.busy && !ld.io.busy && !b.io.busy && memGeoOn
+                        !b.io.busy && memGeoOn
   }
 }
