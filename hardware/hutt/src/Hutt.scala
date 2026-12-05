@@ -16,6 +16,7 @@ class HuttIO(val instrAddrWidth: Int, val dataAddrWidth: Int, val xlen: Int = 32
   val instr     = new HuttInstrBus(instrAddrWidth)
   val data      = new HuttBus(dataAddrWidth, xlen)
   val interrupt = Input(Bool())  // CLINT machine timer (MTIP)
+  val extInterrupt = Input(Bool())  // PLIC supervisor external (SEIP)
   val dbgPc     = Output(UInt(xlen.W))
   // Free-running cycle counter, also readable as the `time` CSR.
   val dbgCycleCounter = Output(UInt(xlen.W))
@@ -138,9 +139,10 @@ class Hutt(
   val mie      = RegInit(0.U(xlen.W))
   val medelegOpt: Option[UInt] = if (hasSupervisorMode) Some(RegInit(0.U(xlen.W))) else None
   val midelegOpt: Option[UInt] = if (hasSupervisorMode) Some(RegInit(0.U(xlen.W))) else None
-  // mip: bit 7 MTIP is hardware (CLINT); bits 5/1 STIP/SSIP are software-set.
+  // mip: bits 9/7 SEIP/MTIP are hardware (PLIC/CLINT); bits 5/1 STIP/SSIP are software-set.
   val mip_sw  = RegInit(0.U(xlen.W))
-  val mip     = Cat(0.U((xlen - 8).W), io.interrupt, 0.U(7.W)) | mip_sw
+  val mip     = Cat(0.U((xlen - 10).W), io.extInterrupt && hasSupervisorMode.B, 0.U(1.W),
+    io.interrupt, 0.U(7.W)) | mip_sw
   // misa: MXL and the extensions: I, M, A on RV64, S and U with supervisor mode.
   val misaMxl = if (xlen == 64) 2.U(2.W) else 1.U(2.W)
   val misaExt = Seq('I', 'M') ++ (if (xlen == 64) Seq('A') else Nil) ++
@@ -569,8 +571,11 @@ class Hutt(
       val mTimerPend = mie(7) && mip(7) && Mux(privLevel === 3.U, mstatus(3), true.B)
       // S-mode timer interrupt: fires in S/U mode when (in S →
       // SIE=1, else always) AND mip/mie.STIP set.
-      val sTimerPend = mie(5) && mip(5) && (privLevel =/= 3.U) &&
-        Mux(privLevel === 1.U, mstatus(1), true.B)
+      val sEnabled   = (privLevel =/= 3.U) && Mux(privLevel === 1.U, mstatus(1), true.B)
+      val sTimerPend = mie(5) && mip(5) && sEnabled
+      // S-mode external interrupt (PLIC), before the timer.
+      val sExtPend   = mie(9) && mip(9) && sEnabled
+      val sCause     = Cat(true.B, 0.U((xlen - 5).W), Mux(sExtPend, 9.U(4.W), 5.U(4.W)))
 
       // Built as a Scala-level chain so the S-mode branch can be omitted when !hasSupervisorMode.
       val timerAfterM = when(mTimerPend) {
@@ -587,7 +592,7 @@ class Hutt(
         dbgTrapLatch(pc, Cat(true.B, 0.U((xlen - 4).W), 7.U(3.W)), 3.U, mTrapPC)
       }
       val timerAfterS = if (hasSupervisorMode) {
-        timerAfterM.elsewhen(sTimerPend) {
+        timerAfterM.elsewhen(sExtPend || sTimerPend) {
           if (HuttDebug.timerTrace)
             printf("[HUTT-TIMER] S-mode timer trap taken pc=0x%x priv=%d mie=0x%x mip=0x%x\n",
             pc, privLevel, mie, mip)
@@ -597,10 +602,10 @@ class Hutt(
             dbgSepcWritePcReg.get  := pc
             dbgSepcWriteValReg.get := pc
           }
-          scauseOpt.get := Cat(true.B, 0.U((xlen - 4).W), 5.U(3.W))
+          scauseOpt.get := sCause
           stvalOpt.get  := 0.U(xlen.W)
           mstatus   := mstatusStrap
-          dbgTrapLatch(pc, Cat(true.B, 0.U((xlen - 4).W), 5.U(3.W)), 1.U, sTrapPC)
+          dbgTrapLatch(pc, sCause, 1.U, sTrapPC)
           pc        := sTrapPC
           privLevel := 1.U
           lrValid   := false.B

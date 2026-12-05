@@ -354,6 +354,7 @@ trait SoCLogic { self: RawModule =>
     wireGpuMem()
 
     cpu.io.interrupt := clintOpt.map(_.io.timerIrq).getOrElse(false.B)
+    cpu.io.extInterrupt := false.B
 
     val peri_out = peripherals.io.uo_out
     val debug_rd_r = 0.U(4.W)

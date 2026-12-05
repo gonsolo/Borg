@@ -235,6 +235,7 @@ trait MinimalSoCLogic { self: RawModule =>
     wireGpuMem()
 
     cpu.io.interrupt := clint.io.timerIrq
+    cpu.io.extInterrupt := false.B
 
     // Bit 6: debug UART TX, the ULX3S top's ftdi_rxd.
     val uo_out_val = Cat(0.U(1.W), debug_uart_txd, 0.U(6.W))

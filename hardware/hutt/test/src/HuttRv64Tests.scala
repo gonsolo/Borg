@@ -31,6 +31,7 @@ class HuttRv64Harness(
 
   val cpu = Module(new Hutt(instrAddrWidth, dataAddrWidth, xlen = 64))
   cpu.io.interrupt := false.B
+  cpu.io.extInterrupt := false.B
 
   // ── Instruction memory (32-bit) ──
   val iMemDepth = 1 << instrAddrWidth

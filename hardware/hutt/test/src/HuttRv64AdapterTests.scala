@@ -25,6 +25,7 @@ class HuttRv64AdapterHarness(
   val cpu     = Module(new Hutt(instrAddrWidth, dataAddrWidth, xlen = 64))
   val adapter = Module(new HuttDataWidthAdapter(dataAddrWidth))
   cpu.io.interrupt := false.B
+  cpu.io.extInterrupt := false.B
   adapter.io.cpu <> cpu.io.data                       // 64-bit CPU ↔ adapter
 
   // ── Instruction memory (32-bit) ──

@@ -12,6 +12,7 @@ class HuttTestHarnessIO(instrAddrWidth: Int, dataAddrWidth: Int) extends Bundle 
   val peekAddr  = Input(UInt(dataAddrWidth.W))
   val peekData  = Output(UInt(32.W))
   val interrupt = Input(Bool())   // drives cpu.io.interrupt (timer IRQ from CLINT)
+  val extInterrupt = Input(Bool())   // drives cpu.io.extInterrupt (PLIC)
 }
 
 class HuttTestHarness(
@@ -26,6 +27,7 @@ class HuttTestHarness(
   val cpu = Module(new Hutt(instrAddrWidth, dataAddrWidth,
     pipelinedCsrRead = pipelinedCsrRead, hasSupervisorMode = hasSupervisorMode))
   cpu.io.interrupt := io.interrupt
+  cpu.io.extInterrupt := io.extInterrupt
 
   val iMemDepth = 1 << instrAddrWidth
   val iMemInit = VecInit(

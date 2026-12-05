@@ -43,12 +43,13 @@ object HuttSModeTests extends TestSuite {
   val CSR_MCAUSE   = 0x342
   val CSR_MIP      = 0x344
 
-  def run(program: Seq[BigInt], maxCycles: Int = 800): BigInt = {
+  def run(program: Seq[BigInt], maxCycles: Int = 800, ext: Boolean = false): BigInt = {
     var result: BigInt = -1
     simulate(new HuttTestHarness(program)) { dut =>
       dut.reset.poke(true.B)
       dut.io.peekAddr.poke(0.U)
       dut.io.interrupt.poke(false.B)
+      dut.io.extInterrupt.poke(ext.B)
       dut.clock.step(2)
       dut.reset.poke(false.B)
       dut.clock.step(maxCycles)
@@ -210,6 +211,34 @@ object HuttSModeTests extends TestSuite {
       )
       val result = run(prog) & BigInt("FFFFFFFF", 16)
       assert(result == BigInt("80000005", 16))
+    }
+
+    // M-mode setup: stvec = 0x40, mie = `ie`, mip = `ip`, then MRET to S-mode at 0x30 with SIE.
+    def sModeIrq(ie: Int, ip: Int): Seq[BigInt] = {
+      import Asm._
+      Seq(
+        addi(5, 0, 0x40), csrrw(0, CSR_STVEC, 5),
+        addi(3, 0, ip), csrrw(0, CSR_MIP, 3),
+        addi(3, 0, ie), csrrw(0, CSR_MIE, 3),
+        lui(1, 1), srli(1, 1, 1), addi(1, 1, 2), csrrw(0, CSR_MSTATUS, 1),
+        addi(2, 0, 0x30), csrrw(0, CSR_MEPC, 2),
+        MRET, park(), park(), park(),
+        csrrs(1, CSR_SCAUSE, 0), sw(1, RESULT_ADDR, 0), park()
+      )
+    }
+
+    test("S-mode external interrupt (SEIP from the PLIC) traps with cause 9") {
+      assert((run(sModeIrq(0x200, 0), ext = true) & 0xFFFFFFFFL) == 0x80000009L)
+    }
+
+    test("S-mode external interrupt goes before the S-mode timer") {
+      assert((run(sModeIrq(0x220, 0x20), ext = true) & 0xFFFFFFFFL) == 0x80000009L)
+    }
+
+    test("sip shows SEIP from the PLIC") {
+      import Asm._
+      val prog = Seq(csrrs(1, CSR_SIP, 0), sw(1, RESULT_ADDR, 0), park())
+      assert(run(prog, ext = true) == 0x200)
     }
 
     test("MRET restores privLevel from MPP; mstatus.MPP is set on M-mode trap entry") {

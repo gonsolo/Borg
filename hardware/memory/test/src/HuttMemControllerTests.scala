@@ -75,6 +75,7 @@ class HuttMemHarness extends Module {
   mem.io.instr <> cpu.io.instr
   mem.io.cpuData <> cpu.io.data
   cpu.io.interrupt := false.B
+  cpu.io.extInterrupt := false.B
 
   // GPU port idle (no GPU in this test)
   mem.io.gpuMem.req   := false.B
