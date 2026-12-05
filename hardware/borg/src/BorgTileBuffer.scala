@@ -123,11 +123,12 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
 
     // One .write per memory, so it gets one write port and Vivado can build it from LUT RAM.
     // The clear wins over a write.
-    def plane(width: Int, clearOn: Bool, clearData: UInt, wen: Int => Bool, data: UInt,
-              init: UInt): Vec[UInt] = {
+    def plane(name: String, width: Int, clearOn: Bool, clearData: UInt, wen: Int => Bool,
+              data: UInt, init: UInt): Vec[UInt] = {
       val held = RegInit(VecInit(Seq.fill(samples)(init.pad(width))))
       val raw = VecInit((0 until samples).map { s =>
         val mem = SyncReadMem(TILE_SIZE, UInt(width.W))
+        mem.suggestName(s"${name}Mems_${b}_$s")
         val doClear = clearHere && clearOn
         when(doClear || wen(s)) {
           mem.write(Mux(doClear, clearCounter(3, 0), idx), Mux(doClear, clearData, data))
@@ -140,23 +141,23 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
 
     // One memory per sample, read together in one cycle. Not one Vec memory with a write mask:
     // CIRCT lowers that to an unmasked full-width write that clobbers uncovered samples.
-    val rgbz = plane(SAMPLE_BITS, true.B, clearWord,
+    val rgbz = plane("rgbz", SAMPLE_BITS, true.B, clearWord,
       s => (loadHere || io.write.en && writeHere) && cov(s),
       Mux(loadHere, io.load.data.asUInt, io.write.data.asUInt), 0.U(SAMPLE_BITS.W))
 
     // Destination alpha for DST_ALPHA blend factors; RGBA8/BGRA8 flush it as the A channel.
     // The reset clear leaves an opaque destination.
-    val alpha = Option.when(hasAlpha)(plane(8, true.B, alphaClearReg.get,
+    val alpha = Option.when(hasAlpha)(plane("alpha", 8, true.B, alphaClearReg.get,
       s => loadHere && cov(s) ||
         io.write.en && writeHere && cov(s) && io.alphaWriteMask.get,
       Mux(loadHere, io.load.alpha, io.alphaWrite.get), 0xFF.U(8.W)))
 
     // Stencil arrives with the colour/Z read the depth test already waits for.
-    val stencil = Option.when(hasStencil)(plane(8, true.B, stencilClearReg.get,
+    val stencil = Option.when(hasStencil)(plane("stencil", 8, true.B, stencilClearReg.get,
       s => loadHere && cov(s) || writeHere && !loadHere && io.stencilWriteMask.get(s),
       Mux(loadHere, io.load.stencil, io.stencilWrite.get), 0.U(8.W)))
 
-    val ext = Option.when(hasExt)(plane(32, extClearOn, extClearReg,
+    val ext = Option.when(hasExt)(plane("ext", 32, extClearOn, extClearReg,
       s => io.extActive.get && (loadHere && cov(s) ||
         io.write.en && writeHere && cov(s)),
       Mux(loadHere, io.load.ext, io.extWrite.get), 0.U(32.W)))
