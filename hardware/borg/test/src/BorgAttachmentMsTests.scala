@@ -77,7 +77,37 @@ object BorgAttachmentMsTests extends TestSuite {
     }
   }
 
+  /** Resolve on store in a real render: the per-sample tile, then the tile resolved at
+    * ATT_RESOLVE0; with ATTACH_MS bit 1 only the resolve. A pixel whose samples agree resolves
+    * to their value. */
+  def resolve(borg: BorgTestWrapper, name: String): Unit = {
+    val rig = new AttachmentRig(borg)
+    import rig._
+    legs = (3.3f, 3.7f)
+    val res = 0x50000
+    for (only <- Seq(false, true); wide <- Seq(false, true)) {
+      val (fmt, n) = if (wide) (FlushFormat.RGBA8, 32) else (FlushFormat.RGB565, 16)
+      render((1.0f, 0.0f), load = 0, DEPTH_ALWAYS, 0, bindStencil = false, attachMs = true,
+             more = Seq(BorgGpuRegs.att_resolve0_offset -> BigInt(res),
+                        BorgGpuRegs.flush_format_offset -> BigInt(fmt),
+                        BorgGpuRegs.attach_ms_offset -> BigInt(if (only) 3 else 1)))
+      val smp = (0 until 4).map(sm =>
+        (0 until n).map(i => half.getOrElse(fbBase + 2 * n * sm + 2 * i, -1)))
+      val got = (0 until n).map(i => half.getOrElse(res + 2 * i, -1))
+      println(s"  [$name] only=$only wide=$wide resolved " +
+        got.map(v => f"$v%04x").mkString(" "))
+      utest.assert(got.forall(_ >= 0))
+      for (i <- 0 until n if !only && smp.forall(_(i) == smp(0)(i)))
+        utest.assert(got(i) == smp(0)(i))
+      utest.assert(got.distinct.size > 1)
+      half.clear()
+    }
+  }
+
   val tests = Tests {
+    utest.test("resolve_on_store_with_resident_samples") {
+      simulate(new BorgTestWrapper(suiteCfg)) { borg => resolve(borg, "resident") }
+    }
     utest.test("per_sample_attachments_round_trip_with_resident_samples") {
       simulate(new BorgTestWrapper(suiteCfg)) { borg => roundTrip(borg, "resident") }
     }

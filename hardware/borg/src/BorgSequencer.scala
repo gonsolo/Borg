@@ -244,10 +244,11 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       when(io.dma.snoop.valid) { entry(entryWord) := io.dma.snoop.bits; entryWord := 1.U }
       when(!io.dma.busy) {
         when(entry(0) === 0.U) {
-          // No draw: done, unless nothing loads, a clear of every tile.
-          val clearAll = !io.mmio.tileLoad && !io.mmio.tileKeep
+          // No draw: done, unless the tiles are not kept: every tile is cleared or loaded, and
+          // stored (a clear, or a resolve on store).
+          val storeAll = !io.mmio.tileKeep
           when(anyDraw) { p2.io.start := true.B; wstate := wPass2 }
-            .elsewhen(clearAll) { partClear := true.B; wstate := wClearAll }
+            .elsewhen(storeAll) { partClear := true.B; wstate := wClearAll }
             .otherwise { wstate := wDone }
         }.otherwise {
           wstate := Mux(entry(0) === lastState, wPlayParams, wPlayState)

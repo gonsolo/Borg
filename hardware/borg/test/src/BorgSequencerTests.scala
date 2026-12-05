@@ -137,7 +137,7 @@ object BorgSequencerTests extends TestSuite {
       * apply to both faces, so the winding does not matter. */
     def render(colour: (Float, Float), load: Int, depthCfg: Int, stencilCfg: Int,
                bindStencil: Boolean, clearHi: Long = 0L, d32: Boolean = false,
-               attachMs: Boolean = false): BigInt = {
+               attachMs: Boolean = false, more: Seq[(chisel3.UInt, BigInt)] = Nil): BigInt = {
       import BorgDrawTests.at
       val (r, g) = (colour._1.toDouble, colour._2.toDouble)
       val tris = if (scene.nonEmpty) scene
@@ -156,7 +156,7 @@ object BorgSequencerTests extends TestSuite {
                          regs.stencil_cfg_offset -> BigInt(bothFaces),
                          regs.stencil_front_offset -> BigInt(STENCIL_FACE_7),
                          regs.stencil_back_offset -> BigInt(STENCIL_FACE_7),
-                         regs.tile_load_offset -> BigInt(load)))
+                         regs.tile_load_offset -> BigInt(load)) ++ more)
     }
     def framebuffer: Seq[Int] = (0 until 16).map(i => half.getOrElse(fbBase + 2 * i, -1))
   }
