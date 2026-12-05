@@ -225,8 +225,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     c.io.mmio.localY     := sy
     c.io.mmio.localCount := count
 
-    c.io.coreStatus.running        := core.io.status.running
-    c.io.coreStatus.autoRunPending := core.io.status.autoRunPending
+    c.io.slotStatus <> core.io.slotStatus
+    c.io.idsSlot := core.io.idsSlot
+    core.io.gprCopy := c.io.gprCopy
 
     val done = computeDoneSticky.get
     when(start)        { done := false.B }
@@ -339,13 +340,13 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                                                 nonSeqTrigger.isRast)
     core.io.coreTrigger.isSetup := s.io.coreTrigger.valid && s.io.coreTrigger.isSetup
     core.io.coreTrigger.fragment := !s.io.coreTrigger.valid && nonSeqTrigger.fragment
-    // Pass 1 picks its slot, compute runs on slot 0.
-    val otherTrigger = s.io.coreTrigger.valid ||
-      compute.map(_.io.coreTrigger.valid).getOrElse(false.B)
+    // Pass 1 and compute pick their slots.
+    val computeTrigger = compute.map(_.io.coreTrigger.valid).getOrElse(false.B)
     core.io.triggerSlot := Mux(s.io.coreTrigger.valid, s.io.triggerSlot,
-                           Mux(otherTrigger, 0.U(cfg.slotBits.W), rast.io.triggerSlot))
+      Mux(computeTrigger, compute.map(_.io.triggerSlot).getOrElse(0.U), rast.io.triggerSlot))
     // ids, record and drawMode: see wireDraw.
     core.io.barrier.foreach(compute.get.io.barrier := _)
+    core.io.gprCopy := 0.U.asTypeOf(core.io.gprCopy)
 
     core.io.control.start            := rdlRegs.io.hw.control_start
     core.io.control.reset            := rdlRegs.io.hw.control_reset_pipeline

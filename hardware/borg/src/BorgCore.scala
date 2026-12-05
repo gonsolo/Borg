@@ -58,7 +58,9 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val root = Input(UInt(32.W))          // CSR root
   // Valid from the cycle a compute invocation stops until the next starts: it stopped at a
   // BARRIER, and where it resumes.
-  val barrier = if (cfg.hasCompute) Some(Output(new ComputeBarrierIO)) else None
+  val barrier = if (cfg.hasCompute) Some(Output(Vec(cfg.quadSlots, new ComputeBarrierIO))) else None
+  val idsSlot = Output(UInt(cfg.slotBits.W))   // the decoding slot, whose r30/r31 lanes read
+  val gprCopy = Input(Valid(new GprCopyIO(cfg)))
 
   val zTestReq  = Output(Bool())        // held until the dispatcher has tested the quad
   val zTestSlot = Output(UInt(cfg.slotBits.W))
@@ -326,6 +328,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     lane.io.advance     := true.B
     lane.io.seqBusy     := io.seqBusy
     lane.io.idsHere     := idsHere
+    lane.io.gprCopy     := io.gprCopy
     lane.io.uniformData := uniformData
     lane.io.funct3Del   := funct3Del
     lane.io.ovA         := ovs._1
@@ -353,11 +356,12 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.iterSlot := issueSlot
   io.branchDivergent := branchDivergent
   io.execFault       := exec.io.fault
-  io.barrier.foreach { b =>
-    b.hit      := slots(0).atBarrier
-    b.resumePC := slots(0).barrierPC
-    b.depth    := slots(0).barrierDepth
-  }
+  io.barrier.foreach(_.zip(slots).foreach { case (b, q) =>
+    b.hit      := q.atBarrier
+    b.resumePC := q.barrierPC
+    b.depth    := q.barrierDepth
+  })
+  io.idsSlot := issueSlot
 
   // The units' register writes; at most one unit runs at a time.
   lanes.map(_.io.memWrite).foreach { mw => mw.en := false.B; mw.addr := 0.U; mw.data := 0.U }

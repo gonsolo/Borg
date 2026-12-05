@@ -211,8 +211,10 @@ exactly. Where it differs from the table above:
   under quads in flight cannot take its data.
 - Loads whose active lanes share an address make one access; FATTR's cache holds whole
   components (three words).
-- Vertex, setup and compute run on slot 0, as programs started over MMIO; MMIO register reads
-  and writes reach slot 0 only.
+- Vertex and setup run on slot 0, as programs started over MMIO; MMIO register reads and writes
+  reach slot 0 only. Compute quads go to every free slot: a dispatch first copies slot 0's
+  registers (its presets) to the others, a cycle per register, and a `BARRIER` segment ends when
+  its last quad stops. Workgroups still run one after another.
 
 vkcube per frame (cycles, image identical at every step):
 

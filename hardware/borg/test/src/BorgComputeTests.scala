@@ -127,6 +127,18 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
+    utest.test("the_quads_of_a_workgroup_fill_every_slot") {
+      // 2 workgroups of 32 invocations, 8 quads each over the 4 slots: every slot
+      // reads the presets (r11, r12) and its own quad's ids.
+      simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
+        val dram = dispatch(d, flatIdsProgram, Map(10 -> 0, 11 -> 2, 12 -> 32), (2, 1, 1),
+                            (32, 1, 1))
+        for (g <- 0 until 2; l <- 0 until 32)
+          utest.assert(word(dram, g * 32 + l) == packed(l, 0, 0))
+        utest.assert(wordsWritten(dram) == 64)
+      }
+    }
+
     utest.test("dispatch_of_zero_groups_completes_without_running") {
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
         val dram = dispatch(d, flatIdsProgram, Map(10 -> 0, 11 -> 3, 12 -> 5), (0, 2, 1), (5, 1, 1))
@@ -314,12 +326,12 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("live_register_without_spill_reads_back_stale_after_barrier") {
+    utest.test("live_register_without_spill_reads_its_slot_after_barrier") {
       // Same shape, but reuses r1 directly after the barrier instead of
-      // spilling/reloading through DRAM. Segment 0 runs both quads in order, the
-      // second overwriting each lane's r1 with its own i*100+7; nothing in
-      // segment 1 writes r1 again, so every invocation reads the second quad's
-      // value for its lane (407, 507, 607, 707) -- stale for the first quad.
+      // spilling/reloading through DRAM. A register after a BARRIER holds what
+      // the quad's slot last wrote: here each of the two quads gets a slot of its
+      // own in both segments, so r1 happens to be its own i*100+7. borgc never
+      // relies on it.
       val prog = words(
         Opcodes.MUL(1, 30, 10),
         Opcodes.ADD(1, 1, 11),
@@ -331,9 +343,8 @@ object BorgComputeTests extends TestSuite {
         val dram = dispatch(d, prog, gprs, (1, 1, 1), (8, 1, 1))
         for (i <- 0 until 8) {
           val got = word(dram, i)
-          val stale = (4 + i % 4) * 100 + 7
-          if (got != stale) println(s"  output[$i] = $got (expected the stale $stale)")
-          utest.assert(got == stale)
+          if (got != i * 100 + 7) println(s"  output[$i] = $got (expected ${i * 100 + 7})")
+          utest.assert(got == i * 100 + 7)
         }
       }
     }

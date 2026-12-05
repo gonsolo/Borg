@@ -32,6 +32,7 @@ class BorgLaneIO(val cfg: BorgConfig) extends Bundle {
   val advance     = Input(Bool())   // the stages move on (not held by a stall FSM)
   val seqBusy     = Input(Bool())
   val idsHere     = Input(Bool())   // the decoding slot is the one the ids are for
+  val gprCopy     = Input(Valid(new GprCopyIO(cfg)))   // a dispatch's start, the core idle
 
   val iter        = Input(new Coord(cfg.coordWidth))
   val pixelOrigin = Input(new Coord(14))   // the render window's origin
@@ -167,8 +168,9 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     // MMIO reads and writes slot 0, the issue slot while the core is idle.
     val (rs1, rs2, rs3) =
       (addr(io.slot, regs.rs1), addr(io.slot, regs.rs2), addr(io.slot, regs.rs3))
-    regFile.io.rd.addr := addr(io.slot, Mux(mmioEn, mmioAddr, regs.rs1))
-    regFile.io.rd.en   := mmioEn || atDecode
+    regFile.io.rd.addr := Mux(io.gprCopy.valid, addr(0.U(cfg.slotBits.W), io.gprCopy.bits.reg),
+      addr(io.slot, Mux(mmioEn, mmioAddr, regs.rs1)))
+    regFile.io.rd.en   := mmioEn || atDecode || io.gprCopy.valid
     regFilesBC.zip(Seq(rs2, rs3)).foreach {
       case (f, r) => f.io.rd.addr := r; f.io.rd.en := atDecode }
     val (dataB, dataC) = (regFilesBC(0).io.rd.data, regFilesBC(1).io.rd.data)
@@ -232,14 +234,17 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     // too, except EXANY's: a lane already out of a divergent loop must still see the others finish.
     val wbWrites = !flagsW.branch && !flagsW.execOp && !flagsW.rvNoWrite && !flagsW.unit
     val pipe_write = running && at(1) && wbWrites && (flagsW.exany || activeW)
-    val w_en = mmio_write || pipe_write
-    val w_addr = Mux(pipe_write, rdW, addr(
-        0.U(cfg.slotBits.W), ((io.bus.address - BorgGpuRegs.gpr_offset) >> 2)(log2Ceil(32) - 1, 0)))
+    // Slot 0's register read last cycle, to the slot the copy names.
+    val copy = RegNext(io.gprCopy.valid, false.B)
+    val copyAddr = RegNext(addr(io.gprCopy.bits.slot, io.gprCopy.bits.reg))
+    val w_en = mmio_write || pipe_write || copy
+    val mmioReg = ((io.bus.address - BorgGpuRegs.gpr_offset) >> 2)(log2Ceil(32) - 1, 0)
+    val w_addr = Mux(pipe_write, rdW, Mux(copy, copyAddr, addr(0.U(cfg.slotBits.W), mmioReg)))
     val is_special_reg = flagsW.frcp || flagsW.frsq
     val w_data = Mux(pipe_write,
       Mux(is_int_reg, int_result,
         Mux(is_special_reg, special_result, fma_result)),
-      io.bus.data_in(config.totalBits - 1, 0))
+      Mux(copy, regFile.io.rd.data, io.bus.data_in(config.totalBits - 1, 0)))
 
     writeReg(w_addr, w_en, w_data)
     io.csrWrite.en   := running && at(1) && flagsW.csrw && activeW
