@@ -248,6 +248,26 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val tcOk = RegInit(VecInit(Seq.fill(64)(false.B)))
   when(io.invalidate) {
     tdOk.foreach(_ := false.B); sdOk.foreach(_ := false.B); tcOk.foreach(_ := false.B) }
+  // Level offsets (descriptor words 4..15) last read, two by texture and level.
+  private val loOk = RegInit(VecInit(Seq.fill(2)(false.B)))
+  private val loTag = Reg(Vec(2, UInt((GpuMemIO.AddrBits - 2).W)))   // the word's address
+  private val loOff = Reg(Vec(2, UInt(GpuMemIO.AddrBits.W)))
+  private val loNext = RegInit(0.U(1.W))
+  when(io.invalidate) { loOk.foreach(_ := false.B) }
+  /** Level `l`'s offset from the base: `onData` gets it once known. */
+  private def levelOffset(l: UInt)(onData: UInt => Unit): Unit = {
+    val a = tAddr + ((l +& 3.U) << 2)
+    val hits = VecInit((0 until 2).map(i => loOk(i) && loTag(i) === a >> 2))
+    when(l === 0.U) { onData(0.U) }
+      .elsewhen(hits.asUInt.orR) { onData(Mux1H(hits, loOff)) }
+      .otherwise {
+        read(memS, a) { d =>
+          onData(d)
+          loOk(loNext) := true.B; loTag(loNext) := a >> 2; loOff(loNext) := d
+          loNext := ~loNext
+        }
+      }
+  }
   private val ks = RegInit(0.U(5.W))                      // descriptor word / LOD step
   private val k = RegInit(0.U(3.W))                       // texel word / channel
 
@@ -538,13 +558,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     }
 
     is(sLevel) {
-      val l = lvl(lvIdx)
-      when(l === 0.U) { sj.levelOff := 0.U; state := sLevelDims }
-        .otherwise {
-          read(memS, tAddr + ((l +& 3.U) << 2)) { d =>
-            sj.levelOff := d; state := sLevelDims
-          }
-        }
+      levelOffset(lvl(lvIdx)) { d => sj.levelOff := d; state := sLevelDims }
     }
     is(sLevelDims) {
       val l = lvl(lvIdx)
