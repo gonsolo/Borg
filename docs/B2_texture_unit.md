@@ -163,9 +163,11 @@ offsets) and takes the implicit LOD (its twelve FMA operations back to back,
 x and y interleaved). Then one of two paths samples the lanes.
 
 **The fast path** takes a plain sample (operation 0, no compare, no LOD
-query) of a 2D, tiled, single-layer texture whose texel is four 8-bit UNORM
-channels (R8G8B8A8_UNORM, B8G8R8A8_UNORM), with normalized coordinates and
-no texel offsets; any filter, mipmap mode and address mode. A job per lane
+query) or a texelFetch of a 2D, tiled, single-layer texture whose texel is
+four 8-bit UNORM channels (R8G8B8A8_UNORM, B8G8R8A8_UNORM), with no texel
+offsets; a sample with normalized coordinates and any filter, mipmap mode
+and address mode, a texelFetch (which reads no sampler descriptor) nearest
+and clamped at its own level. A job per lane
 and level enters a five-stage pipeline a cycle: lambda and the coordinates
 in fixed point; the level, its offset and sizes; the scale by the size (a
 multiplier per axis); texels, fractions and the wrap (one step is enough
@@ -208,6 +210,9 @@ vkQuake's world pass on the direct simulator (cycles; images identical):
 | One sampler for the quad (one texel cache, LOD and descriptors once) | 4,656,893 |
 | Lanes answer in a cycle, written side by side | 4,551,686 |
 | Two-way texel cache | 4,541,842 |
+
+Its post pass, 4,001 texelFetch of the 160x100 frame: 990,146 cycles before, 1,133,127 with one
+sampler on the state machines, 933,089 with texelFetch through the fast path.
 
 ## Using it: a textured fragment shader
 
