@@ -1443,7 +1443,8 @@ addrmap borg_gpu {
 
     // ---- Resolve on store (the retired FTEX slots' words): with ATTACH_MS, the flusher also
     //      stores each tile of colour attachment k resolved at ATT_RESOLVEk, its bytes averaged
-    //      as UNORM8 or, with bit 0, sample 0 (integer formats); 0 = none. ----
+    //      as UNORM8, with bit 0 sample 0 (integer formats), with bit 1 its 10:10:10:2 fields
+    //      averaged; 0 = none. ----
     draw_word_reg_t att_resolve0;
     att_resolve0->nogen = true;
     draw_word_reg_t att_resolve1;

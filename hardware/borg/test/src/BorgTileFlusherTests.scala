@@ -976,6 +976,62 @@ object BorgTileFlusherTests extends TestSuite {
     utest.test("resolve only: depth and stencil per sample, colour only resolved") {
       perSample(0xC000, only = true)
     }
+    utest.test("a 10:10:10:2 attachment resolves its fields averaged") {
+      // RAW32 holding A2B10G10R10: field 0 spans byte 0 and two bits of byte 1. Samples differ
+      // there, so a byte-wise average would carry wrongly between the fields.
+      simulate(new BorgTileFlusher(16, 4, hasAlpha = true)) { dut =>
+        def ch(e: Int, smp: Int, k: Int): Int = (e * 37 + smp * 91 + k * 53) & 0xFF
+        val word = (e: Int, smp: Int) => (0 until 4).map(k => ch(e, smp, k) << (8 * k)).sum
+        var pipe0: Option[Int] = None
+        var pipe1: Option[Int] = None
+        var cycle = 0
+        def step(): Unit = {
+          pipe1.foreach { i =>
+            dut.io.read.data.zipWithIndex.foreach { case (sd, smp) =>
+              sd.r.poke(f16(ch(i, smp, 0) / 255.0f).U); sd.g.poke(f16(ch(i, smp, 1) / 255.0f).U)
+              sd.b.poke(f16(ch(i, smp, 2) / 255.0f).U); sd.z.poke(0.U)
+            }
+            dut.io.alpha.get.zipWithIndex.foreach { case (a, smp) => a.poke(ch(i, smp, 3).U) }
+          }
+          val en = dut.io.read.en.peek().litToBoolean
+          val idx = dut.io.read.idx.peek().litValue.toInt
+          pipe1 = pipe0; pipe0 = if (en) Some(idx) else None
+          dut.clock.step(); cycle += 1
+          Predef.assert(cycle < 40000, "TIMEOUT")
+        }
+        dut.reset.poke(true.B); for (_ <- 0 until 4) step(); dut.reset.poke(false.B)
+        dut.io.format.poke(FlushFormat.RAW32.U); dut.io.tileBase.poke(0x2000.U)
+        dut.io.msStore.get.poke(true.B); dut.io.resolveOnly.get.poke(true.B)
+        dut.io.resolveBase.get.poke(0xC002.U)
+        dut.io.gpuMem.ready.poke(false.B); dut.io.gpuMem.waccept.poke(false.B)
+        dut.io.start.poke(true.B); step(); dut.io.start.poke(false.B)
+        val bursts = ArrayBuffer[(Int, Seq[Int])]()
+        while (dut.io.busy.peek().litToBoolean) {
+          if (dut.io.gpuMem.wr.peek().litToBoolean) {
+            val base = dut.io.gpuMem.addr.peek().litValue.toInt
+            val wl = dut.io.gpuMem.wlen.peek().litValue.toInt
+            val ws = ArrayBuffer[Int]()
+            for (w <- 0 until wl) {
+              ws += (dut.io.gpuMem.wdata.peek().litValue.toInt & 0xFFFF)
+              if (w < wl - 1) {
+                dut.io.gpuMem.waccept.poke(true.B); step(); dut.io.gpuMem.waccept.poke(false.B) }
+            }
+            dut.io.gpuMem.ready.poke(true.B); step(); dut.io.gpuMem.ready.poke(false.B)
+            bursts += ((base, ws.toSeq))
+          }
+          step()
+        }
+        Predef.assert(bursts.map(_._1) == Seq(0xC000, 0xC020), bursts.map(_._1).toString)
+        val half = bursts.flatMap(_._2)
+        for (e <- 0 until 16) {
+          val got = half(2 * e) | half(2 * e + 1) << 16
+          def avg(sh: Int, bits: Int): Int =
+            (0 until 4).map(smp => word(e, smp) >>> sh & ((1 << bits) - 1)).sum / 4
+          val exp = avg(0, 10) | avg(10, 10) << 10 | avg(20, 10) << 20 | avg(30, 2) << 30
+          Predef.assert(got == exp, f"entry $e: 0x$got%08x != 0x$exp%08x")
+        }
+      }
+    }
     utest.test("a RAW attachment resolves its bytes averaged, or to sample 0") {
       perSample(0xC000, format = FlushFormat.RAW8)
       perSample(0xC001, format = FlushFormat.RAW8)

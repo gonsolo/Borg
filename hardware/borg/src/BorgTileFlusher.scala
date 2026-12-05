@@ -73,8 +73,9 @@ class BorgTileFlusherIO(val dataBits: Int = 16, val samples: Int = 1,
 
   // ATTACH_MS: store every sample instead of resolving, each `sample x tile size` past its base.
   val msStore  = if (samples > 1) Some(Input(Bool())) else None
-  // With msStore: the tile resolved once more to this address (0: none), bytes averaged as UNORM8
-  // or, with bit 0, sample 0 (integer formats). resolveOnly leaves out the per-sample colour.
+  // With msStore: the tile resolved once more to this address (0: none), bytes averaged as UNORM8,
+  // with bit 0 sample 0 (integer formats), with bit 1 the word's 10:10:10:2 fields averaged.
+  // resolveOnly leaves out the per-sample colour.
   val resolveBase = if (samples > 1) Some(Input(UInt(GpuMemIO.AddrBits.W))) else None
   val resolveOnly = if (samples > 1) Some(Input(Bool())) else None
 
@@ -120,6 +121,7 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   val lastSample = RegInit(true.B)
   val resolveReg = RegInit(0.U(GpuMemIO.AddrBits.W))
   val resolving  = RegInit(false.B)
+  val fields     = RegInit(false.B)    // the resolve averages 10:10:10:2 fields
   val sampleIdx: UInt = if (samples > 1) sampleSel(log2Up(samples) - 1, 0) else 0.U
   val wide      = FlushFormat.isWide(formatReg)
   val byteFmt   = FlushFormat.isByte(formatReg)
@@ -261,10 +263,16 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
 
     // An sRGB attachment averages in linear (16 bits) and encodes the result.
     val s = pendingSamples(Mux(msReg || aOne, sel, aSample))
-    def term(h: UInt): UInt =
-      Mux(srgbReg, DepthQuantize.quantize16(h), Cat(fp16ToUnorm(h, 8), 0.U(8.W)))
-    val terms = Seq(term(s.r), term(s.g), term(s.b),
-      Cat(pendingAlpha.map(_(Mux(msReg || aOne, sel, aSample))).getOrElse(0.U(8.W)), 0.U(8.W)))
+    val u = Seq(fp16ToUnorm(s.r, 8), fp16ToUnorm(s.g, 8), fp16ToUnorm(s.b, 8),
+      pendingAlpha.map(_(Mux(msReg || aOne, sel, aSample))).getOrElse(0.U(8.W)))
+    // 10:10:10:2: the word's fields, each at the top of its term.
+    val word = Cat(u(3), u(2), u(1), u(0))
+    val field = Seq(Cat(word(9, 0), 0.U(6.W)), Cat(word(19, 10), 0.U(6.W)),
+      Cat(word(29, 20), 0.U(6.W)), Cat(word(31, 30), 0.U(14.W)))
+    val hs = Seq(s.r, s.g, s.b)
+    val terms = (0 until 4).map(i => Mux(fields, field(i),
+      if (i < 3) Mux(srgbReg, DepthQuantize.quantize16(hs(i)), Cat(u(i), 0.U(8.W)))
+      else Cat(u(3), 0.U(8.W))))
     // A resolved pixel of equal samples: its one term counted for every sample.
     val sums = VecInit(acc.zip(terms).map { case (a, t) =>
       Mux(aOne && !msReg, (t << sampleBits)(accBits - 1, 0), a + t) })
@@ -293,6 +301,11 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
       lin  := VecInit((0 until 3).map(i => linear(bSum(i), bH(i))))
       conv := VecInit(pick(bSum(0)), pick(bSum(1)), pick(bSum(2)),
                       io.alpha.map(_ => pick(bSum(3))).getOrElse(255.U(8.W)))
+      when(fields) {
+        def avg(i: Int): UInt = (bSum(i) >> sampleBits)(15, 0)
+        val w = Cat(avg(3)(15, 14), avg(2)(15, 6), avg(1)(15, 6), avg(0)(15, 6))
+        conv := VecInit((0 until 4).map(i => w(8 * i + 7, 8 * i)))
+      }
     }
     when(cValid) {
       dConv := conv
@@ -332,6 +345,7 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         colorOffReg := io.colorOff || resolve =/= 0.U && io.resolveOnly.getOrElse(false.B)
         resolveReg := resolve
         resolving  := false.B
+        fields     := false.B
         if (BorgDebug.trace) printf("[FLUSH] start base=0x%x format=%d ms=%d resolve=0x%x\n",
           io.tileBase, io.format, ms, resolve)
         msReg      := ms
@@ -438,10 +452,11 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         lastSample := (if (samples > 1) sampleSel === (samples - 2).U else true.B)
       }.elsewhen(resolveReg =/= 0.U && !resolving) {
         resolving   := true.B
-        baseReg     := resolveReg & ~1.U(GpuMemIO.AddrBits.W)
+        baseReg     := resolveReg & ~3.U(GpuMemIO.AddrBits.W)
         colorOffReg := false.B
         sampleSel   := 0.U
         msReg       := resolveReg(0)
+        fields      := resolveReg(1)
       }.otherwise {
         state := sIdle
       }

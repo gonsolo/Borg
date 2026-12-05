@@ -94,8 +94,9 @@ convert: Vulkan writes their value as is.
 - **4x MSAA**: RAW words are not averaged in the tile, so a 4x RAW attachment
   is stored per sample (`ATTACH_MS`). The flusher resolves on store: with
   `ATT_RESOLVEk` set it writes attachment k's tile once more, resolved, at that
-  address, its bytes averaged as UNORM8 (the UNORM8 formats, R8 and R8G8 UNORM)
-  or, with bit 0 of the address, sample 0 (integer formats). `ATTACH_MS` bit 1
+  address, its bytes averaged as UNORM8 (the UNORM8 formats, R8 and R8G8 UNORM),
+  with bit 0 of the address sample 0 (integer formats), with bit 1 the word's
+  10:10:10:2 fields averaged (A2B10G10R10 and A2R10G10B10 UNORM). `ATTACH_MS` bit 1
   leaves out the per-sample colour (storeOp DONT_CARE). Other RAW formats are
   resolved by the driver, which Vulkan allows: a resolve is its own operation. With
   `SAMPLE_MASK_CFG` bit 6 (one sample) there is nothing to resolve. On a
