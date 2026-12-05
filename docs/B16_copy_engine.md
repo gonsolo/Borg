@@ -70,10 +70,11 @@ be a 2-bit mask per beat on the port; the DDR3 bridge already masks bytes per li
 
 Measured on 2026-12-05 against main with the load-cache fix (3bf278d0), the board's bitstream:
 
-- Nexys Video (Vivado 2026.1, NexysLinkTop): the engine takes 5,666 LUTs (44 as memory) and
-  3,418 flip-flops, no block RAM or DSP; the DDR3 bridge's read bursts 377 LUTs and 662
-  flip-flops more. The two 256-byte buffers became flip-flops. The 25 MHz clock's slack went from
-  1.78 to 3.38 ns: the engine is not on the critical path.
+- Nexys Video (Vivado 2026.1, NexysLinkTop): the engine takes 1,889 LUTs (108 of them LUT RAM,
+  its two 256-byte buffers) and 1,339 flip-flops, no block RAM or DSP; the DDR3 bridge's read
+  bursts 380 LUTs and 662 flip-flops more. The design grew from 83,864 to 86,188 LUTs and from
+  44,173 to 46,205 flip-flops. The 25 MHz clock's slack went from 1.78 to 3.27 ns: the engine is
+  not on the critical path.
 - GF180 (Yosys of the engine alone, 7-track cells, buffers as flip-flops): 0.73 mm², half of it
   the 5,433 flip-flops. SRAM macros or 32-byte blocks would shrink it most.
 
