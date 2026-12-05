@@ -138,7 +138,8 @@ object BorgCoreTestsC extends TestSuite {
     // instruction fetches that went to memory.
     val CODE_BASE = 0x8000
     val small = config.copy(maxInstructions = 72)   // MMIO preloads 72 words at most
-    def runFromImage(core: BorgCore, image: Seq[BigInt], preload: Int): Int = {
+    def runFromImage(core: BorgCore, image: Seq[BigInt], preload: Int,
+                     bursts: Boolean = false): Int = {
       resetCore(core)
       core.io.codeBase.poke(CODE_BASE.U)
       core.io.icacheFlush.poke(true.B); core.clock.step(1); core.io.icacheFlush.poke(false.B)
@@ -147,7 +148,7 @@ object BorgCoreTestsC extends TestSuite {
       // One word a request, so the count is of words.
       val port = new PortMem(core, { a =>
         val w = ((a - CODE_BASE) / 4).toInt
-        utest.assert(a >= CODE_BASE && w < image.length); image(w) }, bursts = false)
+        utest.assert(a >= CODE_BASE); image.lift(w).getOrElse(BigInt(0)) }, bursts = bursts)
       var wd = 0
       while (core.io.status.running.peek().litToBoolean && wd < 20000) {
         port.cycle(); core.clock.step(1); wd += 1
@@ -183,6 +184,12 @@ object BorgCoreTestsC extends TestSuite {
                   s"$f1 fetches from memory (expect ${prog.length - pre})")
           utest.assert(r1 == countingSum(len))
           utest.assert(f1 == prog.length - pre)
+          // With bursts a miss brings the next words too: a request per Fetch.FillWords.
+          countingRegs(core)
+          val fb = runFromImage(core, prog, preload = pre, bursts = true)
+          println(s"  bursts: r1=${readReg(core, 1)}, $fb requests")
+          utest.assert(readReg(core, 1) == countingSum(len))
+          utest.assert(fb <= (prog.length - pre + Fetch.FillWords - 1) / Fetch.FillWords + 1)
           // Same program again without a flush or reload: far words that
           // survived are hits, near words they evicted are refetched -- the
           // result must not change either way.

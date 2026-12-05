@@ -101,11 +101,12 @@ class Fetch(cfg: BorgConfig) extends Module {
     val sIdle :: sFetch :: sSettle :: Nil = Enum(3)
     val state  = RegInit(sIdle)
     val missPc = RegInit(0.U(cfg.pcBits.W))
+    val fillPc = RegInit(0.U(cfg.pcBits.W))   // the word the fill's burst brings next
     val g = io.mem
-    val fill = state === sFetch && g.ready
+    val fill = state === sFetch && (g.ready || g.rvalid)
     val lineHit =
-      if (cfg.icacheMetaInRam) icacheLinesRam(pc, inImem, fill, missPc)
-      else icacheLinesFlops(pc, inImem, fill, missPc)
+      if (cfg.icacheMetaInRam) icacheLinesRam(pc, inImem, fill, fillPc)
+      else icacheLinesFlops(pc, inImem, fill, fillPc)
     val hit = fetchRast || fetchSetup || lineHit
     io.ready := hit && state === sIdle
     io.filling := state === sFetch
@@ -113,26 +114,30 @@ class Fetch(cfg: BorgConfig) extends Module {
 
     when(state === sIdle && io.missOk && !hit) {
       missPc := pc
+      fillPc := pc
       state  := sFetch
       if (BorgDebug.trace) printf("[ICACHE] miss pc=%d\n", pc)
     }
+    // A miss brings the next words too, as one burst; a memory without bursts answers one.
     when(state === sFetch) {
       g.req  := true.B
       g.wr   := false.B
       g.addr := (io.codeBase + (missPc << 2))(GpuMemIO.AddrBits - 1, 0)
-      when(g.ready) {
+      g.rlen := Fetch.FillWords.U
+      when(fill) {
         fillWriteEn   := true.B
-        fillWriteIdx  := imemIndex(missPc)
+        fillWriteIdx  := imemIndex(fillPc)
         fillWriteData := g.data
-        state := sSettle
+        fillPc := fillPc + 1.U
       }
+      when(g.ready) { state := sSettle }
     }
     // IMEM returns the filled word one read later; hold issue for that cycle.
     when(state === sSettle) { state := sIdle }
   }
 
   /** Line state in flops, for a small IMEM. True if the line holds pc's word. */
-  private def icacheLinesFlops(pc: UInt, inImem: Bool, fill: Bool, missPc: UInt): Bool = {
+  private def icacheLinesFlops(pc: UInt, inImem: Bool, fill: Bool, fillPc: UInt): Bool = {
     val n       = cfg.maxInstructions
     val lb      = cfg.icacheLinesLog2
     val L       = 1 << lb
@@ -144,13 +149,13 @@ class Fetch(cfg: BorgConfig) extends Module {
     val hit = valid(imemIndex(pc)) && Mux(inImem, nearOk,
       isFar(line) && farTag(line) === pc(cfg.pcBits - 1, lb))
     when(fill) {
-      val l = missPc(lb - 1, 0)
-      valid(imemIndex(missPc)) := true.B
-      when(missPc < n.U) {
-        when(missPc < L.U) { isFar(l) := false.B }   // a near word (re)fetched
+      val l = fillPc(lb - 1, 0)
+      valid(imemIndex(fillPc)) := true.B
+      when(fillPc < n.U) {
+        when(fillPc < L.U) { isFar(l) := false.B }   // a near word (re)fetched
       }.otherwise {
         isFar(l)  := true.B
-        farTag(l) := missPc(cfg.pcBits - 1, lb)
+        farTag(l) := fillPc(cfg.pcBits - 1, lb)
       }
     }
     // A load in the same cycle as a flush wins.
@@ -167,7 +172,7 @@ class Fetch(cfg: BorgConfig) extends Module {
 
   /** Line state in a RAM, for a large IMEM. A line is valid only in the epoch it was written in, so
     * a flush bumps the epoch; a sweep rewrites every line after reset and when the epoch wraps. */
-  private def icacheLinesRam(pc: UInt, inImem: Bool, fill: Bool, missPc: UInt): Bool = {
+  private def icacheLinesRam(pc: UInt, inImem: Bool, fill: Bool, fillPc: UInt): Bool = {
     val n     = cfg.maxInstructions
     val lb    = cfg.icacheLinesLog2
     val lines = SyncReadMem(n, new ICacheLine(cfg.pcBits - lb))
@@ -187,12 +192,12 @@ class Fetch(cfg: BorgConfig) extends Module {
     val w = Wire(new ICacheLine(cfg.pcBits - lb))
     w.valid := true.B
     w.epoch := Mux(flush, epoch + 1.U, epoch)
-    w.far   := fill && !(missPc < n.U)
-    w.tag   := missPc(cfg.pcBits - 1, lb)
+    w.far   := fill && !(fillPc < n.U)
+    w.tag   := fillPc(cfg.pcBits - 1, lb)
     val step = sweeping && !fill && !extWriteEn
     when(step) { w.valid := sweepValid && !flush; w.far := false.B }
     when(fill || extWriteEn || step) {
-      lines.write(Mux(fill, imemIndex(missPc), Mux(extWriteEn, extWriteIdx, sweepIdx)), w)
+      lines.write(Mux(fill, imemIndex(fillPc), Mux(extWriteEn, extWriteIdx, sweepIdx)), w)
     }
     when(step) {
       sweepIdx := sweepIdx + 1.U
@@ -205,4 +210,9 @@ class Fetch(cfg: BorgConfig) extends Module {
     }
     hit
   }
+}
+
+object Fetch {
+  /** Words an I-cache miss reads, from the missed one on. */
+  val FillWords = 8
 }
