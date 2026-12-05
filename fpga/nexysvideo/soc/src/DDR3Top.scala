@@ -61,7 +61,7 @@ class DDR3Top extends RawModule {
     attach(ddr3_dqs_p, mig.ddr3_dqs_p)
     attach(ddr3_dqs_n, mig.ddr3_dqs_n)
 
-    withClockAndReset(clkGen.io.clk25, !clkGen.io.locked) {
+    withClockAndReset(clkGen.io.clkCore, !clkGen.io.locked) {
         val backend = Module(new MigBackend)
         val tester = Module(new DDR3Tester)
 

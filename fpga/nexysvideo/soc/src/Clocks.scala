@@ -6,16 +6,18 @@ import chisel3._
 class ClocksIO extends Bundle{
     val clk100 = Input(Clock())
     val rst = Input(Bool())
-    val clk25 = Output(Clock())
+    val clkCore = Output(Clock())
     val clk125 = Output(Clock())
     val clk200 = Output(Clock())
     val locked = Output(Bool())
 }
 
-class Clocks extends RawModule{
+/** clkCore = 1000 MHz / coreDivide (25 MHz by default), 125 and 200 MHz from the 100 MHz board
+  * clock. */
+class Clocks(coreDivide: Double = 40.0) extends RawModule{
     val io = IO(new ClocksIO)
 
-    val mmcm = Module(new MMCME2_BASE)
+    val mmcm = Module(new MMCME2_BASE(div0 = coreDivide))
     mmcm.CLKIN1 := io.clk100
     mmcm.RST := io.rst
     mmcm.PWRDWN := 0.B
@@ -23,7 +25,7 @@ class Clocks extends RawModule{
 
     val buf25 = Module(new BUFG)
     buf25.I := mmcm.CLKOUT0
-    io.clk25 := buf25.O
+    io.clkCore := buf25.O
 
     val buf125 = Module(new BUFG)
     buf125.I := mmcm.CLKOUT1

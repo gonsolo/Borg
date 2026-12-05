@@ -16,8 +16,8 @@ class IOBUF extends ExtModule {
 }
 
 /** The Nexys Video board as the tops share it: clocks, the DDR3 behind LiteDRAM, the FT2232H's
-  * synchronous FIFO (`rx`, `tx` to the 25 MHz side) and the HDMI scan-out, which reads first.
-  * A top drives `gpuMig` on `dram.user_clk`, the 25 MHz sides of `rx` and `tx`, and gives the host
+  * synchronous FIFO (`rx`, `tx` to the clkCore side) and the HDMI scan-out, which reads first.
+  * A top drives `gpuMig` on `dram.user_clk`, the clkCore sides of `rx` and `tx`, and gives the host
   * LiteDRAM's calibration registers through [[dramWindow]].
   */
 trait NexysBoard { self: RawModule =>
@@ -27,6 +27,9 @@ trait NexysBoard { self: RawModule =>
   /** The HDMI timing. 640x480 runs on clk125; the panel's 32.5 MHz gets
     * its own MMCM (five clocks a pixel). */
   def videoMode: VideoMode = VideoMode.Vga640
+  /** clkCore, Borg's and the link's clock: 25 MHz, or a divisor of 1000 MHz for 650/coreMHz to be
+    * a multiple of 1/8 (the panel's MMCM). */
+  def coreMHz: Double = 25.0
 
   val clk        = IO(Input(Clock()))
   val cpu_resetn = IO(Input(Bool()))
@@ -61,7 +64,7 @@ trait NexysBoard { self: RawModule =>
   val ddram_dm      = IO(Output(UInt(2.W)))
   val ddram_odt     = IO(Output(Bool()))
 
-  val clkGen = Module(new Clocks)
+  val clkGen = Module(new Clocks(1000.0 / coreMHz))
   clkGen.io.clk100 := clk
   clkGen.io.rst    := !cpu_resetn
   val locked = clkGen.io.locked
@@ -110,7 +113,7 @@ trait NexysBoard { self: RawModule =>
   usbMmcm.CLKIN1 := prog_clko
   // An MMCM relocks only through a reset once its input is back:
   // pulse one every 3.3 ms while unlocked.
-  val usbRetry = withClockAndReset(clkGen.io.clk25, !locked) {
+  val usbRetry = withClockAndReset(clkGen.io.clkCore, !locked) {
     val n = RegInit(0.U(16.W))
     n := Mux(RegNext(RegNext(usbMmcm.LOCKED)), 0.U, n + 1.U)
     n.andR
@@ -159,10 +162,11 @@ trait NexysBoard { self: RawModule =>
     require(videoMode == VideoMode.Panel800)
     // 650 MHz VCO
     val pixMmcm =
-      Module(new MMCME2_BASE(inPeriod = 40.0, mult = 26.0, div0 = 4.0, div1 = 26, div2 = 26))
+      Module(new MMCME2_BASE(inPeriod = 1000.0 / coreMHz, mult = 650.0 / coreMHz, div0 = 4.0,
+        div1 = 26, div2 = 26))
     val pixFb   = Module(new BUFG)
     val pixBuf  = Module(new BUFG)
-    pixMmcm.CLKIN1  := clkGen.io.clk25
+    pixMmcm.CLKIN1  := clkGen.io.clkCore
     pixMmcm.RST     := !locked
     pixMmcm.PWRDWN  := false.B
     pixFb.I         := pixMmcm.CLKFBOUT

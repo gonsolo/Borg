@@ -30,20 +30,20 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
   def gpuWindow = 0x10000000L
   override def scanoutDesc: Long = gpuWindow + 0x8000000L
 
-  val boardReset = resetIn(clkGen.io.clk25, !locked)
-  val linkReset  = resetIn(clkGen.io.clk25, !locked || usbLost)
-  val run = withClockAndReset(clkGen.io.clk25, boardReset) { RegInit(false.B) }
+  val boardReset = resetIn(clkGen.io.clkCore, !locked)
+  val linkReset  = resetIn(clkGen.io.clkCore, !locked || usbLost)
+  val run = withClockAndReset(clkGen.io.clkCore, boardReset) { RegInit(false.B) }
 
-  def soc_clk   = clkGen.io.clk25
+  def soc_clk   = clkGen.io.clkCore
   def soc_rst_n = run
-  lazy val soc_rst_reg_n: Bool = withClockAndReset(clkGen.io.clk25, boardReset) {
+  lazy val soc_rst_reg_n: Bool = withClockAndReset(clkGen.io.clkCore, boardReset) {
     RegNext(run, false.B) }
-  lazy val soc_ui_in: UInt = withClockAndReset(clkGen.io.clk25, boardReset) {
+  lazy val soc_ui_in: UInt = withClockAndReset(clkGen.io.clkCore, boardReset) {
     Cat(ShiftRegister(uart_tx_in, 2, true.B, true.B), 0.U(7.W))
   }
 
   // Hutt's caches and Borg each on the memory port; MemoryController keeps only the MMIO decode.
-  lazy val cpuPort = withClockAndReset(clkGen.io.clk25, !soc_rst_reg_n) {
+  lazy val cpuPort = withClockAndReset(clkGen.io.clkCore, !soc_rst_reg_n) {
     Module(new HuttGpuMem(dataAddrBits, instrAddrBits, ramBase)) }
   override def wireGpuMem(): Unit = {
     mem.io.gpuMem.req   := false.B
@@ -60,7 +60,7 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
     mem.io.instr.resp.ready := false.B
     val mmio  = Wire(new HuttBus(dataAddrBits, 64))
     val toMem = isRam(data.req.bits.addr)
-    val route = withClockAndReset(clkGen.io.clk25, !soc_rst_reg_n) { RegInit(false.B) }
+    val route = withClockAndReset(clkGen.io.clkCore, !soc_rst_reg_n) { RegInit(false.B) }
     cpuPort.io.data.req.valid := data.req.valid && toMem
     cpuPort.io.data.req.bits  := data.req.bits
     mmio.req.valid := data.req.valid && !toMem
@@ -80,9 +80,9 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
   mem.io.backend.accept  := false.B
   mem.io.backend.dataOut := 0.U
 
-  rx.deqClock := clkGen.io.clk25; rx.deqReset := linkReset
-  tx.enqClock := clkGen.io.clk25; tx.enqReset := linkReset
-  withClockAndReset(clkGen.io.clk25, boardReset) {
+  rx.deqClock := clkGen.io.clkCore; rx.deqReset := linkReset
+  tx.enqClock := clkGen.io.clkCore; tx.enqReset := linkReset
+  withClockAndReset(clkGen.io.clkCore, boardReset) {
     val arb = Module(new GpuMemArbiter(3))
     arb.io.in(0) <> cpuPort.io.mem
     arb.io.in(1) <> borg.io.gpuMem

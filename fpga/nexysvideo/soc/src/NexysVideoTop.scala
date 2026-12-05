@@ -81,7 +81,7 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
     clkGen.io.clk100 := clk
     clkGen.io.rst := !cpu_resetn
 
-    val sysClock  = clkGen.io.clk25 // SoC clock: CPU, memory, bootloader
+    val sysClock  = clkGen.io.clkCore // SoC clock: CPU, memory, bootloader
     val pllLocked = clkGen.io.locked
     val pllRst    = !pllLocked
 

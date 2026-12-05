@@ -15,11 +15,11 @@ import soc.{Emit, GpuMemArbiter, GpuMemMig, HostLink, HuttBusSplit}
   */
 class NexysLinkTop extends RawModule with NexysBoard {
   override def videoMode = soc.VideoMode.Panel800
-  val borgReset = resetIn(clkGen.io.clk25, !locked || usbLost)
+  val borgReset = resetIn(clkGen.io.clkCore, !locked || usbLost)
 
-  rx.deqClock := clkGen.io.clk25; rx.deqReset := borgReset
-  tx.enqClock := clkGen.io.clk25; tx.enqReset := borgReset
-  withClockAndReset(clkGen.io.clk25, borgReset) {
+  rx.deqClock := clkGen.io.clkCore; rx.deqReset := borgReset
+  tx.enqClock := clkGen.io.clkCore; tx.enqReset := borgReset
+  withClockAndReset(clkGen.io.clkCore, borgReset) {
     val b    = Module(new Borg(BorgConfig.Default))
     val link = Module(new HostLink(11))
     val arb  = Module(new GpuMemArbiter(2))

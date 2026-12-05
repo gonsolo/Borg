@@ -12,11 +12,11 @@ import soc.{Emit, GpuMemMig, HostLink, HuttBusSplit}
   * place-and-route tools. Borg's register offsets read 0; the host calibrates and tests the memory.
   */
 class NexysDramTop extends RawModule with NexysBoard {
-  val linkReset = resetIn(clkGen.io.clk25, !locked || usbLost)
+  val linkReset = resetIn(clkGen.io.clkCore, !locked || usbLost)
 
-  rx.deqClock := clkGen.io.clk25; rx.deqReset := linkReset
-  tx.enqClock := clkGen.io.clk25; tx.enqReset := linkReset
-  withClockAndReset(clkGen.io.clk25, linkReset) {
+  rx.deqClock := clkGen.io.clkCore; rx.deqReset := linkReset
+  tx.enqClock := clkGen.io.clkCore; tx.enqReset := linkReset
+  withClockAndReset(clkGen.io.clkCore, linkReset) {
     val link  = Module(new HostLink(11))
     val split = Module(new HuttBusSplit(11, 10))
     split.io.in <> link.io.mmio
