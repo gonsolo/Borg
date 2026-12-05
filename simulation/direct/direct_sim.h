@@ -177,6 +177,7 @@ public:
         gdata = r32(gaddr);
         if (trace_lo <= gaddr && gaddr < trace_hi)
           fprintf(stderr, "[mem] rd %07x = %08x\n", gaddr, gdata);
+        grem = v.gpu_rlen > 1 ? v.gpu_rlen - 1 : 0;   // a burst's words after this one
         gdelay = read_latency + extra(); gread = true; gstate = DELAY;
       }
       break;
@@ -188,9 +189,9 @@ public:
       break;
     case DELAY:
       if (gdelay-- == 0) {
-        v.gpu_ready = 1;
         if (gread) v.gpu_data = gdata;
-        gstate = IDLE;
+        if (gread && grem) { v.gpu_rvalid = 1; gaddr += 4; gdata = r32(gaddr); grem--; gdelay = 0; }
+        else { v.gpu_ready = 1; gstate = IDLE; }
       }
       break;
     }
