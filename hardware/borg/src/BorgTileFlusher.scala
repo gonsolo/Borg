@@ -152,14 +152,13 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
 
   /** Stage one pixel, as UNORM8 channels, for tile entry `idx`, little-endian in Vulkan byte order.
     * A wide tile is staged 8 pixels at a time, so only idx(2, 0) picks its slot pair; RAW8 packs
-    * two pixels per halfword. */
-  def stagePixel(idx: UInt, r8: UInt, g8: UInt, b8: UInt, a8: UInt, ext: UInt): Unit = {
+    * two pixels per halfword. RAW64's word 1 (`ext`) may be staged on its own, earlier. */
+  def stagePixel(idx: UInt, r8: UInt, g8: UInt, b8: UInt, a8: UInt, ext: Option[UInt]): Unit = {
     when(fmt64) {
       val slot = Cat(idx(1, 0), 0.U(2.W))
       rgbVec(slot)       := Cat(g8, r8)            // word 0, bytes 1:0
       rgbVec(slot | 1.U) := Cat(a8, b8)            // word 0, bytes 3:2
-      rgbVec(slot | 2.U) := ext(15, 0)             // word 1
-      rgbVec(slot | 3.U) := ext(31, 16)
+      ext.foreach(stageExt(idx, _))
     }.elsewhen(wide) {
       val bgra = formatReg === FlushFormat.BGRA8.U
       val slot = Cat(idx(2, 0), 0.U(1.W))
@@ -174,130 +173,132 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
       rgbVec(idx) := Cat(r8(7, 3), g8(7, 2), b8(7, 3))
     }
   }
+  def stageExt(idx: UInt, ext: UInt): Unit = when(fmt64) {
+    val slot = Cat(idx(1, 0), 0.U(2.W))
+    rgbVec(slot | 2.U) := ext(15, 0)             // word 1
+    rgbVec(slot | 3.U) := ext(31, 16)
+  }
 
-  // A read issued this cycle returns data 3 cycles later, at v3.
+  // A read issued this cycle returns data 3 cycles later, at v3, with the entry it read.
   val issueValid = WireDefault(false.B)
   val v1 = RegNext(issueValid, false.B)
   val v2 = RegNext(v1, false.B)
   val v3 = RegNext(v2, false.B)
+  val idx3 = ShiftRegister(issueIdx, 3)
 
-  // The MSAA resolve must drain before the next read issues.
-  val issueGate = WireDefault(true.B)
-
-  // Stencil rides the colour read; capIdx still names that entry at vCap on both paths.
-  // The single-sample path captures two cycles after v3, behind the sRGB encoder's tables.
-  val capLat = if (samples == 1) 2 else 0
-  def late[T <: Data](x: T): T = ShiftRegister(x, capLat)
-  val vCap = ShiftRegister(v3, capLat, false.B, true.B)
-  sVec.foreach { v =>
-    val s = late(io.stencil.get(Mux(msReg, sampleIdx, 0.U)))
-    when(vCap) { v(capIdx(3, 0)) := s }
-  }
+  // A dropped read: issue again from this entry.
+  val rewind   = WireDefault(false.B)
+  val rewindTo = WireDefault(0.U(5.W))
 
   def afterDepth: UInt =
     if (hasStencil) Mux(io.stencilEn.get, sBurstS, sNextSample) else sNextSample
 
   if (samples == 1) {
+    // The sRGB encoder's tables put the capture two cycles after v3.
+    def late[T <: Data](x: T): T = ShiftRegister(x, 2)
+    val vCap = ShiftRegister(v3, 2, false.B, true.B)
     val e = io.read.data(0)
     def enc(h: UInt): UInt =
       Mux(srgbReg, SrgbCodec.encode(h, piped = true), fp16ToUnorm(late(h), 8))
     val (r8, g8, b8) = (enc(e.r), enc(e.g), enc(e.b))
     val (a8, ext, z) = (late(alphaOf(0)), late(io.ext.map(_(0)).getOrElse(0.U(32.W))), late(e.z))
+    sVec.foreach(v => when(vCap) { v(capIdx(3, 0)) := late(io.stencil.get(0)) })
     when(vCap) {
-      stagePixel(capIdx(3, 0), r8, g8, b8, a8, ext)
+      stagePixel(capIdx(3, 0), r8, g8, b8, a8, Some(ext))
       zVec.foreach(_(capIdx(3, 0)) := z)
       capIdx := capIdx + 1.U
     }
   } else {
-    // MSAA resolve, one sample per cycle through one shared converter per channel, averaged in the
-    // UNORM integer domain. The resolve outlasts the 3-cycle read latency, so pipelineBusy holds
-    // the next read until the pixel is staged.
+    // MSAA resolve, averaged in the UNORM integer domain through one shared converter per channel:
+    // accumulate (one cycle per sample), average (linear for sRGB), encode, stage, one pixel per
+    // stage. A pixel whose samples are all equal, or a stored sample, takes one cycle to
+    // accumulate, so such tiles stream at a pixel per cycle. Reads are issued ahead; one that
+    // arrives while a pixel still accumulates is dropped and issued again.
     val sampleBits = log2Ceil(samples)
     val accBits    = 16 + sampleBits         // UNORM8 << 8, or an sRGB attachment's linear UNORM16
+    val sel = Mux(msReg, sampleIdx, 0.U)
 
-    val pipelineBusy   = RegInit(false.B)
-    val resolveBusy    = RegInit(false.B)
-    val resolveSample  = RegInit(0.U(sampleBits.W))
+    val nextAcc  = RegInit(0.U(5.W))         // the next entry to take in
+    val aValid   = RegInit(false.B)
+    val aOne     = Reg(Bool())               // one sample's term stands for all
+    val aSample  = RegInit(0.U(sampleBits.W))
+    val aEntry   = Reg(UInt(5.W))
     val pendingSamples = Reg(Vec(samples, new ColorZ(dataBits, zBits)))
     val pendingAlpha   = io.alpha.map(_ => Reg(Vec(samples, UInt(8.W))))
-    // RAW64's word 1: raw formats are never averaged, so only the stored sample is kept.
-    val pendingExt     = io.ext.map(_ => Reg(UInt(32.W)))
-    val accR = RegInit(0.U(accBits.W))
-    val accG = RegInit(0.U(accBits.W))
-    val accB = RegInit(0.U(accBits.W))
-    val accA = io.alpha.map(_ => RegInit(0.U(accBits.W)))
+    val acc = Reg(Vec(4, UInt(accBits.W)))   // r, g, b, a
+    val aLast = aValid && (aOne || aSample === (samples - 1).U)
+    val aFree = !aValid || aLast
 
-    issueGate := !pipelineBusy
-    when(issueValid) { pipelineBusy := true.B }
-    when(state === sIdle && io.start) {
-      pipelineBusy := false.B
-      resolveBusy  := false.B
-    }
-
-    when(v3) {
-      pendingSamples := io.read.data
+    val d = io.read.data
+    def alphaIn(s: Int): UInt = io.alpha.map(_(s)).getOrElse(0.U)
+    val same = (1 until samples).map(s => d(s).r === d(0).r && d(s).g === d(0).g &&
+      d(s).b === d(0).b && alphaIn(s) === alphaIn(0)).reduce(_ && _)
+    val arrive  = v3 && idx3 === nextAcc
+    val capture = arrive && aFree
+    sVec.foreach(v => when(capture) { v(idx3(3, 0)) := io.stencil.get(sel) })
+    when(capture) {
+      pendingSamples := d
       pendingAlpha.foreach(_ := io.alpha.get)
-      pendingExt.foreach(_ := io.ext.get(Mux(msReg, sampleIdx, 0.U)))
-      resolveBusy    := true.B
-      resolveSample  := 0.U
-      accR := 0.U
-      accG := 0.U
-      accB := 0.U
-      accA.foreach(_ := 0.U)
+      aValid  := true.B
+      aOne    := msReg || same
+      aSample := 0.U
+      aEntry  := idx3
+      acc.foreach(_ := 0.U)
+      nextAcc := nextAcc + 1.U
+      zVec.foreach(_(idx3(3, 0)) := d(sel).z)
+      io.ext.foreach(x => stageExt(idx3(3, 0), x(sel)))
+    }.elsewhen(aLast) { aValid := false.B }
+    when(aValid && !aLast) { aSample := aSample + 1.U }
+
+    // An sRGB attachment averages in linear (16 bits) and encodes the result.
+    val s = pendingSamples(Mux(msReg || aOne, sel, aSample))
+    def term(h: UInt): UInt =
+      Mux(srgbReg, DepthQuantize.quantize16(h), Cat(fp16ToUnorm(h, 8), 0.U(8.W)))
+    val terms = Seq(term(s.r), term(s.g), term(s.b),
+      Cat(pendingAlpha.map(_(Mux(msReg || aOne, sel, aSample))).getOrElse(0.U(8.W)), 0.U(8.W)))
+    // A resolved pixel of equal samples: its one term counted for every sample.
+    val sums = VecInit(acc.zip(terms).map { case (a, t) =>
+      Mux(aOne && !msReg, (t << sampleBits)(accBits - 1, 0), a + t) })
+    when(aValid && !aLast) { acc := sums }
+
+    // Average, then encode, then stage.
+    val bValid = RegNext(aLast, false.B)
+    val bEntry = RegEnable(aEntry, aLast)
+    val bSum   = RegEnable(sums, aLast)
+    val bH     = RegEnable(VecInit(s.r, s.g, s.b), aLast)
+    val cValid = RegNext(bValid, false.B)
+    val cEntry = RegEnable(bEntry, bValid)
+    val lin    = Reg(Vec(3, UInt(16.W)))  // an sRGB attachment's linear r, g, b
+    val conv   = Reg(Vec(4, UInt(8.W)))   // r, g, b, a
+    val dValid = RegNext(cValid, false.B)
+    val dEntry = RegEnable(cEntry, cValid)
+    val dConv  = Reg(Vec(4, UInt(8.W)))
+    when(bValid) {
+      // Per sample the sum holds that one sample's term.
+      def pick(sum: UInt): UInt = Mux(msReg, sum, sum >> sampleBits)(15, 8)
+      def linear(sum: UInt, h: UInt): UInt = {
+        // rounded: samples * 65535 + half still fits
+        val avg = ((sum +& (1 << (sampleBits - 1)).U) >> sampleBits)(15, 0)
+        Mux(msReg, h, DepthQuantize.dequantize16(avg))
+      }
+      lin  := VecInit((0 until 3).map(i => linear(bSum(i), bH(i))))
+      conv := VecInit(pick(bSum(0)), pick(bSum(1)), pick(bSum(2)),
+                      io.alpha.map(_ => pick(bSum(3))).getOrElse(255.U(8.W)))
+    }
+    when(cValid) {
+      dConv := conv
+      when(srgbReg) { (0 until 3).foreach(i => dConv(i) := SrgbCodec.encode(lin(i))) }
+    }
+    when(dValid) {
+      stagePixel(dEntry(3, 0), dConv(0), dConv(1), dConv(2), dConv(3), None)
+      if (BorgDebug.trace) printf("[FLUSH] entry=%d resolved from %d samples\n",
+        dEntry, samples.U)
+      capIdx := capIdx + 1.U
     }
 
-    // The last sample is added like the others; then a cycle each to average (linear for sRGB),
-    // to encode and to stage.
-    val finish     = RegInit(false.B)
-    val linearised = RegInit(false.B)
-    val converted  = RegInit(false.B)
-    val lin        = Reg(Vec(3, UInt(16.W)))  // an sRGB attachment's linear r, g, b
-    val conv       = Reg(Vec(4, UInt(8.W)))   // r, g, b, a
-    when(v3 || (state === sIdle && io.start)) {
-      finish := false.B; linearised := false.B; converted := false.B }
-    when(resolveBusy) {
-      // Per sample (msReg): one sample, stored as is. Resolved: the average.
-      val s = pendingSamples(Mux(msReg, sampleIdx, resolveSample))
-      when(!finish) {
-        // An sRGB attachment averages in linear (16 bits) and encodes the result.
-        def term(h: UInt): UInt =
-          Mux(srgbReg, DepthQuantize.quantize16(h), Cat(fp16ToUnorm(h, 8), 0.U(8.W)))
-        accR := accR + term(s.r)
-        accG := accG + term(s.g)
-        accB := accB + term(s.b)
-        accA.foreach(a => a := a +
-                     Cat(pendingAlpha.get(Mux(msReg, sampleIdx, resolveSample)), 0.U(8.W)))
-        when(msReg || resolveSample === (samples - 1).U) { finish := true.B }
-          .otherwise { resolveSample := resolveSample + 1.U }
-      }.elsewhen(!linearised) {
-        // Per sample the accumulator holds that one sample's term.
-        def pick(sum: UInt): UInt = Mux(msReg, sum, sum >> sampleBits)(15, 8)
-        def linear(sum: UInt, h: UInt): UInt = {
-          // rounded: samples * 65535 + half still fits
-          val avg =
-            ((sum +& (if (sampleBits > 0) (1 << (sampleBits - 1)) else 0).U) >> sampleBits)(15, 0)
-          Mux(msReg, h, DepthQuantize.dequantize16(avg))
-        }
-        lin  := VecInit(linear(accR, s.r), linear(accG, s.g), linear(accB, s.b))
-        conv := VecInit(pick(accR), pick(accG), pick(accB), accA.map(pick).getOrElse(255.U(8.W)))
-        linearised := true.B
-      }.elsewhen(!converted) {
-        when(srgbReg) { (0 until 3).foreach(i => conv(i) := SrgbCodec.encode(lin(i))) }
-        converted := true.B
-      }.otherwise {
-        stagePixel(capIdx(3, 0), conv(0), conv(1), conv(2), conv(3),
-                   pendingExt.getOrElse(0.U(32.W)))
-        zVec.foreach(_(capIdx(3, 0)) := pendingSamples(Mux(msReg, sampleIdx, 0.U)).z)
-        if (BorgDebug.trace) printf("[FLUSH] entry=%d resolved from %d samples\n",
-          capIdx, samples.U)
-        capIdx       := capIdx + 1.U
-        finish       := false.B
-        linearised   := false.B
-        converted    := false.B
-        resolveBusy  := false.B
-        pipelineBusy := false.B
-      }
-    }
+    rewind   := state === sFill && arrive && !aFree
+    rewindTo := nextAcc
+    when(state === sIdle || state === sNextSample) { nextAcc := 0.U }
   }
 
   // Entries staged per burst: the whole tile, half for 4-byte formats, a quarter for RAW64.
@@ -328,7 +329,7 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
       }
     }
     is(sFill) {
-      when(issueIdx < fillEnd && issueGate) {
+      when(issueIdx < fillEnd) {
         readEnReg  := true.B
         readIdxReg := issueIdx(3, 0)
         issueValid := true.B
@@ -425,4 +426,6 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
       }
     }
   }
+  // After the switch: it wins over the fill's own step.
+  when(rewind) { issueIdx := rewindTo }
 }

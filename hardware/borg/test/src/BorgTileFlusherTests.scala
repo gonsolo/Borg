@@ -577,6 +577,64 @@ object BorgTileFlusherTests extends TestSuite {
                 "and provably different from sample-0 passthrough")
       }
     }
+
+    // Pixels whose samples are equal take one cycle each; mixed with averaged ones they still
+    // come out exact, and an all-equal tile streams at about a pixel per cycle.
+    def mixedResolve(differs: Int => Boolean): Int = {
+      var fillCycles = 0
+      simulate(new BorgTileFlusher(16, 4)) { dut =>
+        def sampR(e: Int, s: Int): Int = f16((e * 4 + (if (differs(e)) s else 1)) / 64.0f)
+        def sampG(e: Int, s: Int): Int = f16(0.25f * (if (differs(e)) s else 2))
+        def res(f: Int => Int, bits: Int): Int =
+          ((0 until 4).map(s => fp16ToUnorm(f(s), 8)).sum >> 2) >> (8 - bits)
+        def exp(e: Int): Int =
+          (res(sampR(e, _), 5) << 11) | (res(sampG(e, _), 6) << 5) | fp16ToUnorm(f16(0.5f), 5)
+        var pipe0: Option[Int] = None
+        var pipe1: Option[Int] = None
+        def step(): Unit = {
+          pipe1.foreach { i =>
+            for (s <- 0 until 4) {
+              dut.io.read.data(s).r.poke(sampR(i, s).U)
+              dut.io.read.data(s).g.poke(sampG(i, s).U)
+              dut.io.read.data(s).b.poke(f16(0.5f).U)
+              dut.io.read.data(s).z.poke(entZ(i).U)
+            }
+          }
+          val en = dut.io.read.en.peek().litToBoolean
+          pipe1 = pipe0
+          pipe0 = if (en) Some(dut.io.read.idx.peek().litValue.toInt) else None
+          dut.clock.step()
+        }
+        dut.reset.poke(true.B); step(); step()
+        dut.reset.poke(false.B)
+        dut.io.format.poke(FlushFormat.RGB565.U)
+        dut.io.gpuMem.ready.poke(false.B)
+        dut.io.gpuMem.waccept.poke(false.B)
+        dut.io.tileBase.poke(0x3000.U)
+        dut.io.start.poke(true.B); step()
+        dut.io.start.poke(false.B)
+        while (!dut.io.gpuMem.wr.peek().litToBoolean) {
+          step(); fillCycles += 1
+          Predef.assert(fillCycles < 500, "burst never started")
+        }
+        val got = (0 until 16).map { w =>
+          val v = dut.io.gpuMem.wdata.peek().litValue.toInt & 0xFFFF
+          dut.io.gpuMem.waccept.poke((w < 15).B); step()
+          v
+        }
+        for (e <- 0 until 16)
+          Predef.assert(got(e) == exp(e), f"entry $e: got 0x${got(e)}%x exp 0x${exp(e)}%x")
+      }
+      fillCycles
+    }
+    utest.test("msaa 4x: equal samples stream, mixed pixels resolve exactly") {
+      val fast  = mixedResolve(_ => false)
+      val mixed = mixedResolve(e => e % 3 == 0)
+      val slow  = mixedResolve(_ => true)
+      println(s"[flusher] 4x fill cycles: equal $fast, mixed $mixed, all differing $slow")
+      Predef.assert(fast < 30, s"equal samples took $fast cycles")
+      Predef.assert(fast < mixed && mixed < slow)
+    }
     // ── 32-bit colour formats (R8G8B8A8_UNORM / B8G8R8A8_UNORM) ─────────────
     // Both mandatory COLOR_ATTACHMENT formats. A tile is 64 bytes, written as
     // two 16-halfword bursts (pixels 0..7 at tileBase, 8..15 at tileBase+32),
