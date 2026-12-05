@@ -62,8 +62,9 @@ class BorgComputeSequencerIO(val cfg: BorgConfig) extends Bundle {
 
 /** vkCmdDispatch on the shader core: a workgroup runs as quads through the graphics
   * `coreTrigger`, one in each free quad slot. r30/r31 hold LocalInvocationIndex/ID, u29-u31 of
-  * page 0 hold WorkgroupID, and a partial last quad masks its missing lanes. A dispatch first
-  * copies slot 0's registers, where MMIO writes its presets, to the other slots.
+  * page 0 hold WorkgroupID, and a partial last quad masks its missing lanes. A dispatch of more
+  * than a quad per workgroup first copies slot 0's registers, where MMIO writes its presets, to
+  * the other slots.
   *
   * BARRIER: run every quad up to the barrier, then every quad again from its resume PC
   * (a new segment). Quads that disagree about the barrier set `barrierFault` and end the
@@ -194,8 +195,10 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Mod
         copyAt := 0.U
         val empty = io.mmio.groupsX === 0.U || io.mmio.groupsY === 0.U || io.mmio.groupsZ === 0.U ||
                     io.mmio.localX === 0.U || io.mmio.localY === 0.U || io.mmio.localCount === 0.U
+        // A workgroup of one quad runs in slot 0 alone.
         when(empty) { state := sDone }
-          .otherwise { if (S > 1) state := sCopy else beginSegment(io.mmio.pc) }
+          .elsewhen(io.mmio.localCount > N.U && (S > 1).B) { state := sCopy }
+          .otherwise { beginSegment(io.mmio.pc) }
       }
     }
 
