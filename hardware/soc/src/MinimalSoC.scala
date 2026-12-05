@@ -9,8 +9,8 @@ import hutt.{Hutt, HuttBus, HuttBusReq, HuttDataWidthAdapter, HuttInstrBus}
 import memory.MemoryController
 import borg.{Borg, BorgConfig}
 
-/** SoCLogic's address map with Hutt, memory, CLINT and the debug UART, and an
-  * optional Borg: fast builds for CPU, UART and HDMI bring-up. Unmapped user
+/** SoCLogic's address map with Hutt, memory, CLINT, a PLIC (Borg's interrupt) and the debug
+  * UART, and an optional Borg: fast builds for CPU, UART and HDMI bring-up. Unmapped user
   * peripherals read 0xFFFFFFFF. */
 trait MinimalSoCLogic { self: RawModule =>
   def CLOCK_MHZ: Int
@@ -46,6 +46,7 @@ trait MinimalSoCLogic { self: RawModule =>
   }
   lazy val borg = withClockAndReset(soc_clk, !soc_rst_reg_n) { Module(new Borg(borgCfg.get)) }
   lazy val clint = withClockAndReset(soc_clk, !soc_rst_reg_n) { Module(new Clint) }
+  lazy val plic = withClockAndReset(soc_clk, !soc_rst_reg_n) { Module(new Plic) }
   lazy val iCache = withClockAndReset(soc_clk, !soc_rst_reg_n) {
     Module(new hutt.InstrCache(instrAddrBits, 4096)) }
   lazy val dCache = withClockAndReset(soc_clk, !soc_rst_reg_n) {
@@ -95,6 +96,7 @@ trait MinimalSoCLogic { self: RawModule =>
 
     val isMem   = isRam(cpuAddr)
     val isClint = cpuAddr(27, 24) === 2.U   // 0x02000000-0x02FFFFFF
+    val isPlic  = cpuAddr(27, 24) === 0xC.U // 0x0C000000-0x0CFFFFFF
     val isSoc   = SoCDecode.socRegion.matches(cpuAddr)
     val isUser  = SoCDecode.userRegion.matches(cpuAddr)
     // Borg is user slot 3 (addr[11:10]); the others stay unmapped.
@@ -105,6 +107,10 @@ trait MinimalSoCLogic { self: RawModule =>
     clint.io.mmio.req.bits.write := cpuData.req.bits.write
     clint.io.mmio.req.bits.size  := cpuData.req.bits.size
     clint.io.mmio.req.bits.data  := cpuData.req.bits.data(31, 0)
+
+    plic.io.mmio.req.valid := cpuData.req.valid && isPlic
+    plic.io.mmio.req.bits  := clint.io.mmio.req.bits
+    plic.io.src := (if (borgCfg.isDefined) borg.io.irq else false.B)
 
     if (borgCfg.isDefined) {
       borg.io.mmio.req.valid      := cpuData.req.valid && isBorg
@@ -188,13 +194,15 @@ trait MinimalSoCLogic { self: RawModule =>
     val activeSoc   = withClockAndReset(soc_clk, !soc_rst_reg_n) { RegInit(false.B) }
     val activeClint = withClockAndReset(soc_clk, !soc_rst_reg_n) { RegInit(false.B) }
     val activeBorg  = withClockAndReset(soc_clk, !soc_rst_reg_n) { RegInit(false.B) }
-    val anyActive   = activeMem || activeSoc || activeClint || activeBorg
+    val activePlic  = withClockAndReset(soc_clk, !soc_rst_reg_n) { RegInit(false.B) }
+    val anyActive   = activeMem || activeSoc || activeClint || activeBorg || activePlic
     val borgReady   = if (borgCfg.isDefined) borg.io.mmio.req.ready else true.B
 
     // Unmapped accesses are answered as SoC reads of 0xFFFFFFFF.
     cpuData.req.ready := !anyActive && MuxCase(true.B, Seq(
       isMem   -> mem.io.cpuData.req.ready,
       isClint -> clint.io.mmio.req.ready,
+      isPlic  -> plic.io.mmio.req.ready,
       isBorg  -> borgReady,
       isSoc   -> true.B
     ))
@@ -204,38 +212,43 @@ trait MinimalSoCLogic { self: RawModule =>
         activeMem   := isMem
         activeClint := isClint
         activeBorg  := isBorg
-        activeSoc   := !isMem && !isClint && !isBorg
+        activePlic  := isPlic
+        activeSoc   := !isMem && !isClint && !isBorg && !isPlic
       }
       when(cpuData.resp.fire) {
         activeMem   := false.B
         activeSoc   := false.B
         activeClint := false.B
         activeBorg  := false.B
+        activePlic  := false.B
         socRespPending := false.B
       }
     }
 
     mem.io.cpuData.resp.ready := cpuData.resp.ready && activeMem
     clint.io.mmio.resp.ready  := cpuData.resp.ready && activeClint
+    plic.io.mmio.resp.ready   := cpuData.resp.ready && activePlic
     if (borgCfg.isDefined) borg.io.mmio.resp.ready := cpuData.resp.ready && activeBorg
 
     cpuData.resp.valid := MuxCase(false.B, Seq(
       activeMem   -> mem.io.cpuData.resp.valid,
       activeClint -> clint.io.mmio.resp.valid,
+      activePlic  -> plic.io.mmio.resp.valid,
       activeBorg  -> (if (borgCfg.isDefined) borg.io.mmio.resp.valid else false.B),
       activeSoc   -> socRespPending
     ))
     cpuData.resp.bits := MuxCase(0.U, Seq(
       activeMem   -> mem.io.cpuData.resp.bits,
       activeClint -> clint.io.mmio.resp.bits,
+      activePlic  -> plic.io.mmio.resp.bits,
       activeBorg  -> (if (borgCfg.isDefined) borg.io.mmio.resp.bits else 0.U),
       activeSoc   -> socRespData
     ))
 
     wireGpuMem()
 
-    cpu.io.interrupt := clint.io.timerIrq
-    cpu.io.extInterrupt := false.B
+    cpu.io.interrupt    := clint.io.timerIrq
+    cpu.io.extInterrupt := plic.io.irq
 
     // Bit 6: debug UART TX, the ULX3S top's ftdi_rxd.
     val uo_out_val = Cat(0.U(1.W), debug_uart_txd, 0.U(6.W))

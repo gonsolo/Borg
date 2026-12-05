@@ -131,5 +131,5 @@ the resolution.
 - CPU speed: the ULX3S runs took minutes with every load and store uncached; L3 is the answer.
 - Area: Borg `Default` plus RV64 Hutt is estimated at 85 to 90% of the LUTs; a second core needs
   the block RAM move first.
-- Interrupts: only the timer today; the UART, SD card and Ethernet need an interrupt controller
-  or polling drivers.
+- Interrupts: the timer, and a PLIC at `0x0C000000` with one source, Borg's command processor
+  (S-mode external interrupt); the UART, SD card and Ethernet would be further sources.

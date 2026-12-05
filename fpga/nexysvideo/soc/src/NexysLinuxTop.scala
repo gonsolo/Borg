@@ -86,9 +86,6 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
     val arb = Module(new GpuMemArbiter(3))
     arb.io.in(0) <> cpuPort.io.mem
     arb.io.in(1) <> borg.io.gpuMem
-    // The command processor's interrupt, for Hutt's external interrupt (not wired yet).
-    val borgIrq = WireDefault(borg.io.irq)
-    dontTouch(borgIrq)
     arb.io.in(1).addr := borg.io.gpuMem.addr + gpuWindow.U
 
     val link = withReset(linkReset) { Module(new HostLink(11)) }

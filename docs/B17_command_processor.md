@@ -114,7 +114,8 @@ The interrupt line is `IRQ_STATUS[1:0] & IRQ_MASK[1:0]` not zero, registered. Wh
   host reads `IRQ_STATUS` over the link.
 - Nexys Video link top: the host reads `IRQ_STATUS` through HostLink; `P` on it waits for the
   fence bit in hardware, one round trip per submit.
-- Nexys Video Linux top: the line `borgIrq`, for Hutt's external interrupt.
+- Nexys Video Linux top: source 1 of the PLIC at `0x0C000000`, Hutt's supervisor external
+  interrupt; the DRM driver's handler clears `IRQ_STATUS` and wakes the fence's waiters.
 - `direct_sim`: `V` addr val answers once the word at addr is at least val (as `WAIT_MEM` 2), for
   a fence word.
 
