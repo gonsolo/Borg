@@ -89,6 +89,7 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   g.data    := gdata
   g.ready   := false.B
   g.waccept := false.B
+  g.rvalid  := false.B
   switch(state) {
     is(sIdle) {
       when(g.wr) {

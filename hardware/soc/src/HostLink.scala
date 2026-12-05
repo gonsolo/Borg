@@ -128,6 +128,7 @@ class HostLink(mmioBits: Int = 10) extends Module {
   io.mem.req   := state === sRead
   io.mem.wr    := state === sBurst || state === sFill
   io.mem.wlen  := wlen
+  io.mem.rlen  := 0.U
   val wword = Mux(state === sFill, args(2), q.io.deq.bits)
   io.mem.wdata := Mux(half, wword(31, 16), wword(15, 0))
   q.io.enq.valid := state === sData && io.in.valid && nbyte === 3.U
@@ -298,9 +299,11 @@ class GpuMemArbiter(n: Int) extends Module {
   io.out.wr    := m.wr
   io.out.wdata := m.wdata
   io.out.wlen  := m.wlen
+  io.out.rlen  := m.rlen
   for ((s, i) <- io.in.zipWithIndex) {
     s.data    := io.out.data
     s.ready   := io.out.ready && cur === i.U
     s.waccept := io.out.waccept && cur === i.U
+    s.rvalid  := io.out.rvalid && cur === i.U
   }
 }

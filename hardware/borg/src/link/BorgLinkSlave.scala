@@ -197,6 +197,7 @@ class BorgLinkSlave(val p: LinkParams) extends Module {
   // Bursts only, as MemoryController: Borg routes `waccept` to the flusher unconditionally, so a
   // pulse during another unit's single-word write would advance the flusher's burst pointer.
   io.gpuMem.waccept := (vState === sVDrain) && (vWords > 1.U)
+  io.gpuMem.rvalid  := false.B
 
   // No falling-edge stage: CreditCounter already synchronizes upCred.
   val credit = Module(new CreditCounter(p.creditDepth))

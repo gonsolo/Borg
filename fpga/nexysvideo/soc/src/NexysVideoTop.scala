@@ -212,10 +212,12 @@ class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
         mem.io.gpuMem.wr := Mux(serveGpu, peripherals.io.gpuMem.wr,   false.B)
         mem.io.gpuMem.wdata := peripherals.io.gpuMem.wdata
         mem.io.gpuMem.wlen := Mux(serveGpu, peripherals.io.gpuMem.wlen, 1.U) // only Borg bursts
+        mem.io.gpuMem.rlen := Mux(serveGpu, peripherals.io.gpuMem.rlen, 0.U)
 
         peripherals.io.gpuMem.data := mem.io.gpuMem.data
         peripherals.io.gpuMem.ready := mem.io.gpuMem.ready && !scanoutOwns
         peripherals.io.gpuMem.waccept := mem.io.gpuMem.waccept && serveGpu
+        peripherals.io.gpuMem.rvalid := mem.io.gpuMem.rvalid && serveGpu
 
         scanout.io.gpuData := mem.io.gpuMem.data
         scanout.io.gpuReady := mem.io.gpuMem.ready && scanoutOwns

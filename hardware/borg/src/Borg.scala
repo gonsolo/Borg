@@ -380,6 +380,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       g.data    := io.gpuMem.data
       g.ready   := io.gpuMem.ready && !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
       g.waccept := false.B
+      g.rvalid  := false.B
       val coreOn = !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
       when(io.gpuMem.ready) { coreHolds := false.B }.elsewhen(coreOn && (g.req || g.wr)) {
         coreHolds := true.B }
@@ -389,17 +390,21 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
     core.io.root := rdlRegs.io.hw.root_addr
     io.gpuMem.wlen  := Mux(f.io.busy, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
+    io.gpuMem.rlen  := 0.U
     f.io.gpuMem.data  := io.gpuMem.data
     f.io.gpuMem.ready := io.gpuMem.ready && !dOn && f.io.busy
     // waccept is only high in the flusher's own burst; a f.io.busy guard would loop through
     // io_read_en, which arcilator mishandles.
     f.io.gpuMem.waccept := io.gpuMem.waccept
+    f.io.gpuMem.rvalid  := false.B
     d.io.gpuMem.data  := io.gpuMem.data
     d.io.gpuMem.ready := io.gpuMem.ready && dOn
     d.io.gpuMem.waccept := false.B
+    d.io.gpuMem.rvalid  := false.B
     ld.io.gpuMem.data  := io.gpuMem.data
     ld.io.gpuMem.ready := io.gpuMem.ready && ld.io.busy && !dOn && !f.io.busy
     ld.io.gpuMem.waccept := false.B
+    ld.io.gpuMem.rvalid  := false.B
 
     rast.io.fragPcReg      := rdlRegs.io.hw.frag_pc_frag_pc
     rast.io.depthCompareOp := rdlRegs.io.hw.depth_cfg_compare_op
@@ -1028,6 +1033,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     b.io.gpuMem.ready := io.gpuMem.ready && b.io.busy && !memDmaOn && !f.io.busy &&
       !ld.io.busy && memGeoOn
     b.io.gpuMem.waccept := false.B   // binner writes single words, never bursts
+    b.io.gpuMem.rvalid  := false.B
 
     s.io.store.ready := io.gpuMem.ready && s.io.store.active &&
                         !memDmaOn && !f.io.busy && !ld.io.busy && !b.io.busy && memGeoOn

@@ -8,7 +8,9 @@ import chisel3.util._
 
 /** The GPU's memory port, master side: hold [[req]] until [[ready]] pulses with the read [[data]]
   * or the write's completion. A write word is one halfword, wdata(15, 0): every memory behind the
-  * port stores halfwords, so Borg sends a 32-bit word as a two-beat burst, low half first.
+  * port stores halfwords, so Borg sends a 32-bit word as a two-beat burst, low half first. A read
+  * of [[rlen]] words returns them one a cycle at the earliest, each with [[rvalid]] and the last
+  * with [[ready]]; a slave without bursts answers the first word alone, with [[ready]].
   */
 class GpuMemIO extends Bundle {
   val addr  = Output(UInt(GpuMemIO.AddrBits.W))  // byte address
@@ -20,6 +22,8 @@ class GpuMemIO extends Bundle {
   // A burst of `wlen` words advances on each `waccept`; `ready` pulses once at its end.
   val wlen    = Output(UInt(7.W))   // burst word count (1..64)
   val waccept = Input(Bool())       // controller pulled the current word; present next
+  val rlen    = Output(UInt(5.W))   // read burst words (0 or 1: one)
+  val rvalid  = Input(Bool())       // a burst word before the last on `data`
 }
 
 object GpuMemIO {
@@ -36,12 +40,13 @@ object GpuMemIO {
     val grant = Mux((owner & want).orR, owner, PriorityEncoderOH(want))
     owner := Mux(port.ready, 0.U, grant)
     users.zip(grant.asBools).foreach { case (m, g) => m.data := port.data;
-      m.ready := port.ready && g; m.waccept := port.waccept && g }
+      m.ready := port.ready && g; m.waccept := port.waccept && g; m.rvalid := port.rvalid && g }
     def pick[T <: Data](f: GpuMemIO => T): T = Mux1H(grant, users.map(f))
     port.req   := pick(_.req)
     port.addr  := pick(_.addr)
     port.wr    := pick(_.wr)
     port.wdata := pick(_.wdata)
     port.wlen  := pick(_.wlen)
+    port.rlen  := pick(_.rlen)
   }
 }

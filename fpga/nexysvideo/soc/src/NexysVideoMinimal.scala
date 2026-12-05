@@ -183,6 +183,7 @@ class nexysvideo_minimal_top(val CLOCK_MHZ: Int = 25,
         mem.io.gpuMem.wr    := false.B // the scan-out only reads
         mem.io.gpuMem.wdata := 0.U
         mem.io.gpuMem.wlen  := 1.U
+        mem.io.gpuMem.rlen  := 0.U
         scanout.io.gpuData  := mem.io.gpuMem.data
         scanout.io.gpuReady := mem.io.gpuMem.ready
     }

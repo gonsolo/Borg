@@ -40,6 +40,7 @@ class BorgDMA(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.gpuMem.wr    := false.B
   io.gpuMem.wdata := 0.U
   io.gpuMem.wlen  := 1.U
+  io.gpuMem.rlen  := 0.U
 
   io.snoop.valid  := false.B
   io.snoop.bits   := 0.U

@@ -69,6 +69,7 @@ class GpuMemMig extends Module {
 
   g.ready   := false.B
   g.waccept := false.B
+  g.rvalid  := false.B
   g.data    := Mux(cross, Cat(line(15, 0), lo), (line >> Cat(addr(3, 1), 0.U(4.W)))(31, 0))
 
   switch(state) {

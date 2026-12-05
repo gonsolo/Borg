@@ -36,6 +36,7 @@ class GpuMemBackend extends Module {
   io.mem.req   := state === sRead || state === sMerge
   io.mem.wr    := state === sWrite
   io.mem.wlen  := len
+  io.mem.rlen  := 0.U
   io.mem.wdata := Mux(first, word, io.be.dataIn)
 
   switch(state) {

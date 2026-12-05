@@ -175,6 +175,7 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
   io.gpuMem.wr    := false.B
   io.gpuMem.wdata := 0.U
   io.gpuMem.wlen  := 1.U
+  io.gpuMem.rlen  := 0.U
 
   switch(state) {
 

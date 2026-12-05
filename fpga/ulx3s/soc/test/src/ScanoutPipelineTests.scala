@@ -69,6 +69,7 @@ class ScanoutPipelineHarness extends Module {
   mem.io.gpuMem.addr  := Mux(filling, io.gpuAddr, Mux(io.gpuReq, io.gpuAddr, scanout.io.gpuAddr))
   mem.io.gpuMem.wdata := io.gpuWdata
   mem.io.gpuMem.wlen  := 1.U
+  mem.io.gpuMem.rlen  := 0.U
 
   io.gpuReady := mem.io.gpuMem.ready
   io.gpuData  := mem.io.gpuMem.data

@@ -140,6 +140,7 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   io.gpuMem.wr    := false.B
   io.gpuMem.wdata := 0.U
   io.gpuMem.wlen  := 1.U
+  io.gpuMem.rlen  := 0.U
 
   readEnReg := false.B
 

@@ -121,9 +121,11 @@ class ulx3s_minimal_top(val CLOCK_MHZ: Int, override val xlen: Int = 32, scanout
     mem.io.gpuMem.wr     := Mux(serveGpu, borg.io.gpuMem.wr, false.B)
     mem.io.gpuMem.wdata  := borg.io.gpuMem.wdata
     mem.io.gpuMem.wlen   := Mux(serveGpu, borg.io.gpuMem.wlen, 1.U)
+    mem.io.gpuMem.rlen   := Mux(serveGpu, borg.io.gpuMem.rlen, 0.U)
     borg.io.gpuMem.data    := mem.io.gpuMem.data
     borg.io.gpuMem.ready   := mem.io.gpuMem.ready && !scanoutOwns
     borg.io.gpuMem.waccept := mem.io.gpuMem.waccept && serveGpu
+    borg.io.gpuMem.rvalid  := mem.io.gpuMem.rvalid && serveGpu
     scanout.io.gpuData  := mem.io.gpuMem.data
     scanout.io.gpuReady := mem.io.gpuMem.ready && scanoutOwns
   } else {
@@ -132,6 +134,7 @@ class ulx3s_minimal_top(val CLOCK_MHZ: Int, override val xlen: Int = 32, scanout
     mem.io.gpuMem.wr    := false.B
     mem.io.gpuMem.wdata := 0.U
     mem.io.gpuMem.wlen  := 1.U
+    mem.io.gpuMem.rlen  := 0.U
     scanout.io.gpuData  := mem.io.gpuMem.data
     scanout.io.gpuReady := mem.io.gpuMem.ready
   }

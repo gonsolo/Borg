@@ -62,6 +62,7 @@ class GpuMemTestHarness extends Module {
   mem.io.gpuMem.addr  := io.gpuAddr
   mem.io.gpuMem.wdata := io.gpuWdata
   mem.io.gpuMem.wlen  := io.gpuWlen
+  mem.io.gpuMem.rlen  := 0.U
   io.gpuReady         := mem.io.gpuMem.ready
   io.gpuWaccept       := mem.io.gpuMem.waccept
   io.gpuData          := mem.io.gpuMem.data

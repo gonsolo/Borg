@@ -34,6 +34,8 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   val gpu_wdata   = IO(Output(UInt(32.W)))
   val gpu_wlen    = IO(Output(UInt(7.W)))
   val gpu_waccept = IO(Input(Bool()))
+  val gpu_rlen    = IO(Output(UInt(5.W)))
+  val gpu_rvalid  = IO(Input(Bool()))
 
   // Borg's trace, for DIRECT_TIMELINE: IssueStatsIO packed (issued in bit 14 .. tex in 4..0).
   val trace_issue = IO(Output(UInt(15.W)))
@@ -78,4 +80,6 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   gpu_wdata := b.io.gpuMem.wdata
   gpu_wlen  := b.io.gpuMem.wlen
   b.io.gpuMem.waccept := gpu_waccept
+  gpu_rlen  := b.io.gpuMem.rlen
+  b.io.gpuMem.rvalid  := gpu_rvalid
 }

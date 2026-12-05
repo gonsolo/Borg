@@ -87,7 +87,7 @@ public:
     v.in_valid = 0; v.out_ready = 0;
 #else
     v.mmio_req_valid = 0; v.mmio_resp_ready = 1;
-    v.gpu_ready = 0; v.gpu_waccept = 0; v.gpu_data = 0;
+    v.gpu_ready = 0; v.gpu_waccept = 0; v.gpu_data = 0; v.gpu_rvalid = 0;
 #endif
     model.eval();
     for (int i = 0; i < 8; i++) edge();
@@ -160,6 +160,7 @@ public:
     // whoever changes an input afterwards (mmio()) evaluates before it reads an output.
     v.gpu_ready = 0;
     v.gpu_waccept = 0;
+    v.gpu_rvalid = 0;
     switch (gstate) {
     case IDLE:
       if (v.gpu_wr) {

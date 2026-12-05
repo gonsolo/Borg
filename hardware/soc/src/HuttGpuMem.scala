@@ -59,6 +59,7 @@ class HuttGpuMem(val addrWidth: Int, val instrWidth: Int, base: BigInt) extends 
                                       (state === sRead) -> (hwBase + (k << 2))))
   io.mem.wr    := state === sBurst
   io.mem.wlen  := beats
+  io.mem.rlen  := 0.U
   io.mem.wdata := Mux(whole, (wdata >> (beat << 4))(15, 0), hw(beat))
 
   switch(state) {

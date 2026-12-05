@@ -64,7 +64,7 @@ class Fetch(cfg: BorgConfig) extends Module {
         instructionMemory.read(imemIndex(nextPC))))
 
   io.mem.req := false.B; io.mem.addr := 0.U; io.mem.wr := false.B;
-  io.mem.wdata := 0.U; io.mem.wlen := 1.U
+  io.mem.wdata := 0.U; io.mem.wlen := 1.U; io.mem.rlen := 0.U
 
   // One write port for the cache fill and DMA/MMIO loads, which never run at the same time. A load
   // past IMEM is dropped: the cache fetches the rest of the program.

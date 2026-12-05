@@ -116,6 +116,7 @@ class MemoryController(gpuVramRegionBit: Boolean = true) extends Module {
   io.gpuMem.data  := gpuRespBits
   io.gpuMem.ready := (state === sRespond) && (rKind === rGpuRead || rKind === rGpuWrite)
   io.gpuMem.waccept := burst && io.backend.accept
+  io.gpuMem.rvalid  := false.B
 
   io.debug_state := state
   io.debug_hw0   := hw0Reg

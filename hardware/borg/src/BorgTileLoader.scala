@@ -105,6 +105,7 @@ class BorgTileLoader(val hasDepth: Boolean = true, val hasStencil: Boolean = tru
   io.gpuMem.wr    := false.B
   io.gpuMem.wdata := 0.U
   io.gpuMem.wlen  := 1.U
+  io.gpuMem.rlen  := 0.U
 
   def firstRead(e: UInt, a: TileLoadAspects): UInt =
     Mux(a.color, sReadC0,

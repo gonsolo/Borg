@@ -51,6 +51,7 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
     mem.io.gpuMem.addr  := 0.U
     mem.io.gpuMem.wdata := 0.U
     mem.io.gpuMem.wlen  := 1.U
+    mem.io.gpuMem.rlen  := 0.U
   }
   override def wireCpuMem(instr: HuttInstrBus, data: HuttBus): HuttBus = {
     cpuPort.io.instr <> instr

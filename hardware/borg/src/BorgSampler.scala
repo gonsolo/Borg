@@ -362,7 +362,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // The taps' fetches first, then the setup's descriptor and level reads.
   private val memT = Wire(new GpuMemIO); private val memS = Wire(new GpuMemIO)
   Seq(memT, memS).foreach {
-    m => m.req := false.B; m.addr := 0.U; m.wr := false.B; m.wdata := 0.U; m.wlen := 1.U }
+    m => m.req := false.B; m.addr := 0.U; m.wr := false.B; m.wdata := 0.U; m.wlen := 1.U
+      m.rlen := 0.U }
   GpuMemIO.arbitrate(Seq(memT, memS), io.gpuMem)
   private def read(m: GpuMemIO, a: UInt)(onData: UInt => Unit): Unit = {
     m.req := true.B; m.addr := a

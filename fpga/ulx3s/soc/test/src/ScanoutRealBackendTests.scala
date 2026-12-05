@@ -86,6 +86,7 @@ class ScanoutRealBackendHarness(fbW: Int = 8, fbH: Int = 8, clockMhz: Int = 25,
   mem.io.gpuMem.wr    := Mux(serveGpu, io.gwWr,     false.B)
   mem.io.gpuMem.wdata := io.gwData
   mem.io.gpuMem.wlen  := Mux(serveGpu, io.gwLen,    1.U)
+  mem.io.gpuMem.rlen  := 0.U
   scanout.io.gpuData  := mem.io.gpuMem.data
   scanout.io.gpuReady := mem.io.gpuMem.ready && scanoutOwns
   io.gwAccept := mem.io.gpuMem.waccept && serveGpu

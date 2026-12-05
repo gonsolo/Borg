@@ -103,6 +103,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   io.mem.wr    := false.B
   io.mem.wdata := 0.U
   io.mem.wlen  := 1.U
+  io.mem.rlen  := 0.U
   io.busy      := state =/= sIdle
   io.wbWant    := state === sWB || state === sAttrWB
 

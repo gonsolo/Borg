@@ -172,6 +172,7 @@ class BorgLinkMaster(val p: LinkParams) extends Module {
   io.gpuMem.wr    := (vState === sVIssue) && vWrite
   // LinkRx rejects wlenLog2 > maxBurstLog2, so vWords fits.
   io.gpuMem.wlen  := vWords(6, 0)
+  io.gpuMem.rlen  := 0.U
   io.gpuMem.wdata := vBuf(vCntIdx)
 
   val vCredRet = RegInit(false.B)
