@@ -91,9 +91,13 @@ convert: Vulkan writes their value as is.
   `ATT_CLEAR_W3_k`, raw.
 - **loadOp LOAD** reads the bytes back (`BorgTileLoader`). Bytes a narrow
   format lacks read as 0.
-- **4x MSAA**: RAW words are not averaged, so a 4x RAW attachment must be
-  stored per sample (`ATTACH_MS`) and resolved by the driver (a compute
-  pass), which Vulkan allows: a resolve is its own operation. With
+- **4x MSAA**: RAW words are not averaged in the tile, so a 4x RAW attachment
+  is stored per sample (`ATTACH_MS`). The flusher resolves on store: with
+  `ATT_RESOLVEk` set it writes attachment k's tile once more, resolved, at that
+  address, its bytes averaged as UNORM8 (the UNORM8 formats, R8 and R8G8 UNORM)
+  or, with bit 0 of the address, sample 0 (integer formats). `ATTACH_MS` bit 1
+  leaves out the per-sample colour (storeOp DONT_CARE). Other RAW formats are
+  resolved by the driver, which Vulkan allows: a resolve is its own operation. With
   `SAMPLE_MASK_CFG` bit 6 (one sample) there is nothing to resolve. On a
   multi-pass build `TLD` returns the pass's own sample, which is exact. A
   resident-sample build returns sample 0, which is approximate at edges:

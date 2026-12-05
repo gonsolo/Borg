@@ -876,10 +876,12 @@ object BorgTileFlusherTests extends TestSuite {
         }
       }
     }
-    utest.test("per-sample store writes every sample to its own region") {
-      // ATTACH_MS: a stored 4x attachment keeps every sample. Each sample gets
-      // its own colour/depth/stencil region, one tile size apart, holding
-      // that sample's value -- not the average, not sample 0.
+    // ATTACH_MS: a stored 4x attachment keeps every sample. Each sample gets its own
+    // colour/depth/stencil region, one tile size apart, holding that sample's value -- not the
+    // average, not sample 0. With a resolve address the tile follows resolved (UNORM8 averaged,
+    // with bit 0 sample 0); resolve-only leaves out the per-sample colour.
+    def perSample(resolve: Int = 0, only: Boolean = false,
+                  format: Int = FlushFormat.RGB565): Unit = {
       simulate(new BorgTileFlusher(16, 4, hasDepthFlush = true, hasStencil = true)) { dut =>
         def cr(e: Int, smp: Int): Int = f16((e + 16 * smp) / 64.0f)
         def cz(e: Int, smp: Int): Int = f16((e + 16 * smp + 1) / 128.0f)
@@ -904,12 +906,13 @@ object BorgTileFlusherTests extends TestSuite {
         }
         dut.reset.poke(true.B); step(4)
         dut.reset.poke(false.B)
-        dut.io.format.poke(FlushFormat.RGB565.U)
+        dut.io.format.poke(format.U)
         dut.io.start.poke(false.B)
         dut.io.tileBase.poke(0x2000.U)
         dut.io.depthBase.get.poke(0x9000.U); dut.io.depthEn.get.poke(true.B)
         dut.io.stencilBase.get.poke(0xA000.U); dut.io.stencilEn.get.poke(true.B)
         dut.io.msStore.get.poke(true.B)
+        dut.io.resolveBase.get.poke(resolve.U); dut.io.resolveOnly.get.poke(only.B)
         dut.io.gpuMem.ready.poke(false.B); dut.io.gpuMem.waccept.poke(false.B)
         dut.io.gpuMem.data.poke(0.U)
         step(2)
@@ -932,14 +935,30 @@ object BorgTileFlusherTests extends TestSuite {
           step()
         }
         val smps = 0 until 4
-        println(f"[flusher] per-sample store, samples ${smps.mkString(",")}: bursts " +
-          bursts.map(b => f"0x${b._1}%x").mkString(" "))
+        val raw = format == FlushFormat.RAW8
+        val tile = if (raw) 16 else 32
+        println(f"[flusher] per-sample store, resolve 0x$resolve%x only $only format $format: " +
+          "bursts " + bursts.map(b => f"0x${b._1}%x").mkString(" "))
+        val colourAt = (sm: Int) => if (only && resolve != 0) Seq() else Seq(0x2000 + tile * sm)
         Predef.assert(bursts.map(_._1) ==
-          smps.flatMap(sm => Seq(0x2000 + 32 * sm, 0x9000 + 32 * sm, 0xA000 + 16 * sm)))
-        for ((sm, k) <- smps.zipWithIndex) {
-          val (colour, depth, sten) = (bursts(3 * k)._2, bursts(3 * k + 1)._2, bursts(3 * k + 2)._2)
+          smps.flatMap(sm => colourAt(sm) ++ Seq(0x9000 + 32 * sm, 0xA000 + 16 * sm)) ++
+            (if (resolve != 0) Seq(resolve & ~1) else Seq()))
+        val n = colourAt(0).size + 2
+        if (resolve != 0) {
+          val res = bursts.last._2
           for (e <- 0 until 16) {
-            Predef.assert((colour(e) >> 11) == fp16ToUnorm(cr(e, sm), 5),
+            val u8 = smps.map(sm => fp16ToUnorm(cr(e, sm), 8))
+            val got = if (raw) res(e / 2) >> (8 * (e % 2)) & 0xFF else res(e) >> 11
+            val exp = if ((resolve & 1) != 0) u8(0) else if (raw) u8.sum / 4
+                      else (u8.sum / 4) >> 3
+            Predef.assert(got == exp, s"resolved entry $e: $got != $exp")
+          }
+        }
+        for ((sm, k) <- smps.zipWithIndex) {
+          val (colour, depth, sten) = (bursts(n * k)._2, bursts(n * k + n - 2)._2,
+                                       bursts(n * k + n - 1)._2)
+          for (e <- 0 until 16) {
+            Predef.assert(n == 2 || raw || (colour(e) >> 11) == fp16ToUnorm(cr(e, sm), 5),
                           s"sample $sm entry $e colour")
             // cz = k/128 is exact in FP16 and quantize16 is round(z * 65536): k * 512.
             Predef.assert(depth(e) == (e + 16 * sm + 1) * 512,
@@ -949,6 +968,17 @@ object BorgTileFlusherTests extends TestSuite {
           }
         }
       }
+    }
+    utest.test("per-sample store writes every sample to its own region") { perSample() }
+    utest.test("per-sample store, then the tile resolved at the resolve address") {
+      perSample(0xC000)
+    }
+    utest.test("resolve only: depth and stencil per sample, colour only resolved") {
+      perSample(0xC000, only = true)
+    }
+    utest.test("a RAW attachment resolves its bytes averaged, or to sample 0") {
+      perSample(0xC000, format = FlushFormat.RAW8)
+      perSample(0xC001, format = FlushFormat.RAW8)
     }
   }
 }

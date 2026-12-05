@@ -346,35 +346,6 @@ reg cmd_enqueue_reg_t {
 
 // tex_uv_reg_t removed: hardware now uses rasterizer UV snoop; firmware never writes this register.
 
-// --- Multi-texture binding: per-slot DRAM base address ---
-//
-// FTEX's rs3 operand (see hardware/borg/src/Instructions.scala's
-// FUNCT2_FTEX) selects which of these the hardware reads for a given
-// sample. Only the base address was per-slot.
-//
-// Four SEPARATE registers, deliberately not a SystemRDL array: an array
-// this small still gets PeakRDL-chisel's generic array backing (a
-// SyncReadMem with a 1-cycle-latency read port), which is the wrong
-// timing for a value that must be valid combinationally alongside FTEX's
-// texU/texV in the same cycle -- the same reason ls_base and every other
-// small always-on register in this file is its own named reg, not a[1].
-reg tex_base_addr_reg_t {
-    name = "Texture Base Address (per binding slot)";
-    desc = "Same encoding as the retired TEX_CONFIG.base_addr: a 16-bit
-            word index (×8 for byte offset, matching the 8-byte-per-texel
-            layout). Which slot's register is read is selected in hardware
-            by FTEX's rs3 operand.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 15:0: DRAM base address of this slot's texture (16-bit word index).";
-    } base_addr[16] = 0;
-
-    field {
-        sw = rw; hw = na;
-    } RSVD[16] = 0;
-};
-
 // --- Colour attachment format written by the tile flusher ---
 // RGB565 alone cannot be every colour attachment: R8G8B8A8_UNORM and
 // B8G8R8A8_UNORM are mandatory COLOR_ATTACHMENT formats, and the swapchain
@@ -528,9 +499,11 @@ reg clear_depth_reg_t {
 // attachment): that path averages on chip.
 reg attach_ms_reg_t {
     name = "Per-Sample Attachments";
-    desc = "nogen. Bit 0: store and load multisampled attachments per sample.";
+    desc = "nogen. Bit 0: store and load multisampled attachments per sample. Bit 1: an
+            attachment with a resolve address (ATT_RESOLVEk) stores only its resolve.";
     field { sw = rw; hw = r; desc = "Per-sample store/load."; } per_sample[1] = 0;
-    field { sw = rw; hw = na; } RSVD[31] = 0;
+    field { sw = rw; hw = r; desc = "Resolve only."; } resolve_only[1] = 0;
+    field { sw = rw; hw = na; } RSVD[30] = 0;
 };
 
 // --- Draw front end (docs/B1_geometry_front_end.md) --------------------
@@ -1468,11 +1441,17 @@ addrmap borg_gpu {
     compute_local_reg_t compute_local;
     compute_local->nogen = true;
 
-    // ---- Multi-texture binding: 4 base-address slots, FTEX rs3-selected ----
-    tex_base_addr_reg_t tex_base_addr0;
-    tex_base_addr_reg_t tex_base_addr1;
-    tex_base_addr_reg_t tex_base_addr2;
-    tex_base_addr_reg_t tex_base_addr3;
+    // ---- Resolve on store (the retired FTEX slots' words): with ATTACH_MS, the flusher also
+    //      stores each tile of colour attachment k resolved at ATT_RESOLVEk, its bytes averaged
+    //      as UNORM8 or, with bit 0, sample 0 (integer formats); 0 = none. ----
+    draw_word_reg_t att_resolve0;
+    att_resolve0->nogen = true;
+    draw_word_reg_t att_resolve1;
+    att_resolve1->nogen = true;
+    draw_word_reg_t att_resolve2;
+    att_resolve2->nogen = true;
+    draw_word_reg_t att_resolve3;
+    att_resolve3->nogen = true;
 
     // ---- Colour attachment format (RGB565 / RGBA8 / BGRA8) ----
     flush_format_reg_t flush_format;

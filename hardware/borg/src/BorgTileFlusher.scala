@@ -9,8 +9,9 @@ import chisel3.util._
 /** Colour attachment formats the flusher can write (FLUSH_FORMAT.format).
   *
   * The first three are UNORM8, blended by BorgBlend and resolved by averaging. RAW formats hold
-  * the shader's out_c0 word as bytes (byte k in channel k), never blended or resolved in hardware:
-  * the shader blends through TLD and a 4x RAW attachment is stored per sample. */
+  * the shader's out_c0 word as bytes (byte k in channel k), never blended or averaged in hardware:
+  * the shader blends through TLD and a 4x RAW attachment is stored per sample. Its resolve averages
+  * the bytes as UNORM8 or takes sample 0. */
 object FlushFormat {
   val RGB565 = 0   // VK_FORMAT_R5G6B5_UNORM_PACK16: 2 bytes/pixel, 32 bytes/tile
   val RGBA8  = 1   // VK_FORMAT_R8G8B8A8_UNORM:      4 bytes/pixel, 64 bytes/tile
@@ -72,6 +73,10 @@ class BorgTileFlusherIO(val dataBits: Int = 16, val samples: Int = 1,
 
   // ATTACH_MS: store every sample instead of resolving, each `sample x tile size` past its base.
   val msStore  = if (samples > 1) Some(Input(Bool())) else None
+  // With msStore: the tile resolved once more to this address (0: none), bytes averaged as UNORM8
+  // or, with bit 0, sample 0 (integer formats). resolveOnly leaves out the per-sample colour.
+  val resolveBase = if (samples > 1) Some(Input(UInt(GpuMemIO.AddrBits.W))) else None
+  val resolveOnly = if (samples > 1) Some(Input(Bool())) else None
 
   // Depth tile region, computed like tileBase from the depth-buffer base.
   val depthBase = if (hasDepthFlush) Some(Input(UInt(GpuMemIO.AddrBits.W))) else None
@@ -113,6 +118,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   val msReg      = RegInit(false.B)
   val sampleSel  = RegInit(0.U(math.max(1, log2Up(samples)).W))
   val lastSample = RegInit(true.B)
+  val resolveReg = RegInit(0.U(GpuMemIO.AddrBits.W))
+  val resolving  = RegInit(false.B)
   val sampleIdx: UInt = if (samples > 1) sampleSel(log2Up(samples) - 1, 0) else 0.U
   val wide      = FlushFormat.isWide(formatReg)
   val byteFmt   = FlushFormat.isByte(formatReg)
@@ -307,7 +314,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   val fillEnd = Mux(fmt64, Cat(part +& 1.U, 0.U(2.W)), Mux(wide && part === 0.U, 8.U, 16.U))
 
   val colorOffReg = RegInit(false.B)
-  def afterColor: UInt = if (hasDepthFlush) Mux(io.depthEn.get, sBurstZ, afterDepth) else afterDepth
+  def afterColor: UInt = Mux(resolving, sNextSample,
+    if (hasDepthFlush) Mux(io.depthEn.get, sBurstZ, afterDepth) else afterDepth)
 
   switch(state) {
     is(sIdle) {
@@ -319,8 +327,11 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         zHalf     := false.B
         formatReg := io.format
         srgbReg   := io.srgb
-        colorOffReg := io.colorOff
         val ms = io.msStore.getOrElse(false.B)
+        val resolve = io.resolveBase.map(b => Mux(ms, b, 0.U)).getOrElse(0.U)
+        colorOffReg := io.colorOff || resolve =/= 0.U && io.resolveOnly.getOrElse(false.B)
+        resolveReg := resolve
+        resolving  := false.B
         msReg      := ms
         if (samples > 1) { sampleSel := 0.U; lastSample := !ms }
         part      := 0.U
@@ -412,17 +423,23 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         state := sIdle
       }
     }
-    // Per sample: the same tile again for the next sample.
+    // Per sample: the same tile again for the next sample, then its resolve, colour only.
     is(sNextSample) {
-      when(msReg && !lastSample) {
+      part      := 0.U
+      zHalf     := false.B
+      issueIdx  := 0.U
+      capIdx    := 0.U
+      burstIdx  := 0.U
+      state     := sFill
+      when(msReg && !lastSample && !resolving) {
         sampleSel  := sampleSel + 1.U
         lastSample := (if (samples > 1) sampleSel === (samples - 2).U else true.B)
-        part      := 0.U
-        zHalf     := false.B
-        issueIdx  := 0.U
-        capIdx    := 0.U
-        burstIdx  := 0.U
-        state     := sFill
+      }.elsewhen(resolveReg =/= 0.U && !resolving) {
+        resolving   := true.B
+        baseReg     := resolveReg & ~1.U(GpuMemIO.AddrBits.W)
+        colorOffReg := false.B
+        sampleSel   := 0.U
+        msReg       := resolveReg(0)
       }.otherwise {
         state := sIdle
       }

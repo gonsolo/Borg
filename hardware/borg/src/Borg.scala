@@ -100,6 +100,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val attClearB   = WireDefault(0.U(16.W))
   private val attClearA   = WireDefault(0.U(8.W))
   private val attClearExt = WireDefault(0.U(32.W))    // RAW64's word 1
+  private val attResolve  = WireDefault(0.U(GpuMemIO.AddrBits.W))  // ATT_RESOLVEk, 0: none
   // The memory port's grant to the binner and setup store (wireRasterizer), for their
   // ready (wireBinner).
   private val memGeoOn = WireDefault(false.B)
@@ -131,6 +132,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val clearDepthReg   = RegInit(0.U(32.W))      // CLEAR_DEPTH (FP32)
   val clearDepthSet   = RegInit(false.B)        // CLEAR_DEPTH written since reset
   val attachMsReg     = RegInit(false.B)
+  val resolveOnlyReg  = RegInit(false.B)        // ATTACH_MS bit 1
   // SAMPLE_MASK_CFG: [samples-1:0] static mask (reset all ones), [4] alpha to
   // coverage, [5] the shader's own mask (sample_mask), [6] rasterizationSamples = 1.
   val smCfg = RegInit(((1 << cfg.samples) - 1).U(7.W))
@@ -676,8 +678,12 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
     when(bus.is_writing && bus.address === BorgGpuRegs.attach_ms_offset) {
       attachMsReg := bus.data_in(0) && (cfg.samples > 1).B
+      resolveOnlyReg := bus.data_in(1)
     }
     f.io.msStore.foreach(_ := attachMsReg)
+    f.io.resolveBase.foreach(_ := Mux(seqFlushActive && attResolve =/= 0.U,
+      attResolve + FlushFormat.scaleTile(attFormat, seqTileOffset), 0.U))
+    f.io.resolveOnly.foreach(_ := resolveOnlyReg)
     ld.io.msLoad.foreach(_ := attachMsReg)
     s.io.mmio.singleSample := singleSample
     f.io.stencil.foreach(_ := tile.io.flushStencil.get)
@@ -1033,6 +1039,12 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val attBases = Seq.fill(3)(RegInit(0.U(GpuMemIO.AddrBits.W)))
     val attRG = Seq.fill(3)(RegInit(0.U(32.W))); val attBA = Seq.fill(3)(RegInit(0.U(32.W)))
     val attExt = Seq.fill(4)(RegInit(0.U(32.W)))
+    val attRes = Seq.fill(4)(RegInit(0.U(GpuMemIO.AddrBits.W)))
+    for ((r, off) <- attRes.zip(Seq(BorgGpuRegs.att_resolve0_offset,
+                                    BorgGpuRegs.att_resolve1_offset,
+                                    BorgGpuRegs.att_resolve2_offset,
+                                    BorgGpuRegs.att_resolve3_offset)))
+      when(bus.is_writing && bus.address === off) { r := bus.data_in }
     for ((r, off) <- attExt.zip(Seq(BorgGpuRegs.att_clear_ext0_offset,
                                     BorgGpuRegs.att_clear_ext1_offset,
                                     BorgGpuRegs.att_clear_ext2_offset,
@@ -1081,6 +1093,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     def sel[T <: Data](first: T, rest: Seq[T]): T =
       MuxLookup(att, first)((1 to 3).map(k => k.U -> rest(k - 1)))
     attBase    := sel(s.io.mmio.fbBase, attBases) + Mux(slice, 128.U, 0.U)
+    val res = sel(attRes(0), attRes.drop(1))
+    attResolve := Mux(res === 0.U, 0.U, res + Mux(slice, 128.U, 0.U))
     attFormat  := sel(fmts(0), fmts.drop(1))
     attSrgb    := sel(rdlRegs.io.hw.flush_format_srgb,
                       Seq(attFmtReg(9), attFmtReg(10), attFmtReg(11)))

@@ -161,7 +161,9 @@ graph TD
   blending. With several quad slots it holds two tiles (banks), each with its own ports: the next
   tile clears and renders in one while the last one drains and flushes from the other.
 - **FLUSH (BorgTileFlusher)**: Bursts the finished 16 pixels from TBUF to the DRAM framebuffer,
-  resolving 4x MSAA on the way; a pixel whose samples are equal takes one cycle.
+  resolving 4x MSAA on the way; a pixel whose samples are equal takes one cycle. A per-sample
+  attachment can be stored resolved too, at a second address (`ATT_RESOLVEk`): the resolve
+  attachment of a render pass, and `vkCmdResolveImage` as a pass that only loads and stores.
 
 ## Memory Layout
 
