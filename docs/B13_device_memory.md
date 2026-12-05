@@ -7,8 +7,10 @@ Status: plan, 2026-11-04. Steps are built in order; the driver works after every
 pipelines (binding table slot 128 + vertex binding) and index buffers; storage images (compute,
 fragment 2D) and storage texel buffers in place; of step 2, the list builder in the driver
 (`list.rs`) for the simulator and the device (`dev.rs`, the DRM render node or a pipe to
-`direct_sim`), compute jobs on the same raw device; `borg_core.c` and `direct_sim`'s other modes are
-gone.
+`direct_sim`); `borg_core.c` and `direct_sim`'s other modes are gone. Compute dispatches run in
+place: one block in device memory at CSR root (root table, push constants, binding sizes and
+binding table), descriptors and textures beside it, then register writes; no job is staged and
+nothing is read back.
 
 ## Why
 
