@@ -84,6 +84,9 @@ class SeqFlusherIO extends Bundle {
   // Pulsed after the tile's clear when any aspect is loaded.
   val loadStart = Output(Bool())
   val loadBusy  = Input(Bool())
+  // The tile bank the tile renders into (clear, load, quads), and the one the flusher reads.
+  val bank      = Output(UInt(1.W))
+  val flushBank = Output(UInt(1.W))
 }
 
 class SeqIteratorIO(val coordWidth: Int, pages: Int = 2) extends Bundle {
@@ -91,6 +94,7 @@ class SeqIteratorIO(val coordWidth: Int, pages: Int = 2) extends Bundle {
   // Drained before the tile flush.
   val dispatcherIdle = Input(Bool())
   val pageBusy = Input(Vec(pages, Bool()))   // a quad in flight still reads the uniform page
+  val bankBusy = Input(Vec(2, Bool()))       // a quad in flight renders into the tile bank
   val enqueue = Valid(new Coord(coordWidth))
   val iterate = Output(Bool())
   val complete = Input(Bool())
@@ -397,11 +401,14 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   p2.io.flusher.busy := io.flusher.busy
   io.flusher.loadStart := p2.io.flusher.loadStart
   p2.io.flusher.loadBusy := io.flusher.loadBusy
+  io.flusher.bank      := p2.io.flusher.bank
+  io.flusher.flushBank := p2.io.flusher.flushBank
   io.iter.clear         := p2.io.iter.clear
   io.iter.enqueue       := p2.io.iter.enqueue
   io.iter.iterate       := p2.io.iter.iterate
   p2.io.iter.dispatcherIdle := io.iter.dispatcherIdle
   p2.io.iter.pageBusy       := io.iter.pageBusy
+  p2.io.iter.bankBusy       := io.iter.bankBusy
   p2.io.iter.complete       := io.iter.complete
   p2.io.iter.stall          := io.iter.stall
 

@@ -65,7 +65,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val loader    = withReset(resetCopy("flush")) {
     Module(new BorgTileLoader(cfg.hasDepthFlush, cfg.hasStencil, cfg.tileDepthBits, cfg.samples)) }
   val tile      = withReset(resetCopy("tile"))   { Module(new BorgTileBuffer(
-      16, cfg.samples, cfg.hasStencil, cfg.hasBlend, cfg.tileDepthBits, rawExt)) }
+      16, cfg.samples, cfg.hasStencil, cfg.hasBlend, cfg.tileDepthBits, rawExt, cfg.tileBanks)) }
   val rdlRegs   = withReset(resetCopy("regs"))   { Module(new BorgGpuRegs()) }
   val dma       = withReset(resetCopy("dma"))    { Module(new BorgDMA(cfg)) }
   val sequencer = withReset(resetCopy("seq"))    { Module(new BorgSequencer(cfg)) }
@@ -566,52 +566,55 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
     // MMIO tile writes: TILE_BZ first, then the TILE_RG write commits the entry.
     val mmioTileWriteEn = bus.is_writing && bus.address === BorgGpuRegs.tile_rg_offset
-    // The loader writes before any fragment of the tile runs, so it never contends.
-    val ldWrite = ld.io.write.en
-    tile.io.write.en  := mmioTileWriteEn || rast.io.tileWrite.en || ldWrite
+    // The loader fills the tile's bank before any of its fragments runs, on its own port.
+    tile.io.load      := ld.io.write
+    tile.io.fillBank  := s.io.flusher.bank
+    tile.io.write.en  := mmioTileWriteEn || rast.io.tileWrite.en
     // A fragment failing stencil or depth writes no colour but still updates stencil.
     val rastWrites = rast.io.tileWrite.en ||
       rast.io.stencilWriteMask.map(_ =/= 0.U).getOrElse(false.B)
-    tile.io.write.idx := Mux(ldWrite, ld.io.write.idx,
-                         Mux(rastWrites, rast.io.tileWrite.idx, tileReadIdx))
+    tile.io.write.idx := Mux(rastWrites, rast.io.tileWrite.idx, tileReadIdx)
+    tile.io.writeBank := Mux(rastWrites, rast.io.tileBank, s.io.flusher.bank)
+    rast.io.bank := s.io.flusher.bank
+    s.io.iter.bankBusy := rast.io.bankBusy
     
     val writeColor = Wire(new ColorZ(16, zBits))
     writeColor.r := bus.data_in(31, 16)
     writeColor.g := bus.data_in(15, 0)
     writeColor.b := rdlRegs.io.hw.tile_bz_b
     writeColor.z := depthFromFp16(rdlRegs.io.hw.tile_bz_z)   // MMIO speaks FP16
-    tile.io.write.data := Mux(ldWrite, ld.io.write.data,
-                          Mux(rast.io.tileWrite.en, rast.io.tileWrite.data, writeColor))
+    tile.io.write.data := Mux(rast.io.tileWrite.en, rast.io.tileWrite.data, writeColor)
     // Zero before the first setup, which only degenerates MSAA to one sample at the centre.
     rast.io.covDelta.foreach(_ := s.io.covDelta.get)
 
     // An MMIO poke writes every sample, like a clear.
-    tile.io.write.coverage := Mux(ldWrite, ld.io.write.coverage,
-                              Mux(rast.io.tileWrite.en, rast.io.tileWrite.coverage,
-                                  Fill(cfg.samples, 1.U(1.W))))
+    tile.io.write.coverage := Mux(rast.io.tileWrite.en, rast.io.tileWrite.coverage,
+                                  Fill(cfg.samples, 1.U(1.W)))
 
-    // Flusher and dispatcher never read together: the flusher waits for autoRunStall to drop.
-    tile.io.read.idx := Mux(f.io.read.en, f.io.read.idx,
-                           Mux(rast.io.tileRead.en, rast.io.tileRead.idx,
-                              Mux(ctrlWriting, bus.data_in(3, 0), tileReadIdx)))
-    tile.io.read.en  := f.io.read.en || rast.io.tileRead.en || ctrlWriting
+    tile.io.read.idx := Mux(rast.io.tileRead.en, rast.io.tileRead.idx,
+                            Mux(ctrlWriting, bus.data_in(3, 0), tileReadIdx))
+    tile.io.read.en  := rast.io.tileRead.en || ctrlWriting
+    tile.io.readBank := Mux(rast.io.tileRead.en, rast.io.tileBank, s.io.flusher.bank)
+    // The flusher reads its own bank: the last tile, while the next one renders.
+    tile.io.flush.en  := f.io.read.en
+    tile.io.flush.idx := f.io.read.idx
+    tile.io.flushBank := s.io.flusher.flushBank
 
     rast.io.tileRead.data := tile.io.read.data
 
     // Stencil, alpha and extension planes share the colour plane's index, enable and clear.
     rast.io.stencilRead.foreach(_ := tile.io.stencilRead.get)
-    tile.io.stencilWrite.foreach(_ := Mux(ldWrite, ld.io.write.stencil, rast.io.stencilWrite.get))
-    tile.io.stencilWriteMask.foreach(_ := Mux(ldWrite, ld.io.write.coverage,
-                                              rast.io.stencilWriteMask.get))
+    tile.io.stencilWrite.foreach(_ := rast.io.stencilWrite.get)
+    tile.io.stencilWriteMask.foreach(_ := rast.io.stencilWriteMask.get)
     tile.io.stencilClear.foreach(_ := rdlRegs.io.hw.plane_clear_stencil)
 
     rast.io.alphaRead.foreach(_ := tile.io.alphaRead.get)
-    tile.io.alphaWrite.foreach(_ := Mux(ldWrite, ld.io.write.alpha, rast.io.alphaWrite.get))
-    tile.io.alphaWriteMask.foreach(_ := ldWrite || rast.io.alphaWriteMask.get)
+    tile.io.alphaWrite.foreach(_ := rast.io.alphaWrite.get)
+    tile.io.alphaWriteMask.foreach(_ := rast.io.alphaWriteMask.get)
     tile.io.alphaClear.foreach(_ := attClearA)
 
     rast.io.extRead.foreach(_ := tile.io.extRead.get)
-    tile.io.extWrite.foreach(_ := Mux(ldWrite, ld.io.write.ext, rast.io.extWrite.get))
+    tile.io.extWrite.foreach(_ := rast.io.extWrite.get)
     tile.io.extActive.foreach(_ := FlushFormat.is64(attFormat))
     tile.io.extClear.foreach(_ := attClearExt)
   }
@@ -638,9 +641,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       f.io.start := false.B
     }
 
-    f.io.read.data := tile.io.read.data
-    f.io.alpha.foreach(_ := tile.io.alphaRead.get)
-    f.io.ext.foreach(_ := tile.io.extRead.get)
+    f.io.read.data := tile.io.flush.data
+    f.io.alpha.foreach(_ := tile.io.flushAlpha.get)
+    f.io.ext.foreach(_ := tile.io.flushExt.get)
     f.io.format    := attFormat
     f.io.srgb      := attSrgb
     f.io.colorOff  := rdlRegs.io.hw.flush_format_nocolor
@@ -677,7 +680,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     f.io.msStore.foreach(_ := attachMsReg)
     ld.io.msLoad.foreach(_ := attachMsReg)
     s.io.mmio.singleSample := singleSample
-    f.io.stencil.foreach(_ := tile.io.stencilRead.get)
+    f.io.stencil.foreach(_ := tile.io.flushStencil.get)
     f.io.stencilBase.foreach(_ := Mux(seqFlushActive, stencilTileBase, stencilBaseReg))
     f.io.stencilEn.foreach(_ := stencilBaseReg =/= 0.U && (!seqFlushActive || attLast))
 
@@ -715,7 +718,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     ld.io.clearStencil := rdlRegs.io.hw.plane_clear_stencil
     ld.io.clearExt     := attClearExt
 
-    s.io.flusher.busy := f.io.busy
+    // Not the start pulse: the sequencer starts a flush once the flusher is idle.
+    s.io.flusher.busy := f.io.running
     rdlRegs.io.hw.status_flush_busy := (flushPending || f.io.busy).asUInt
   }
 

@@ -42,6 +42,12 @@ object BorgTileBufferTests extends TestSuite {
     tb.io.alphaWrite.foreach(_.poke(0.U))
     tb.io.alphaWriteMask.foreach(_.poke(false.B))
     tb.io.alphaClear.foreach(_.poke(0xFF.U))
+    tb.io.writeBank.poke(0.U)
+    tb.io.readBank.poke(0.U)
+    tb.io.fillBank.poke(0.U)
+    tb.io.flushBank.poke(0.U)
+    tb.io.load.en.poke(false.B)
+    tb.io.flush.en.poke(false.B)
   }
 
   /** Explicit reset pulse + wait for BRAM auto-clear (16 cycles). */
@@ -84,6 +90,50 @@ object BorgTileBufferTests extends TestSuite {
   }
 
   val tests = Tests {
+
+    // Two banks: one clears and the flusher reads it while the other takes writes and reads.
+    utest.test("two_banks_work_side_by_side") {
+      simulate(new BorgTileBuffer(16, 1, banks = 2)) { tb =>
+        resetModule(tb)
+        writePixel(tb, idx = 3, r = 0x1111, g = 0x2222, b = 0x3333, z = 0x1000)
+        pokeIdle(tb)
+        tb.io.fillBank.poke(1.U)
+        tb.io.clear.color.r.poke(0x0AAA.U)
+        tb.io.clear.en.poke(true.B)
+        tb.clock.step()
+        tb.io.clear.en.poke(false.B)
+        // Bank 0 keeps working while bank 1 clears.
+        tb.io.write.idx.poke(4.U)
+        tb.io.write.data.r.poke(0x4444.U)
+        tb.io.write.en.poke(true.B)
+        tb.clock.step()
+        tb.io.write.en.poke(false.B)
+        utest.assert(readPixel(tb, 4)._1 == 0x4444)
+        tb.clock.step(16)
+        // The render port on bank 0 and the flush port on bank 1 in the same cycle.
+        pokeIdle(tb)
+        tb.io.read.idx.poke(3.U); tb.io.read.en.poke(true.B)
+        tb.io.flushBank.poke(1.U); tb.io.flush.idx.poke(3.U); tb.io.flush.en.poke(true.B)
+        tb.clock.step()
+        pokeIdle(tb)
+        tb.clock.step()
+        utest.assert(tb.io.read.data(0).r.peek().litValue == 0x1111)
+        utest.assert(tb.io.flush.data(0).r.peek().litValue == 0x0AAA)
+        utest.assert(tb.io.flush.data(0).z.peek().litValue == FP16_MAX_DEPTH)
+        // A bank-1 write leaves bank 0 alone.
+        pokeIdle(tb)
+        tb.io.writeBank.poke(1.U); tb.io.write.idx.poke(3.U)
+        tb.io.write.data.r.poke(0x5555.U); tb.io.write.en.poke(true.B)
+        tb.clock.step()
+        utest.assert(readPixel(tb, 3)._1 == 0x1111)
+        pokeIdle(tb)
+        tb.io.readBank.poke(1.U); tb.io.read.idx.poke(3.U); tb.io.read.en.poke(true.B)
+        tb.clock.step()
+        tb.io.read.en.poke(false.B)
+        tb.clock.step()
+        utest.assert(tb.io.read.data(0).r.peek().litValue == 0x5555)
+      }
+    }
 
     utest.test("write_read_roundtrip") {
       simulate(new BorgTileBuffer()) { tb =>

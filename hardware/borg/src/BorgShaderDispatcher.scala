@@ -81,6 +81,10 @@ class BorgShaderDispatcherIO(val cfg: BorgConfig) extends Bundle {
   val uniformPage  = Input(UInt(cfg.pageBits.W))
   val occOutside   = Input(Bool())
   val pageBusy     = Output(Vec(cfg.uniformPages, Bool()))   // a quad in flight reads the page
+  // The tile bank a new quad renders into, the engine's quad's, and the banks quads are in.
+  val bank         = Input(UInt(1.W))
+  val tileBank     = Output(UInt(1.W))
+  val bankBusy     = Output(Vec(2, Bool()))
   val laneCoverage = Output(Vec(cfg.fragLanes, UInt(cfg.samples.W)))   // gl_SampleMaskIn
   // A RAW attachment stores out_c0's bytes unblended; RAW and sRGB read each lane's destination
   // word before the shader starts, for TLD (sRGB: linear FP16, R | G << 16, B | A << 16).
@@ -147,6 +151,12 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   }
   private val (topLeftOf, pageOf, occOf) =
     (tri(io.topLeft), tri(io.uniformPage), tri(io.occOutside))
+  private val bankOf: UInt => UInt = if (cfg.tileBanks == 1) (_ => 0.U) else {
+    val r = RegInit(VecInit(Seq.fill(S)(0.U(1.W))))
+    when(io.pixelReady) { r(newSlot) := io.bank }
+    q => r(q)
+  }
+  io.tileBank := bankOf(eq)
   private val covDeltaOf = io.covDelta.map(tri(_))
   private val frontFacingOf = io.frontFacing.map(tri(_))
   io.quadFrontFacing := frontFacingOf.fold(true.B)(_(io.iterSlot))
@@ -233,14 +243,16 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     when(phase(q) === sFragGo) { fragReq(q) := true.B }
   }
 
-  // A quad waits for the engine while an older one at the same position is in flight: the tile
-  // buffer sees a pixel's fragments in triangle order.
+  // A quad waits for the engine while an older one at the same position of the same tile is in
+  // flight: the tile buffer sees a pixel's fragments in triangle order.
   val older = RegInit(perSlot(0.U(S.W)))
   private val busyNow = VecInit(phase.map(_ =/= sIdle)).asUInt
   for (q <- 0 until S) older(q) :=
     Mux(io.pixelReady && newSlot === q.U, busyNow, older(q) & busyNow)
+  private def samePixel(p: Int, q: Int): Bool =
+    tileIndexOf(p.U)(0) === tileIndexOf(q.U)(0) && bankOf(p.U) === bankOf(q.U)
   private val behind = VecInit((0 until S).map(q => (0 until S).map(p =>
-    older(q)(p) && tileIndexOf(p.U)(0) === tileIndexOf(q.U)(0)).foldLeft(false.B)(_ || _)))
+    older(q)(p) && samePixel(p, q)).foldLeft(false.B)(_ || _)))
 
   // ZTEST: run the early tests if this is a fragment shader that has not run them; otherwise (an
   // MMIO or compute run, a second ZTEST, no support) answer at once.
@@ -369,6 +381,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.idle         := phase.map(_ === sIdle).reduce(_ && _)
   for (p <- 0 until cfg.uniformPages) io.pageBusy(p) :=
     (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce(_ || _)
+  for (b <- 0 until 2) io.bankBusy(b) :=
+    (0 until S).map(q => phase(q) =/= sIdle && bankOf(q.U) === b.U).reduce(_ || _)
   when(occOf(eq)) { io.occSamples := 0.U }
   require(phase(0).getWidth <= io.phase.getWidth, "the phase port must hold every state")
 

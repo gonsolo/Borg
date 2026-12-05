@@ -87,6 +87,9 @@ class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
 
   // For the sequencer's pipeline drain.
   val dispatcherIdle  = Output(Bool())
+  val bank     = Input(UInt(1.W))        // the tile bank new quads render into
+  val tileBank = Output(UInt(1.W))       // the bank tileRead and tileWrite address
+  val bankBusy = Output(Vec(2, Bool()))
 }
 
 class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
@@ -166,6 +169,9 @@ class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.tileComplete := iterator.io.tileComplete
   io.tileOrigin   := iterator.io.tileOrigin
   io.dispatcherIdle := dispatcher.io.idle
+  dispatcher.io.bank := io.bank
+  io.tileBank := dispatcher.io.tileBank
+  io.bankBusy := dispatcher.io.bankBusy
 
   io.uniformPage  := io.uniformPageReg
 }

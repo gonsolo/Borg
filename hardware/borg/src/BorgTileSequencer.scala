@@ -58,7 +58,7 @@ class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
 class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val io = IO(new BorgTileSequencerIO(cfg))
 
-  val nStates = 22
+  val nStates = 23
   val states = Enum(nStates)
   val (sIdle :: sWaitDMA :: sLoadRastShader :: sLoadFragShader :: sLoadFsConst :: sStartPass2 ::
        sReadBinCount :: sClearTile :: sLoadTile ::
@@ -67,6 +67,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
        sNextBinTri :: sNextRenderTile :: _) = states
   // (A pattern binds at most 22 names.) Render lists: play a state block; back to the triangle.
   val sPlayState = states(20); val sResumeTri = states(21)
+  val sEndPass = states(22)   // the last flush
   val state = RegInit(sIdle)
   io.fsm := state
 
@@ -144,11 +145,43 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
 
   private val tileBits = log2Ceil(cfg.maxBinTiles)
 
+  // Tile banks: a tile renders into `bank` while the one before drains and flushes from the
+  // other. One rendered tile waits at a time; its flush starts once its bank has no quads left.
+  // One bank, or a tile that renders once per colour attachment, waits for its flush.
+  val bank       = RegInit(0.U(1.W))
+  val pend       = RegInit(false.B)
+  val pendBank   = RegInit(0.U(1.W))
+  val pendOffset = Reg(UInt(GpuMemIO.AddrBits.W))
+  val flushBank  = RegInit(0.U(1.W))
+  private val overlap = (cfg.tileBanks > 1).B && io.mmio.attCount === 1.U
+
   val dmaDescReg = RegInit(0.U.asTypeOf(new DMADescriptor))
+
+  // Tile index * 32 bytes (16 RGB565/D16 pixels); Borg.scala adds the
+  // attachment base and scales for 4-byte formats.
+  private val tileOffset = ((((tileY >> 2) +& io.mmio.fbOriginY) * io.mmio.fbPitch) +
+    ((tileX >> 2) +& io.mmio.fbOriginX)) << 5
 
   wireOutputDefaults()
   wireFsm()
   wireSnoops()
+  wireFlush()
+
+  /** Starts the waiting tile's flush; the loader's start has the tile offset that cycle. */
+  private def wireFlush(): Unit = {
+    val launch = pend && !io.iter.bankBusy(pendBank) && !io.flusher.busy && !io.flusher.loadStart
+    when(launch) {
+      pend      := false.B
+      flushBank := pendBank
+    }
+    io.flusher.trigger    := launch
+    io.flusher.tileOffset := Mux(launch, pendOffset, tileOffset)
+    io.flusher.flushBank  := Mux(launch, pendBank, Mux(state === sIdle, bank, flushBank))
+  }
+
+  /** The bank is the tile's to clear once the flusher no longer reads it. */
+  private def bankFree: Bool =
+    !(pend && pendBank === bank) && !(io.flusher.busy && flushBank === bank)
 
   private def wireOutputDefaults(): Unit = {
     io.busy := state =/= sIdle
@@ -186,13 +219,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     io.iter.enqueue.bits.x := tileX
     io.iter.enqueue.bits.y := tileY
     io.iter.iterate       := false.B
-    io.flusher.trigger    := false.B
     io.flusher.loadStart  := false.B
-    // Tile index * 32 bytes (16 RGB565/D16 pixels); Borg.scala adds the
-    // attachment base and scales for 4-byte formats.
-    val tileIndex = (((tileY >> 2) +& io.mmio.fbOriginY) * io.mmio.fbPitch) +
-      ((tileX >> 2) +& io.mmio.fbOriginX)
-    io.flusher.tileOffset := tileIndex << 5
+    io.flusher.bank       := bank
 
     // BorgDrawWalker owns the write side of SeqBinnerIO.
     io.binner.start       := false.B
@@ -232,6 +260,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
       is(sNextRenderTile)  { handleNextRenderTile() }
       is(sPlayState)       { when(io.playDone) { state := sLoadFragShader } }
       is(sResumeTri)       { uniformPage := savedPage; resumeTri := false.B; state := sEnqueueTile }
+      is(sEndPass)         { handleEndPass() }
     }
   }
 
@@ -354,8 +383,10 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     // stays high to mask the previous tile's stale tileComplete.
     clearTileComplete := true.B
     when(clearCounter === 0.U) {
-      io.iter.clear := true.B
-      clearCounter  := clearCounter + 1.U
+      when(bankFree) {
+        io.iter.clear := true.B
+        clearCounter  := clearCounter + 1.U
+      }
     }.elsewhen(clearCounter < 18.U) {
       clearCounter := clearCounter + 1.U
     }.elsewhen(io.mmio.tileLoad) {
@@ -507,16 +538,31 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   }
 
   private def handleWaitFlush(): Unit = {
-    // The last pixel may still be in flight to the tile buffer.
-    when(io.iter.dispatcherIdle) {
-      io.flusher.trigger := true.B
-      state := sWaitFlushSync
+    when(!pend) {
+      pend       := true.B
+      pendBank   := bank
+      pendOffset := tileOffset
+      when(overlap) {
+        bank  := ~bank
+        state := sNextRenderTile
+      }.otherwise {
+        state := sWaitFlushSync
+      }
+    }
+  }
+
+  /** Done once the last flush is: MMIO tile reads then see the last tile's bank. */
+  private def handleEndPass(): Unit = {
+    when(!pend && !io.flusher.busy) {
+      io.done := true.B
+      bank    := pendBank
+      state   := sIdle
     }
   }
 
   private def handleWaitFlushSync(): Unit = {
     // The tile again for the next colour attachment.
-    when(!io.flusher.busy) {
+    when(!pend && !io.flusher.busy) {
       when(attPass =/= io.mmio.attCount - 1.U) {
         attPass := attPass + 1.U
         binTriIdx    := 0.U
@@ -540,8 +586,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
       tileX := 0.U
       val nextTileY = (tileY >> 2) +& 1.U
       when(nextTileY >= io.mmio.fbHeightTiles) {
-        io.done := true.B
-        state   := sIdle
+        state := sEndPass
       }.otherwise {
         tileY := nextTileY << 2
         readTile(nextTileY * io.mmio.tilesPerRow)

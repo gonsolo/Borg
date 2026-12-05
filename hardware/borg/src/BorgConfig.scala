@@ -40,6 +40,8 @@ case class BorgConfig(
   def pageBits: Int = math.max(1, chisel3.util.log2Ceil(uniformPages))
   def unifAddrBits: Int = 5 + pageBits
   def slotBits: Int = chisel3.util.log2Ceil(quadSlots)
+  // Tiles in the tile buffer: with several quad slots the next tile renders while the last drains.
+  def tileBanks: Int = if (quadSlots > 1) 2 else 1
   def fifoDepth: Int = 2
   def fattrCacheLog2: Int = 7           // FATTR's varying cache, 2^n components
   def texDescCacheLog2: Int = 2

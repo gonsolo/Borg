@@ -44,6 +44,7 @@ class BorgTileFlusherIO(val dataBits: Int = 16, val samples: Int = 1,
                         val hasExt: Boolean = false) extends Bundle {
   val start     = Input(Bool())    // one-cycle pulse
   val busy      = Output(Bool())
+  val running   = Output(Bool())   // busy, without the start pulse
 
   val read      = new TileReadIO(dataBits, samples, zBits)
 
@@ -130,7 +131,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   val readEnReg  = RegInit(false.B)
   val readIdxReg = RegInit(0.U(4.W))
 
-  io.busy := (state =/= sIdle) || io.start
+  io.running := state =/= sIdle
+  io.busy    := io.running || io.start
 
   io.read.en  := readEnReg
   io.read.idx := readIdxReg
