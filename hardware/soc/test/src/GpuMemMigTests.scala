@@ -125,7 +125,36 @@ object GpuMemMigTests extends TestSuite {
       assert(wLines == wantLines)
     }
 
+  /** A read within the held line answers a cycle after the request, as before the request was
+    * registered; the line's first read waits for the MIG. Returns the two reads' cycles. */
+  def hitLatency(): (Int, Int) = {
+    var res = (0, 0)
+    simulate(new GpuMemMigRig) { dut =>
+      val (g, m) = (dut.io.gpu, dut.io.mig)
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+      m.init_calib_complete.poke(true.B); m.app_rdy.poke(true.B); m.app_wdf_rdy.poke(true.B)
+      var due = -1
+      def read(a: Int): Int = {
+        var n = 0
+        g.req.poke(true.B); g.addr.poke(a.U); g.rlen.poke(1.U)
+        while (!g.ready.peek().litToBoolean) {
+          if (m.app_en.peek().litToBoolean) due = 3
+          m.app_rd_data_valid.poke((due == 0).B); m.app_rd_data.poke(BigInt(0x1234).U(128.W))
+          due -= 1; dut.clock.step(); n += 1
+        }
+        dut.clock.step(); g.req.poke(false.B); dut.clock.step()
+        n
+      }
+      res = (read(0x1000), read(0x1004))
+    }
+    res
+  }
+
   val tests = Tests {
+    test("a_read_within_the_line_answers_in_a_cycle") {
+      val (miss, hit) = hitLatency()
+      assert(miss > 3); assert(hit == 1)
+    }
     test("bursts_and_reads_match_a_flat_memory") { run(11, gaps = true) }
     test("back_to_back_requests_are_served_once") { run(12, gaps = false) }
   }

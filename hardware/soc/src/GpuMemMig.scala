@@ -37,6 +37,7 @@ class GpuMemMigIO extends Bundle {
   * crosses at a time, by toggles through two flops; the data beside them is stable meanwhile.
   * The request is registered before it is decided on, a cycle later, so the long wire from Borg
   * ends at a flop; the copy taken while `ready` pulses is dropped, so no request is served twice.
+  * A read within the held line is answered in that cycle, a cycle after the request.
   */
 class GpuMemMig extends Module {
   val io = IO(new GpuMemMigIO)
@@ -76,7 +77,10 @@ class GpuMemMig extends Module {
   g.ready   := false.B
   g.waccept := false.B
   g.rvalid  := false.B
-  g.data    := Mux(cross, Cat(line(15, 0), lo), (line >> Cat(addr(3, 1), 0.U(4.W)))(31, 0))
+  // In sIdle a hit within the line, which never crosses into the next one.
+  val from  = Mux(state === sIdle, gAddr, addr)
+  g.data    := Mux(cross && state =/= sIdle, Cat(line(15, 0), lo),
+    (line >> Cat(from(3, 1), 0.U(4.W)))(31, 0))
   g.rvalid  := false.B
   val at = addr(3, 2) +& next
   when(state === sWords) { g.data := (rbuf(at >> 2) >> Cat(at(1, 0), 0.U(5.W)))(31, 0) }
@@ -111,7 +115,7 @@ class GpuMemMig extends Module {
         next := 0.U
         lines := (gAddr(3, 2) +& gRlen + 3.U) >> 2
         when(b) { reqT := !reqT; state := sWait }
-          .elsewhen(hit && !c) { state := sHit }.otherwise { reqT := !reqT; state := sWait }
+          .elsewhen(hit && !c) { g.ready := true.B }.otherwise { reqT := !reqT; state := sWait }
       }
     }
     is(sBeat) {
