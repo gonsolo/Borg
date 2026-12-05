@@ -332,6 +332,8 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         colorOffReg := io.colorOff || resolve =/= 0.U && io.resolveOnly.getOrElse(false.B)
         resolveReg := resolve
         resolving  := false.B
+        if (BorgDebug.trace) printf("[FLUSH] start base=0x%x format=%d ms=%d resolve=0x%x\n",
+          io.tileBase, io.format, ms, resolve)
         msReg      := ms
         if (samples > 1) { sampleSel := 0.U; lastSample := !ms }
         part      := 0.U
