@@ -227,15 +227,17 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val act   = Reg(Vec(N, Bool()))
   private val args  = Reg(Vec(N, new SamplerLaneArgs))
 
-  // Descriptor caches: 2^texDescCacheLog2 texture descriptors (direct-mapped, td holds
-  // the current one) and one sampler, tagged by index; a write to either table's base forgets all.
+  // Descriptor caches: 2^texDescCacheLog2 texture and as many sampler descriptors (direct-mapped,
+  // td and sd hold the current ones), tagged by address; a write to either table forgets all.
   private val nTd = 1 << cfg.texDescCacheLog2
   private val td = Reg(Vec(4, UInt(32.W)));
   private val tdTag = Reg(Vec(nTd, UInt((GpuMemIO.AddrBits - 6).W)))
   private val tdOk = RegInit(VecInit(Seq.fill(nTd)(false.B)))
   private val tdMem = Option.when(nTd > 1)(Mem(nTd, Vec(4, UInt(32.W))))
   private val sd = Reg(Vec(4, UInt(32.W)));
-  private val sdTag = Reg(UInt((GpuMemIO.AddrBits - 4).W)); private val sdOk = RegInit(false.B)
+  private val sdTag = Reg(Vec(nTd, UInt((GpuMemIO.AddrBits - 4).W)))
+  private val sdOk = RegInit(VecInit(Seq.fill(nTd)(false.B)))
+  private val sdMem = Option.when(nTd > 1)(Mem(nTd, Vec(4, UInt(32.W))))
   private val tAddr = Reg(UInt(GpuMemIO.AddrBits.W));
   private val sAddr = Reg(UInt(GpuMemIO.AddrBits.W))
   // Texel cache: 64 words, direct-mapped on a fold of the word address so a tile's vertical
@@ -244,7 +246,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val tcData = Mem(64, UInt(32.W));
   private val tcTag = Mem(64, UInt((GpuMemIO.AddrBits - 2).W))
   private val tcOk = RegInit(VecInit(Seq.fill(64)(false.B)))
-  when(io.invalidate) { tdOk.foreach(_ := false.B); sdOk := false.B; tcOk.foreach(_ := false.B) }
+  when(io.invalidate) {
+    tdOk.foreach(_ := false.B); sdOk.foreach(_ := false.B); tcOk.foreach(_ := false.B) }
   private val ks = RegInit(0.U(5.W))                      // descriptor word / LOD step
   private val k = RegInit(0.U(3.W))                       // texel word / channel
 
@@ -414,13 +417,20 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       }
     }
     is(sSampDesc) {
-      when(isFetch || isSize || (sdOk && sdTag === (sAddr >> 4))) { ks := 0.U; state := sLod }
-        .otherwise {
+      val tag = sAddr >> 4
+      val slot = if (nTd > 1) tag(cfg.texDescCacheLog2 - 1, 0) else 0.U
+      when(isFetch || isSize) { ks := 0.U; state := sLod }
+        .elsewhen(sdOk(slot) && sdTag(slot) === tag) {
+          sdMem.foreach(m => sd := m(slot)); ks := 0.U; state := sLod
+        }.otherwise {
           read(memS, sAddr + (ks << 2)) { d =>
             // LOD bias, min, max as Q.8
-            sd(ks(1, 0)) := Mux(ks === 0.U, d, fpToFixed(d, 8, 24).asUInt)
-            when(ks === 3.U) { sdOk := true.B; sdTag := sAddr >> 4; ks := 0.U; state := sLod }
-              .otherwise { ks := ks + 1.U }
+            val w = Mux(ks === 0.U, d, fpToFixed(d, 8, 24).asUInt)
+            sd(ks(1, 0)) := w
+            when(ks === 3.U) {
+              sdMem.foreach(_.write(slot, VecInit(sd(0), sd(1), sd(2), w)))
+              sdOk(slot) := true.B; sdTag(slot) := tag; ks := 0.U; state := sLod
+            }.otherwise { ks := ks + 1.U }
           }
         }
     }
