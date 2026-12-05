@@ -63,7 +63,7 @@ it turns into descriptor addresses, and `TEXS` takes the rest):
 Descriptors are plain memory: borgvk keeps them in a texture and a sampler
 table, whose addresses are words 1 and 2 of the draw's root table (CSR
 `root`). Writing `desc_flush` (0x378, once `TEX_DESC_BASE`) makes the unit
-forget the one texture and one sampler descriptor it caches.
+forget the four texture and four sampler descriptors it caches.
 
 Texture descriptor, 16 words at `texture table + 64*index`:
 
@@ -157,20 +157,57 @@ layer, which is all Vulkan requires of linear images.
    face comes from TEXAD's layer (0-5, +X -X +Y -Y +Z -Z); the direction's
    major-axis projection to (face, s, t) is the compiler's.
 
-The sampler is two state machines. The setup reads the descriptors, takes
-the implicit LOD (its twelve FMA operations back to back, x and y
-interleaved), and per lane and level picks the level and scales, offsets
-and wraps the coordinates. It hands each lane's level to the taps, which
-address, fetch, decode and filter its texels and answer, and sets up the
-next lane meanwhile. Each has a multiplier; they share one FMA and the
-memory port, the taps' fetches first. A sample costs tens to hundreds of
-cycles, which is the design point: conformance at the area of a state
-machine.
+One sampler serves the quad. It reads the descriptors (four texture and four
+sampler descriptors cached, direct-mapped by address, and the last two level
+offsets) and takes the implicit LOD (its twelve FMA operations back to back,
+x and y interleaved). Then one of two paths samples the lanes.
 
-A 64-word texel cache (direct-mapped, indexed by a fold of the word address)
-answers the words bilinear taps and magnified textures read again without a
-memory request. `desc_flush` and an MMIO program start clear it, so a draw or
-dispatch never sees texels from before the last write.
+**The fast path** takes a plain sample (operation 0, no compare, no LOD
+query) of a 2D, tiled, single-layer texture whose texel is four 8-bit UNORM
+channels (R8G8B8A8_UNORM, B8G8R8A8_UNORM), with normalized coordinates and
+no texel offsets; any filter, mipmap mode and address mode. A job per lane
+and level enters a five-stage pipeline a cycle: lambda and the coordinates
+in fixed point; the level, its offset and sizes; the scale by the size (a
+multiplier per axis); texels, fractions and the wrap (one step is enough
+without offsets); the tile rows (a multiplier per row). Its taps, 1 or 4,
+leave it one a cycle: address and weight (Q.24, the axes' and the level's
+weights multiplied), the texel cache or memory, the weighted sum per channel
+in integers. A lane's sums become FP32 as sum / (255 * 2^24), truncated and
+exact, so one texel equals the general path's decode and a filtered result
+is closer than the FMA chain's; the lane answers in the cycle of its last
+tap. vkQuake samples only through it.
+
+**The general path** is two state machines. The setup per lane and level
+picks the level and scales, offsets and wraps the coordinates. It hands each
+lane's level to the taps, which address, fetch, decode and filter its texels
+and answer, and sets up the next lane meanwhile. Each has a multiplier; they
+share one FMA and the memory port, the taps' fetches first. A sample costs
+tens to hundreds of cycles: conformance at the area of a state machine.
+
+The texture unit writes each lane's four words as it answers, one a cycle,
+the lanes side by side.
+
+A 64-word texel cache (two ways of 32 sets, indexed by a fold of the word
+address) answers the words bilinear taps and magnified textures read again
+without a memory request. `desc_flush` and an MMIO program start clear it, so
+a draw or dispatch never sees texels from before the last write. Its size is
+measured on vkQuake's world pass (160x100, 136,792 texel words fetched,
+`desc_flush` about 1,000 times): 64 words direct-mapped miss 30.5k words,
+two-way 28.3k, and no size gets below 27.7k. With word fills and those
+flushes more words buy nothing; lines of 16 words (a 4x4 tile) would need
+7.1k fills at 256 words, which takes read bursts on the memory port.
+
+vkQuake's world pass on the direct simulator (cycles; images identical):
+
+| Step | Cycles |
+|---|---|
+| Before (two samplers, two lanes each, state machines only) | 5,732,652 |
+| Four sampler descriptors cached | 5,520,192 |
+| Two level offsets kept | 5,386,532 |
+| The fast path | 4,824,148 |
+| One sampler for the quad (one texel cache, LOD and descriptors once) | 4,656,893 |
+| Lanes answer in a cycle, written side by side | 4,551,686 |
+| Two-way texel cache | 4,541,842 |
 
 ## Using it: a textured fragment shader
 

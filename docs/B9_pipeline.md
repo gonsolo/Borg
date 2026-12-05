@@ -246,6 +246,12 @@ The limit now is the texture unit: a TEX holds it about 137 cycles, the sampler 
 per lane, lanes one after another. Next levers: the sampler's lanes pipelined, a texel cache
 with burst fills for SDRAM, then several memory reads in flight.
 
+The sampler's fast path (B2, 2026-12-05) brings vkQuake's world pass from 133 to about 59
+sampler cycles per TEX. With one sampler for the quad, a TEX of another slot waited for the
+busy unit in 135k of the pass's 4.66M cycles (2.9%), an upper bound for several TEX in flight;
+not built. The sampler's time now goes to texel misses (one word per memory request), the
+LOD's FMA chain and descriptor reads after each `desc_flush`.
+
 ## Wafer
 
 Superseded: Wafer runs step 1 with three read ports (see "As built"). The plan was:
