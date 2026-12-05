@@ -104,7 +104,11 @@ convert: Vulkan writes their value as is.
   another reason Wafer renders MSAA in passes.
 - **Passes.** One per attachment, two per RAW128 attachment, up to 8. Depth
   and stencil are stored in the last pass; the occlusion count is taken in
-  the first.
+  the first. Each attachment has its own format (`ATT_FORMAT`), clear value
+  (`ATT_CLEAR_*k`), load bit (`ATT_CFG`) and resolve (`ATT_RESOLVEk`): the
+  fragment shader packs every target in its format and the CSR `attachment`
+  picks the pass's. With several targets RGBA8 and BGRA8 UNORM render as
+  RAW32, blended in the shader, as the passes share one `BLEND_CFG`.
 
 ## 128-bit texels
 
