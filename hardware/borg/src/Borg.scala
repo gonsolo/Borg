@@ -29,7 +29,7 @@ class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
   val mmio = Flipped(new HuttBus(10))
 
   val gpuMem = new GpuMemIO
-
+  val irq    = Output(Bool())       // the command processor's interrupt (docs/B17)
 }
 
 /** The Borg shader processor: wires the core, rasterizer, tile buffer, flusher, loader, DMA,
@@ -72,6 +72,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val binner    = withReset(resetCopy("bin")) {
     Module(new BorgBinner(cfg.maxBinTiles, cfg.maxTrianglesPerTile, cfg.coordWidth)) }
   val copier    = withReset(resetCopy("copy"))   { Module(new BorgCopyEngine) }
+  val cp        = withReset(resetCopy("cp")) { Module(new BorgCommandProcessor(cfg.hasCompute)) }
   val compute   = Option.when(cfg.hasCompute) {
     withReset(resetCopy("comp")) { Module(new BorgComputeSequencer(cfg)) }
   }
@@ -109,6 +110,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val tileLoadColor = WireDefault(false.B)
   // A copy list waits for the GPU to be idle, register accesses for the list (wireCopy).
   private val copyHolds = WireDefault(false.B)
+  private val copyPending = WireDefault(false.B)
+  // The units' memory port, behind the command processor's (wireCp).
+  private val mem = Wire(new GpuMemIO)
   private def b = binner
 
   // Declared before the wire* calls: Scala initializes vals in declaration order.
@@ -154,6 +158,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   wirePerf()
   wireCompute()
   wireCopy()
+  wireCp()
 
   private def wireCopy(): Unit = {
     val pending = RegInit(false.B)
@@ -162,10 +167,51 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       pending := true.B; list := bus.data_in }
     val gpuBusy = s.io.busy || computeBusy || f.io.busy || ld.io.busy || d.io.busy || b.io.busy ||
       core.io.status.running
-    copier.io.start.valid := pending && !gpuBusy
-    copier.io.start.bits  := list
-    when(copier.io.start.valid) { pending := false.B }
-    copyHolds := pending || copier.io.busy
+    // A list the CP starts holds nothing: the CP orders it.
+    val viaMmio = RegInit(false.B)
+    val mmioStart = pending && !gpuBusy && !cp.io.copy.valid
+    copier.io.start.valid := mmioStart || cp.io.copy.valid
+    copier.io.start.bits  := Mux(cp.io.copy.valid, cp.io.copy.bits, list)
+    when(mmioStart) { pending := false.B; viaMmio := true.B }
+    when(cp.io.copy.valid) { viaMmio := false.B }
+    copyHolds := pending || copier.io.busy && viaMmio
+    copyPending := pending
+  }
+
+  /** The command processor (docs/B17_command_processor.md): its registers, its accesses on the
+    * register bus, and the memory port, which it takes in front of every unit.
+    */
+  private def wireCp(): Unit = {
+    cp.io.host.write := bus.is_writing
+    cp.io.host.read  := bus.is_reading
+    cp.io.host.addr  := bus.address
+    cp.io.host.data  := bus.data_in
+    cp.io.host.raddr := RegNext(bus.address)
+    cp.io.idle := RegNext(!(s.io.busy || computeBusy || f.io.busy || ld.io.busy || d.io.busy ||
+      b.io.busy || core.io.status.running || core.io.memBusy || copier.io.busy || copyPending),
+      false.B)
+    cp.io.passDone    := seqDoneSticky
+    cp.io.computeDone := computeDoneSticky.getOrElse(false.B)
+    cp.io.copyBusy    := copier.io.busy
+    io.irq := cp.io.irq
+
+    // The CP asks only while the units are idle, and keeps the port until answered.
+    val c = cp.io.mem
+    val cpOn = c.req || c.wr
+    io.gpuMem.req   := Mux(cpOn, c.req, mem.req)
+    io.gpuMem.addr  := Mux(cpOn, c.addr, mem.addr)
+    io.gpuMem.wr    := Mux(cpOn, c.wr, mem.wr)
+    io.gpuMem.wdata := Mux(cpOn, c.wdata, mem.wdata)
+    io.gpuMem.wlen  := Mux(cpOn, c.wlen, mem.wlen)
+    io.gpuMem.rlen  := Mux(cpOn, c.rlen, mem.rlen)
+    c.data    := io.gpuMem.data
+    c.ready   := io.gpuMem.ready && cpOn
+    c.waccept := io.gpuMem.waccept && cpOn
+    c.rvalid  := io.gpuMem.rvalid && cpOn
+    mem.data    := io.gpuMem.data
+    mem.ready   := io.gpuMem.ready && !cpOn
+    mem.waccept := io.gpuMem.waccept && !cpOn
+    mem.rvalid  := io.gpuMem.rvalid && !cpOn
   }
 
   // COMPUTE_* are nogen in the RDL, so a build without compute has no storage for them.
@@ -271,7 +317,18 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       bus.is_reading := false.B
     }
 
-    io.mmio.req.ready := !mmioRespPending && !rast.io.autoRunStall && !play.valid && !copyHolds
+    // The command processor's accesses, after the player's and before the host's.
+    val cpReg = cp.io.reg
+    cpReg.ready := !mmioRespPending && !play.valid
+    when(cpReg.fire) {
+      bus.address    := cpReg.bits.addr
+      bus.data_in    := cpReg.bits.data
+      bus.is_writing := cpReg.bits.write
+      bus.is_reading := !cpReg.bits.write
+    }
+
+    io.mmio.req.ready := !mmioRespPending && !rast.io.autoRunStall && !play.valid && !copyHolds &&
+      !cpReg.valid
 
     when(io.mmio.req.fire) { mmioRespPending := true.B }
     when(io.mmio.resp.fire) { mmioRespPending := false.B }
@@ -348,7 +405,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     rast.io.iterSlot   := core.io.iterSlot
     rast.io.helperSlot := core.io.helperSlot
 
-    // GPU memory priority: DMA > flusher > loader > binner/setup store > core.
+    // GPU memory priority, behind the command processor: DMA > flusher > loader > binner/setup
+    // store > core.
     val geoBusy  = b.io.busy || s.io.store.active
     val geoReq   = Mux(b.io.busy, b.io.gpuMem.req,   s.io.store.req)
     val geoAddr  = Mux(b.io.busy, b.io.gpuMem.addr,  s.io.store.addr)
@@ -368,15 +426,15 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val geoOn = geoBusy && !coreHolds && !dOn
     memDmaOn := dOn; memGeoOn := geoOn
 
-    io.gpuMem.req   := Mux(dOn, d.io.gpuMem.req,
+    mem.req   := Mux(dOn, d.io.gpuMem.req,
                        Mux(f.io.busy, f.io.gpuMem.req,
                        Mux(ld.io.busy, ld.io.gpuMem.req,
                        Mux(geoOn, geoReq, coreOrB(_.req, false.B)))))
-    io.gpuMem.addr  := Mux(dOn, d.io.gpuMem.addr,
+    mem.addr  := Mux(dOn, d.io.gpuMem.addr,
                        Mux(f.io.busy, f.io.gpuMem.addr,
                        Mux(ld.io.busy, ld.io.gpuMem.addr,
                        Mux(geoOn, geoAddr, coreOr(_.addr, 0.U)))))
-    io.gpuMem.wr    := Mux(dOn, false.B,  // DMA only reads — never assert wr
+    mem.wr    := Mux(dOn, false.B,  // DMA only reads — never assert wr
                        Mux(f.io.busy, f.io.gpuMem.wr,
                        Mux(ld.io.busy, false.B,  // the loader only reads
                        Mux(geoOn, geoWr, coreOrB(_.wr, false.B)))))
@@ -387,49 +445,49 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       Mux(geoOn, !b.io.busy, coreOrB(_.wr, false.B))
     // Registered, so no combinational path from waccept back into wdata.
     val upperHalf = RegInit(false.B)
-    when(io.gpuMem.ready) { upperHalf := false.B }
-      .elsewhen(wideWr && io.gpuMem.waccept) { upperHalf := true.B }
+    when(mem.ready) { upperHalf := false.B }
+      .elsewhen(wideWr && mem.waccept) { upperHalf := true.B }
     val splitData = Mux(upperHalf, wordData(31, 16), wordData(15, 0))
-    io.gpuMem.wdata := Mux(f.io.busy, f.io.gpuMem.wdata,
+    mem.wdata := Mux(f.io.busy, f.io.gpuMem.wdata,
                        Mux(wideWr, splitData, wordData))
     locally {
       val g = core.io.gpuMem
-      g.data    := io.gpuMem.data
-      g.ready   := io.gpuMem.ready && !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
+      g.data    := mem.data
+      g.ready   := mem.ready && !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
       g.waccept := false.B
       g.rvalid  := false.B
       val coreOn = !dOn && !f.io.busy && !ld.io.busy && !geoOn && coreMem
-      when(io.gpuMem.ready) { coreHolds := false.B }.elsewhen(coreOn && (g.req || g.wr)) {
+      when(mem.ready) { coreHolds := false.B }.elsewhen(coreOn && (g.req || g.wr)) {
         coreHolds := true.B }
       val geoGranted = geoOn && !f.io.busy && !ld.io.busy
-      when(io.gpuMem.ready) { geoHolds := false.B }.elsewhen(geoGranted && (geoReq || geoWr)) {
+      when(mem.ready) { geoHolds := false.B }.elsewhen(geoGranted && (geoReq || geoWr)) {
         geoHolds := true.B }
     }
     core.io.root := rdlRegs.io.hw.root_addr
-    io.gpuMem.wlen  := Mux(f.io.busy, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
-    io.gpuMem.rlen  := 0.U
+    mem.wlen  := Mux(f.io.busy, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
+    mem.rlen  := 0.U
     // The copy engine runs alone: nothing else starts while it holds the register bus.
     val c = copier.io.mem
     when(copier.io.busy) {
-      io.gpuMem.req := c.req; io.gpuMem.addr := c.addr; io.gpuMem.wr := c.wr
-      io.gpuMem.wdata := c.wdata; io.gpuMem.wlen := c.wlen; io.gpuMem.rlen := c.rlen
+      mem.req := c.req; mem.addr := c.addr; mem.wr := c.wr
+      mem.wdata := c.wdata; mem.wlen := c.wlen; mem.rlen := c.rlen
     }
-    c.data    := io.gpuMem.data
-    c.ready   := io.gpuMem.ready && copier.io.busy
-    c.waccept := io.gpuMem.waccept && copier.io.busy
-    c.rvalid  := io.gpuMem.rvalid && copier.io.busy
-    f.io.gpuMem.data  := io.gpuMem.data
-    f.io.gpuMem.ready := io.gpuMem.ready && !dOn && f.io.busy
+    c.data    := mem.data
+    c.ready   := mem.ready && copier.io.busy
+    c.waccept := mem.waccept && copier.io.busy
+    c.rvalid  := mem.rvalid && copier.io.busy
+    f.io.gpuMem.data  := mem.data
+    f.io.gpuMem.ready := mem.ready && !dOn && f.io.busy
     // waccept is only high in the flusher's own burst; a f.io.busy guard would loop through
     // io_read_en, which arcilator mishandles.
-    f.io.gpuMem.waccept := io.gpuMem.waccept
+    f.io.gpuMem.waccept := mem.waccept
     f.io.gpuMem.rvalid  := false.B
-    d.io.gpuMem.data  := io.gpuMem.data
-    d.io.gpuMem.ready := io.gpuMem.ready && dOn
+    d.io.gpuMem.data  := mem.data
+    d.io.gpuMem.ready := mem.ready && dOn
     d.io.gpuMem.waccept := false.B
     d.io.gpuMem.rvalid  := false.B
-    ld.io.gpuMem.data  := io.gpuMem.data
-    ld.io.gpuMem.ready := io.gpuMem.ready && ld.io.busy && !dOn && !f.io.busy
+    ld.io.gpuMem.data  := mem.data
+    ld.io.gpuMem.ready := mem.ready && ld.io.busy && !dOn && !f.io.busy
     ld.io.gpuMem.waccept := false.B
     ld.io.gpuMem.rvalid  := false.B
 
@@ -692,10 +750,6 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     rdlRegs.io.hw.status_exec_fault       := core.io.execFault
     rdlRegs.io.hw.status_fifo_full := stsFifoFull
 
-    // Unused, tied to zero: removing it from the RDL would renumber every later register.
-    rdlRegs.io.hw.tex_addr_morton := 0.U
-    rdlRegs.io.hw.tex_addr_raw_u  := 0.U
-    rdlRegs.io.hw.tex_addr_raw_v  := 0.U
 
     // Occlusion queries count passed samples of triangles in the window; on the MMIO pixel path
     // every fragment counts.
@@ -738,7 +792,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     })
 
     io.mmio.resp.valid := mmioRespPending && !rast.io.autoRunStall
-    io.mmio.resp.bits  := data_out
+    val out = Mux(cp.io.host.hit, cp.io.host.rdata, data_out)
+    cp.io.regData      := out
+    io.mmio.resp.bits  := out
   }
   // @doc:end
 
@@ -793,7 +849,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       }
       s.io.codeBase := codeBaseReg
       core.io.codeBase := codeBaseReg
-      core.io.icacheFlush := flush
+      core.io.icacheFlush := flush || cp.io.flush
     }
     rdlRegs.io.hw.status_dma_busy := d.io.busy.asUInt
   }
@@ -953,7 +1009,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
     // A dispatch is a new epoch too: the host may have rewritten its buffers since the last one.
     core.io.descWritten := bus.is_writing && bus.address === BorgGpuRegs.desc_flush_offset ||
-                           compute.map(_.io.mmio.start).getOrElse(false.B)
+                           compute.map(_.io.mmio.start).getOrElse(false.B) || cp.io.flush
 
     when(bus.is_writing && bus.address === BorgGpuRegs.sample_mask_cfg_offset) {
       smCfg := bus.data_in(6, 0) }
@@ -1056,13 +1112,13 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     s.io.binner.countReadData := b.io.countReadData
     s.io.binner.full := b.io.full
 
-    b.io.gpuMem.data  := io.gpuMem.data
-    b.io.gpuMem.ready := io.gpuMem.ready && b.io.busy && !memDmaOn && !f.io.busy &&
+    b.io.gpuMem.data  := mem.data
+    b.io.gpuMem.ready := mem.ready && b.io.busy && !memDmaOn && !f.io.busy &&
       !ld.io.busy && memGeoOn
     b.io.gpuMem.waccept := false.B   // binner writes single words, never bursts
     b.io.gpuMem.rvalid  := false.B
 
-    s.io.store.ready := io.gpuMem.ready && s.io.store.active &&
+    s.io.store.ready := mem.ready && s.io.store.active &&
                         !memDmaOn && !f.io.busy && !ld.io.busy && !b.io.busy && memGeoOn
   }
 }

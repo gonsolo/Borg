@@ -346,57 +346,11 @@ reg cmd_enqueue_reg_t {
 
 // tex_uv_reg_t removed: hardware now uses rasterizer UV snoop; firmware never writes this register.
 
-// --- Texture configuration (Step 21.2) ---
-// Write: set texture DRAM base address and enable hardware texel fetch.
-reg tex_config_reg_t {
-    name = "Texture Configuration";
-    desc = "Configures the hardware sTexFetch path.  Write base_addr and en
-            before submitting textured draw commands.  base_addr is a 16-bit
-            word index (×8 for byte offset, matching the 8-byte-per-texel layout).
-            Set en=1 to enable autonomous texel fetches after each fragment shade.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 15:0: DRAM base address of the texture (16-bit word index).";
-    } base_addr[16] = 0;
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bit 16: Enable hardware texel fetch (sTexFetch FSM).  0=disabled.";
-    } en[1] = 0;
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bit 17: retired with the legacy per-triangle-descriptor path
-                (it chose what that path staged in u19-u27); no hardware
-                reads it.";
-    } frag_uses_fragpos[1] = 0;
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 21:18: log2 of the texture dimension (e.g. 6 for 64×64,
-                8 for 256×256).  Used by the hardware to clamp tex_x and tex_y
-                to [0, 2^log2_dim − 1], preventing UV=1.0 from sampling beyond
-                the last texture row/column.  Set to 0 to disable clamping.";
-    } log2_dim[4] = 0;
-
-    field {
-        sw = rw; hw = na;
-    } RSVD[10] = 0;
-};
-
 // --- Multi-texture binding: per-slot DRAM base address ---
 //
 // FTEX's rs3 operand (see hardware/borg/src/Instructions.scala's
 // FUNCT2_FTEX) selects which of these the hardware reads for a given
-// sample. Only the base address is per-slot; tex_config's dimension,
-// address-mode and filtering fields stay shared across every bound
-// texture -- a real scoping limit (every simultaneously-bound texture
-// must be the same size), not an oversight. tex_config.base_addr itself
-// is superseded by slot 0 here and no longer read by hardware, but is
-// left defined above rather than removed, matching this file's existing
-// convention for retired-but-still-firmware-visible fields (see tex_addr's
-// own comment below).
+// sample. Only the base address was per-slot.
 //
 // Four SEPARATE registers, deliberately not a SystemRDL array: an array
 // this small still gets PeakRDL-chisel's generic array backing (a
@@ -406,7 +360,7 @@ reg tex_config_reg_t {
 // small always-on register in this file is its own named reg, not a[1].
 reg tex_base_addr_reg_t {
     name = "Texture Base Address (per binding slot)";
-    desc = "Same encoding as the superseded tex_config.base_addr: a 16-bit
+    desc = "Same encoding as the retired TEX_CONFIG.base_addr: a 16-bit
             word index (×8 for byte offset, matching the 8-byte-per-texel
             layout). Which slot's register is read is selected in hardware
             by FTEX's rs3 operand.";
@@ -607,29 +561,6 @@ reg draw_word_reg_t {
             instance, vertex offset (signed), index buffer base (byte
             address), or an FP32 viewport/depth-range value.";
     field { sw = rw; hw = r; desc = "Value."; } value[32] = 0;
-};
-
-// --- Texture address (computed by hardware) ---
-// Read: Morton-encoded texel index from the most recent tex_uv write.
-reg tex_addr_reg_t {
-    name = "Texture Address";
-    desc = "Read-only.  Returns the Morton-encoded 16-bit texel index computed
-            from the most recent tex_uv write, plus raw uint8 coordinates.";
-
-    field {
-        sw = r; hw = w;
-        desc = "Bits 15:0: Morton-encoded texel index.";
-    } morton[16] = 0;
-
-    field {
-        sw = r; hw = w;
-        desc = "Bits 23:16: Raw uint8 U coordinate.";
-    } raw_u[8] = 0;
-
-    field {
-        sw = r; hw = w;
-        desc = "Bits 31:24: Raw uint8 V coordinate.";
-    } raw_v[8] = 0;
 };
 
 // --- Tile flusher framebuffer base address (Step 25.3h) ---
@@ -1018,20 +949,6 @@ reg flush_width_reg_t {
 
 
 
-// --- Vertex Sequencer: descriptor DRAM base address (Step 29) ---
-reg seq_desc_base_reg_t {
-    name = "Sequencer Descriptor Base Address";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 31:0: GPU byte address of triangle descriptor.";
-    } base[32] = 0;
-};
-
 // --- Vertex Sequencer: trigger (Step 29) ---
 reg seq_trigger_reg_t {
     name = "Sequencer Trigger";
@@ -1076,102 +993,6 @@ reg seq_vert_len_reg_t {
     field {
         sw = rw; hw = r;
         desc = "Bits 5:0: vertex shader length in 32-bit words.";
-    } len[6] = 0;
-
-    field {
-        sw = rw; hw = na;
-    } RSVD[26] = 0;
-};
-
-// --- Vertex Sequencer: setup shader DRAM address (Step 29.2) ---
-reg seq_setup_addr_reg_t {
-    name = "Sequencer Setup Shader Address";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 31:0: GPU byte address of setup shader.";
-    } addr[32] = 0;
-};
-
-// --- Vertex Sequencer: setup shader length (Step 29.2) ---
-reg seq_setup_len_reg_t {
-    name = "Sequencer Setup Shader Length";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 5:0: setup shader length in 32-bit words.";
-    } len[6] = 0;
-
-    field {
-        sw = rw; hw = na;
-    } RSVD[26] = 0;
-};
-
-// --- Vertex Sequencer: inv_width for edge normalization (Step 30.1c) ---
-reg seq_inv_width_reg_t {
-    name = "Sequencer Inverse Width";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "1/fb_width.";
-    } value[32] = 0;
-};
-
-// --- Sequencer: triangle count (Step 31) ---
-reg seq_tri_count_reg_t {
-    name = "Sequencer Triangle Count";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 4:0: triangle count (1–16).";
-    } count[5] = 0;
-
-    field {
-        sw = rw; hw = na;
-    } RSVD[27] = 0;
-};
-
-// --- Sequencer: rast shader DRAM address (Step 31) ---
-reg seq_rast_addr_reg_t {
-    name = "Sequencer Rast Shader Address";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 31:0: GPU byte address of rast shader.";
-    } addr[32] = 0;
-};
-
-// --- Sequencer: rast shader length (Step 31) ---
-reg seq_rast_len_reg_t {
-    name = "Sequencer Rast Shader Length";
-    desc = "Retired with the legacy per-triangle-descriptor path
-            (2026-09-26): no hardware behind it, writes are ignored. The
-            slot stays so the registers after it keep their addresses.
-            nogen.";
-
-    field {
-        sw = rw; hw = r;
-        desc = "Bits 5:0: rast shader length in 32-bit words.";
     } len[6] = 0;
 
     field {
@@ -1492,11 +1313,13 @@ addrmap borg_gpu {
 
     // tex_uv removed (no hw ports; firmware never writes it)
 
-    // ---- Texture Address (HW-computed): 0x240 ----
-    tex_addr_reg_t tex_addr;
+    // ---- Command processor (docs/B17_command_processor.md): the 64-bit cycle counter; a read
+    //      of the low word latches the high word. Were TEX_ADDR and TEX_CONFIG. ----
+    draw_word_reg_t timestamp_lo;
+    timestamp_lo->nogen = true;
 
-    // ---- Texture Configuration: 0x244 ----
-    tex_config_reg_t tex_config;
+    draw_word_reg_t timestamp_hi;
+    timestamp_hi->nogen = true;
 
     // ---- Fragment Shader Start PC: 0x248 ----
     frag_pc_reg_t frag_pc;
@@ -1521,9 +1344,9 @@ addrmap borg_gpu {
     flush_width_reg_t flush_width;
     flush_width->nogen = true;
 
-    // ---- Sequencer Descriptor Base Address: 0x220 — nogen (decoded in Borg.scala) ----
-    seq_desc_base_reg_t seq_desc_base;
-    seq_desc_base->nogen = true;
+    // ---- Command processor: where FENCE writes its sequence number. Was SEQ_DESC_BASE. ----
+    draw_word_reg_t cp_fence_addr;
+    cp_fence_addr->nogen = true;
 
     // ---- Sequencer Trigger: 0x224 — nogen (decoded in Borg.scala) ----
     seq_trigger_reg_t seq_trigger;
@@ -1537,29 +1360,20 @@ addrmap borg_gpu {
     seq_vert_len_reg_t seq_vert_len;
     seq_vert_len->nogen = true;
 
-    // ---- Sequencer Setup Shader Address: 0x230 — nogen (Step 29.2) ----
-    seq_setup_addr_reg_t seq_setup_addr;
-    seq_setup_addr->nogen = true;
-
-    // ---- Sequencer Setup Shader Length: 0x234 — nogen (Step 29.2) ----
-    seq_setup_len_reg_t seq_setup_len;
-    seq_setup_len->nogen = true;
-
-    // ---- Sequencer Inverse Width: 0x238 — nogen (Step 30.1c) ----
-    seq_inv_width_reg_t seq_inv_width;
-    seq_inv_width->nogen = true;
-
-    // ---- Sequencer Triangle Count: 0x23C — nogen (Step 31) ----
-    seq_tri_count_reg_t seq_tri_count;
-    seq_tri_count->nogen = true;
-
-    // ---- Sequencer Rast Shader Address: 0x240 — nogen (Step 31) ----
-    seq_rast_addr_reg_t seq_rast_addr;
-    seq_rast_addr->nogen = true;
-
-    // ---- Sequencer Rast Shader Length: 0x244 — nogen (Step 31) ----
-    seq_rast_len_reg_t seq_rast_len;
-    seq_rast_len->nogen = true;
+    // ---- Command processor: the ring [CP_BASE, CP_END), CP_HEAD (read-only), CP_TAIL,
+    //      IRQ_STATUS and IRQ_MASK. Were SEQ_SETUP_ADDR to SEQ_RAST_LEN. ----
+    draw_word_reg_t cp_base;
+    cp_base->nogen = true;
+    draw_word_reg_t cp_end;
+    cp_end->nogen = true;
+    draw_word_reg_t cp_head;
+    cp_head->nogen = true;
+    draw_word_reg_t cp_tail;
+    cp_tail->nogen = true;
+    draw_word_reg_t irq_status;
+    irq_status->nogen = true;
+    draw_word_reg_t irq_mask;
+    irq_mask->nogen = true;
 
     // ---- Sequencer Frag Shader Address: 0x248 — nogen (Step 31) ----
     seq_frag_addr_reg_t seq_frag_addr;

@@ -28,7 +28,7 @@ The slots are the retired `TEX_ADDR`, `TEX_CONFIG`, `SEQ_DESC_BASE` and `SEQ_SET
 holds 32-bit words in `[CP_BASE, CP_END)`, and `CP_TAIL` stays inside it: after `CP_END - 4` comes
 `CP_BASE`. A command may wrap. The host keeps one word free, so a full ring never looks empty, and
 reuses the words behind `CP_HEAD`. `CP_BASE` is written only while the CP is idle (`IRQ_STATUS`
-bit 31 clear); the write also clears an error.
+bit 31 clear) or stopped by an error, which the write clears.
 
 The timestamp counts the GPU's clock cycles from reset (40 ns each at 25 MHz).
 

@@ -78,7 +78,7 @@ All `nogen`, decoded in `Borg.wireDraw`.
 The draw also uses the sequencer's existing registers: vertex and fragment
 shader address and length, bin base and row size, `SEQ_SETUP_BASE` (the
 records), the framebuffer, clear values, `CULL_CFG`, and the attachment
-registers. `SEQ_TRI_COUNT` is ignored.
+registers.
 
 ## Primitive assembly
 
@@ -529,9 +529,9 @@ Before the draw front end, the firmware wrote a descriptor per triangle, and
 a Pass-1 sequencer (`BorgGeometrySequencer`) ran a driver-supplied vertex and
 setup shader and staged a fixed uniform layout. It was removed on 2026-09-26,
 once `borgc` compiled for the draw front end by default, to fit the ULX3S.
-Its registers (`SEQ_DESC_BASE`, `SEQ_SETUP_ADDR/LEN`, `SEQ_INV_WIDTH`,
-`SEQ_TRI_COUNT`, `SEQ_RAST_ADDR/LEN`) keep their slots but have no hardware
-behind them. `SEQ_TRIGGER` always renders a draw; `DRAW_CFG.mode` only picks
+Its registers' slots (`SEQ_DESC_BASE`, `SEQ_SETUP_ADDR/LEN`, `SEQ_INV_WIDTH`,
+`SEQ_TRI_COUNT`, `SEQ_RAST_ADDR/LEN`) now hold the command processor's
+(docs/B17_command_processor.md). `SEQ_TRIGGER` always renders a draw; `DRAW_CFG.mode` only picks
 the MMIO pixel path's (`CMD_ENQUEUE`/`ITER`) program: 0 the three-plane edge
 test (`BorgRasterRom.instructions`), 1 the draw raster program.
 
@@ -601,7 +601,7 @@ in v2 the window words are `CSRRS` reads of `uniform0 + u`, the loads are
     DRAW_VS_CONST, DRAW_FS_CONST
     SEQ_TRIGGER = 1     ; then poll STATUS bit 5 (sequencer busy) until clear
 
-`SEQ_TRI_COUNT` is not used in draw mode. With `record_shift` 8 a record
+With `record_shift` 8 a record
 holds five varying components; use 10 for up to 64.
 
 ## Tests

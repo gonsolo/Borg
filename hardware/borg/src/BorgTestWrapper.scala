@@ -40,7 +40,7 @@ class BorgTestWrapper(
   val borg = Module(new Borg(cfg))
 
   io.uo_out         := 0.U
-  io.user_interrupt := false.B
+  io.user_interrupt := borg.io.irq
   borg.io.gpuMem    <> io.gpuMem
 
   val writeNDel  = RegNext(io.data_write_n, 3.U(2.W))

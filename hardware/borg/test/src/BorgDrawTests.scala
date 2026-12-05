@@ -81,7 +81,7 @@ object BorgDrawTests extends TestSuite {
     }
     half.clear()
     /** Bring the harness memory in line with `rom`: only what changed since the last time. */
-    private def syncRom(): Unit = harness.foreach { h =>
+    def syncRom(): Unit = harness.foreach { h =>
       for (a <- mirror.rom.keys.toSeq if !rom.contains(a)) {
         BorgDrawSim.put(h, mirror, a, 0); mirror.rom.remove(a) }
       for ((a, v) <- rom) BorgDrawSim.put(h, mirror, a, v)
@@ -155,7 +155,7 @@ object BorgDrawTests extends TestSuite {
              instances: Int = 1, count: Int = -1, frag: Seq[BigInt] = fs, keep: Boolean = false,
              sampleMaskCfg: Int = 0xF, depthCfg: Int = 7 | (1 << 3), occ: (Int, Int) = (0, 0xFFFF),
              extra: Seq[(UInt, BigInt)] = Nil, recordShift: Int = 8,
-             after: Seq[(UInt, BigInt)] = Nil): BigInt = {
+             after: Seq[(UInt, BigInt)] = Nil, kick: Boolean = true): BigInt = {
       val fragW = CsrOutputs(frag)
       rom ++= fragW.zipWithIndex.map { case (w, i) => (fsAddr + 4 * i) -> w }
       borg.reset.poke(true.B)
@@ -208,6 +208,7 @@ object BorgDrawTests extends TestSuite {
       reg(BorgGpuRegs.sample_mask_cfg_offset, sampleMaskCfg)
       syncRom()
       for ((r, v) <- extra) reg(r, v)
+      if (!kick) return 0                  // the caller starts the render
       reg(BorgGpuRegs.seq_trigger_offset, 1)
       for ((r, v) <- after) reg(r, v)
       var seen = false; var cleared = false
