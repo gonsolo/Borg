@@ -84,6 +84,8 @@ depending on your goal:
 - [Partial render](B11_partial_render.md) — Render what is binned when a bin fills, then continue
 - [Copy engine](B16_copy_engine.md) — Copy lists: buffer and image copies and fills in bursts,
   ordered with the render passes
+- [Command processor](B17_command_processor.md) — Command streams in memory: passes, dispatches,
+  copies, memory writes and waits, fences and an interrupt, without the host
 - [SPIR-B](spirb.md) — The shader binary format borgc writes and borgvk loads
 - [The Hutt CPU](A3_hutt_cpu.md) — Multi-cycle RV32I/RV64I core with Decoupled buses
 
