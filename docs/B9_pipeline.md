@@ -286,6 +286,11 @@ of the dispatcher's helper bits. Neither costs a cycle (3,988,024 cycles either 
 `GpuMemMig` registers the request (the long wire ends at a flop) and answers a read within its
 held line in that cycle, a cycle after the request, as before it was registered.
 
+On the Nexys Video (2026-12-06) the memory handshake path is 25.1 ns (37.4 ns before), and the
+link top runs at 33.3 MHz (30 ns met). 50 MHz fails by 7.2 ns in the core: the FMAs of the
+raster unit, the sampler and the lanes, fetch into issue, and pass 2's sequencer. vkQuake
+160x100 on the board: 4.58M GPU cycles and 179 ms per frame, against 6.13M and 284 ms.
+
 ## Wafer
 
 Superseded: Wafer runs step 1 with three read ports (see "As built"). The plan was:
