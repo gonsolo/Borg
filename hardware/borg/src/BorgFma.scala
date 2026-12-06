@@ -83,33 +83,38 @@ class BorgFma(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val m_cSign      = RegEnable(s1_cSign,      false.B, io.pipeEn1)
   private val m_prodZero   = RegEnable(s1_prodZero,   false.B, io.pipeEn1)
   private val m_cZero      = RegEnable(s1_cZero,      false.B, io.pipeEn1)
+  // The alignment exponents too, beside the multiplier: off stage 2's adder chain.
+  private val MINEXP  = (-128).S(EW.W)
   // EW already has headroom; the extra bit is only Chisel's +& width growth.
-  private val m_prodLowExp = RegEnable(s1_prodLowExp(EW - 1, 0).asSInt, 0.S(EW.W), io.pipeEn1)
-  private val m_cLowExp    = RegEnable(s1_cLowExp,    0.S(EW.W), io.pipeEn1)
+  private val s1_pLow  = s1_prodLowExp(EW - 1, 0).asSInt
+  private val s1_pTop  = Mux(s1_prodZero, MINEXP, s1_pLow + (2 * SIG - 1).S)
+  private val s1_cTop  = Mux(s1_cZero,    MINEXP, s1_cLowExp + (SIG - 1).S)
+  private val s1_top   = Mux(s1_pTop > s1_cTop, s1_pTop, s1_cTop) + 2.S
+  private def downBy(downS: SInt): UInt =
+    Mux(downS < 0.S, 0.U, Mux(downS > F.S, F.U, downS.asUInt))(log2Ceil(F + 1) - 1, 0)
+  private val DW = log2Ceil(F + 1)
+  private val m_topExp   = RegEnable(s1_top, 0.S(EW.W), io.pipeEn1)
+  private val m_prodDown =
+    RegEnable(downBy(s1_top - (s1_pLow + (2 * SIG - 1).S)), 0.U(DW.W), io.pipeEn1)
+  private val m_cDown    =
+    RegEnable(downBy(s1_top - (s1_cLowExp + (SIG - 1).S)), 0.U(DW.W), io.pipeEn1)
   private val m_specialNaN = RegEnable(s1_specialNaN, false.B, io.pipeEn1)
   private val m_specialInf = RegEnable(s1_specialInf, false.B, io.pipeEn1)
   private val m_specialSign= RegEnable(s1_specialSign,false.B, io.pipeEn1)
 
   // Stage 2: align and signed sum.
-  private val MINEXP  = (-128).S(EW.W)
-  private val prodTop = Mux(m_prodZero, MINEXP, m_prodLowExp + (2 * SIG - 1).S)
-  private val cTop    = Mux(m_cZero,    MINEXP, m_cLowExp + (SIG - 1).S)
-  private val topExp  = Mux(prodTop > cTop, prodTop, cTop) + 2.S
+  private val topExp  = m_topExp
 
-  private def place(sig: UInt, sigBits: Int, downS: SInt): (UInt, Bool) = {
+  private def place(sig: UInt, sigBits: Int, down: UInt): (UInt, Bool) = {
     val topAligned = (sig << (F - sigBits)).asUInt
-    val downClamped = Mux(downS < 0.S, 0.U, Mux(downS > F.S, F.U, downS.asUInt))
-    val down = downClamped(log2Ceil(F + 1) - 1, 0)
     val shifted = (topAligned >> down)(F - 1, 0)
     val mask = ((1.U << down) - 1.U)(F - 1, 0)
     val sticky = (topAligned & mask).orR
     (shifted, sticky)
   }
 
-  private val prodDown = topExp - (m_prodLowExp + (2 * SIG - 1).S)
-  private val cDown    = topExp - (m_cLowExp + (SIG - 1).S)
-  private val (prodFieldRaw, prodStk) = place(m_prodSig, 2 * SIG, prodDown)
-  private val (cFieldRaw, cStk)        = place(m_cSig, SIG, cDown)
+  private val (prodFieldRaw, prodStk) = place(m_prodSig, 2 * SIG, m_prodDown)
+  private val (cFieldRaw, cStk)        = place(m_cSig, SIG, m_cDown)
   private val prodField = Mux(m_prodZero, 0.U(F.W), prodFieldRaw)
   private val cField    = Mux(m_cZero,    0.U(F.W), cFieldRaw)
   private val prodExt   = Cat(prodField, Mux(m_prodZero, false.B, prodStk))
