@@ -279,6 +279,12 @@ The registers themselves hold what the last played block wrote, as before; a fre
 none, so a list's blocks must each set the whole state (borgvk's do: a register the blocks differ
 in is in every block).
 
+Measured on the frozen vkQuake world pass (spawn, direct_sim): of 999 switches 860 find their
+state in a context, 139 play a block; pass 2 goes from 2.01M to 1.74M cycles, the switch wait
+from 0.47M to 5k, and the core is busy 97% of it. Two contexts keep less: the three world passes
+take 3.02M, 3.35M and 6.74M cycles against 2.93M, 3.27M and 6.52M with four (3.20M, 3.50M and
+7.03M with one). On the board vkQuake at 160x100 takes 3.25M GPU cycles a frame against 3.57M.
+
 ## Sequencer FSM State Count
 
 - 29: Vertex sequencer (Total 11): sIdle … sWaitSetup (10) + sLoadMVP (11)
