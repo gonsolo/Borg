@@ -196,7 +196,8 @@ exactly. Where it differs from the table above:
   instruction waits only if it reads or writes a unit's destinations (rd until rd + n: 4 for TEX,
   3 for FATTR), is a store or AMO against its slot's TEX or a TEX against its store or AMO, or is
   a halt, `BARRIER`, `ZTEST`, `RAST` or CSR write (these wait for all of the slot's units, and
-  `ZTEST` and `RAST` hold their slot until they finish). Each unit serves one slot at a time.
+  `ZTEST` and `RAST` hold their slot until they finish). Each unit serves one slot at a time;
+  the memory unit holds a second instruction (see "Memory unit" below).
 - Write port: a unit writes back in a cycle W leaves free, after two starved cycles it forces
   a bubble for the instructions that write back; one unit at a time is granted the port.
 - Fragment order: the dispatcher starts every quad, then holds back its tile-buffer work (early
@@ -289,6 +290,76 @@ On the Nexys Video (2026-12-06) the memory handshake path is 25.1 ns (37.4 ns be
 link top runs at 33.3 MHz (30 ns met). 50 MHz fails by 7.2 ns in the core: the FMAs of the
 raster unit, the sampler and the lanes, fetch into issue, and pass 2's sequencer. vkQuake
 160x100 on the board: 4.58M GPU cycles and 179 ms per frame, against 6.13M and 284 ms.
+
+## Memory unit: write bursts and a second instruction (2026-12-06)
+
+Where the memory unit's time goes (a trace of every memory instruction on the direct simulator,
+S7's bursts and S8's compute on all slots, read latency 6, write 3):
+
+- An instruction holds the unit from issue to its end, and the next waits for that end before
+  it issues: two cycles from issue to the operands and one before the next issue, about three
+  per instruction. A cached load that hits takes three more (request, lookup, write-back), so
+  hits ran at one every six to seven cycles.
+- A store went out word by word, lane after lane: 26 cycles for a quad's four words, also when
+  they are consecutive (a buffer element per invocation, an image row, shared memory).
+- Loads whose lanes fall in different lines miss one after another, one fill at a time: 44 of a
+  copy kernel's 58 cycles per load (`copy_ssbo`, a 256-byte stride per invocation). Only more
+  than one request in flight helps there.
+- vkQuake's world pass (v1-f19): the unit is busy 32% of the cycles and a slot waits for it in
+  23%; per instruction 8 cycles for a load (92% of them uniform hits), 11 for FATTR, 13 for a
+  SOUT.
+
+Built:
+
+- **Write bursts.** Word stores and SOUTs of consecutive lanes to consecutive words of one
+  16-byte line are one write burst of 1, 2 or 4 words (a power of two: the ASIC link's packets);
+  the unit sends the halfword beats itself. A hit line keeps the burst's words.
+- **A second instruction.** The core keeps up to two instructions in the memory unit: the next
+  issues while one runs, waits in the unit with its operands and starts a cycle after the first
+  ends. The issue logic keeps the slot and destinations of both (`UnitHeld`); a slot's later
+  instructions wait on either as they waited on one.
+
+Each instruction's word goes from issue to the operands with the core's stages, so a second
+issue never overwrites the first's decode. A flag per held instruction, not a counter, keeps
+the issue path as short as before: the Nexys link top meets 33.3 MHz (WNS +0.109 ns; -0.021 ns
+with a counter compared in the issue path).
+
+On the direct simulator (S7 and S8 merged, read latency 6), results, images and memories are
+the same, and so is every count of instructions issued; cycles:
+
+| Workload | Before | Write bursts | And a second instruction |
+|---|---|---|---|
+| 12 compute cases (S8's perf set) | 3,279,049 | -10.5% | -18.6% |
+| 122 CTS cases: graphicsfuzz (32) | 123,587,774 | | -11.9% |
+| texture (16) | 67,597,851 | | -6.5% |
+| pipeline, draw, rasterization | 36,143,971 | | -0.5% |
+| vkQuake's 11 passes | 56,082,532 | -0.0% | -5.9% |
+| (world passes; warp passes) | | | (-3.2 to -4.0%; -7.1%) |
+| vkcube, six sizes | 43,219,748 | | -0.3% |
+
+The compute list (S8's 116 cases) passes as before: 86 Pass, 30 NotSupported.
+
+On the Nexys Video at 33.3 MHz (2026-12-06), the CTS sample (2,648 Pass, 1 NotSupported) and the
+compute list pass as before. vkQuake 160x100, today's settings, this branch alone: 4.45M GPU
+cycles and 167 ms per frame, against 4.58M and 179 ms (S7). With GPU lightmaps and the compute
+warp, S7 and S8 merged, before and with these two:
+
+| vkQuake 160x100, GPU lightmaps | Before | With |
+|---|---|---|
+| Lightmap rebuild (`update_lightmap`) | 305.8M | 267.3M (-12.6%) |
+| `indirect.comp`, per frame | 3.20M | 2.70M (-15.5%) |
+| Render passes per frame | 2.41M | 2.28M (-5.6%) |
+| Frames in 300 s | 78 | 86 |
+
+GF180 (Wafer, yosys, at ec7aa409): the memory unit's logic grows from 0.192 to 0.278 mm²
+(+0.086 mm², the queued instruction's operands are 4 x 3 words), Borg from 15.071 to 15.159 mm²
+(+0.6%).
+
+Next: loads whose lanes miss in different lines still fill one after another (a copy kernel's
+44 of 58 cycles per load); that needs more than one request in flight on `GpuMemIO` and its
+memories. A varying sent as a0, a1 - a0 and a2 - a0 takes three SOUTs of one lane each;
+computed in the lanes of one quad, the three words would go out as one burst. AMOs take 15
+cycles a lane.
 
 ## Wafer
 
