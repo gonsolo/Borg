@@ -89,12 +89,13 @@ class SeqFlusherIO extends Bundle {
   val flushBank = Output(UInt(1.W))
 }
 
-class SeqIteratorIO(val coordWidth: Int, pages: Int = 2) extends Bundle {
+class SeqIteratorIO(val coordWidth: Int, pages: Int = 2, contexts: Int = 1) extends Bundle {
   val clear = Output(Bool())
   // Drained before the tile flush.
   val dispatcherIdle = Input(Bool())
   val pageBusy = Input(Vec(pages, Bool()))   // a quad in flight still reads the uniform page
   val bankBusy = Input(Vec(2, Bool()))       // a quad in flight renders into the tile bank
+  val ctxBusy  = Input(Vec(contexts, Bool()))  // a quad in flight carries the draw context
   val enqueue = Valid(new Coord(coordWidth))
   val iterate = Output(Bool())
   val complete = Input(Bool())
@@ -118,7 +119,7 @@ class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
   val binner = new SeqBinnerIO(cfg)
   val store = new SeqStoreIO
   val flusher = new SeqFlusherIO
-  val iter = new SeqIteratorIO(cfg.coordWidth, cfg.uniformPages)
+  val iter = new SeqIteratorIO(cfg.coordWidth, cfg.uniformPages, cfg.contexts)
 
   val dma = new SeqDmaIO(cfg)
 
@@ -153,6 +154,8 @@ class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
   val topLeft    = Output(Vec(3, Bool()))
   val attPass    = Output(UInt(3.W))
   val regWrite   = Decoupled(new RegWrite)
+  val ctx        = Output(UInt(cfg.ctxBits.W))   // pass 2's: a new quad's draw context
+  val ctxCtl     = Output(new DrawContextIO(cfg))
   val codeBase    = Input(UInt(GpuMemIO.AddrBits.W))
   val setCodeBase = Valid(UInt(GpuMemIO.AddrBits.W))
 }
@@ -410,6 +413,9 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   p2.io.iter.dispatcherIdle := io.iter.dispatcherIdle
   p2.io.iter.pageBusy       := io.iter.pageBusy
   p2.io.iter.bankBusy       := io.iter.bankBusy
+  p2.io.iter.ctxBusy        := io.iter.ctxBusy
+  io.ctx    := p2.io.ctx
+  io.ctxCtl := p2.io.ctxCtl
   p2.io.iter.complete       := io.iter.complete
   p2.io.iter.stall          := io.iter.stall
 

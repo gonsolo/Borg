@@ -49,6 +49,9 @@ class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
   val quadPage        = Input(UInt(cfg.pageBits.W))   // the page a new quad's triangle is in
   val occOutside      = Input(Bool())
   val pageBusy        = Output(Vec(cfg.uniformPages, Bool()))
+  val ctx             = Input(UInt(cfg.ctxBits.W))   // a new quad's draw context
+  val ctxCtl          = Input(new DrawContextIO(cfg))
+  val ctxBusy         = Output(Vec(cfg.contexts, Bool()))
 
   val iter          = Output(new Coord(cfg.coordWidth))
   // per-lane pre-advance positions
@@ -131,9 +134,10 @@ class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.alphaWrite.foreach(_ := dispatcher.io.alphaWrite.get)
   io.alphaWriteMask.foreach(_ := dispatcher.io.alphaWriteMask.get)
   // Each lane's pre-advance position, the one that produces shaderTileIndex.
+  private val scissor = DrawContext(cfg, io.scissor, io.ctxCtl)(io.ctx)
   for (i <- 0 until cfg.fragLanes) {
     dispatcher.io.scissorPass(i) :=
-      ScissorConfig.passes(io.scissor, iterator.io.shaderIter(i).x +& io.pixelOrigin.x,
+      ScissorConfig.passes(scissor, iterator.io.shaderIter(i).x +& io.pixelOrigin.x,
                            iterator.io.shaderIter(i).y +& io.pixelOrigin.y)
   }
   dispatcher.io.covDelta.foreach(_ := io.covDelta.get)
@@ -142,6 +146,9 @@ class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   dispatcher.io.uniformPage := io.quadPage
   dispatcher.io.occOutside := io.occOutside
   io.pageBusy := dispatcher.io.pageBusy
+  dispatcher.io.ctx := io.ctx
+  dispatcher.io.ctxCtl := io.ctxCtl
+  io.ctxBusy := dispatcher.io.ctxBusy
   dispatcher.io.sampleCfg := io.sampleCfg
   io.laneCoverage := dispatcher.io.laneCoverage
   dispatcher.io.rawColor := io.rawColor

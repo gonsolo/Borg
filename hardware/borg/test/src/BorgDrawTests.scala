@@ -788,6 +788,86 @@ object BorgDrawTests extends TestSuite {
             s"draw-by-draw image (${ref.distinct.size} colours)")
   }
 
+  /** Draw contexts (docs/07_tbr.md): a list whose draws switch state at every triangle of every
+    * tile -- fragment PC, constants, root, blend, depth, scissor and sample mask. The image and
+    * the occlusion count are those of one context (a switch drains), in fewer cycles. */
+  def contextScene(rig: DrawRig, msaa: Boolean): (Seq[(Int, Int, Int)], BigInt, BigInt) = {
+    import Opcodes._
+    import Instructions.FATTR
+    def interp(rd: Int, k: Int) = Seq(FATTR(rd = 10, index = k), FMUL_S(rd, 5, 10),
+      FMADD_S(rd, 6, 11, rd), FMADD_S(rd, 7, 12, rd))
+    // r, g: a varying or the constant u21; b: the word at the root.
+    val blue = Seq(CSRRS(9, 0, Csr.Root), LW(rd = 28, rs1 = 9), BigInt(0))
+    // Both in one image, as CsrOutputs leaves them: draw() only appends to the last.
+    val fsX = CsrOutputs(interp(26, 0) ++ Seq(ldU(27, 21)) ++ blue)
+    val fsY = CsrOutputs(Seq(ldU(26, 21)) ++ interp(27, 1) ++ blue)
+    val pcY = 1 + fsX.size
+    val one = if (msaa) 0 else 0x40
+    val add = 1 | 1 << 1 | 1 << 6 | 1 << 14 | 1 << 19   // ONE + ONE, both equations
+    val mask = BigInt(0xF) << 27
+    case class St(pc: Int, u21: Double, root: Double, blend: BigInt, depth: Int, scissor: Boolean,
+                  samples: Int)
+    val states = Seq(St(1, 0.25, 0.5, mask, 7 | 8, false, 0xF),
+                     St(pcY, 0.125, 0.25, mask | add, 1 | 8, true, 0x5),
+                     St(1, 0.75, 0.125, mask, 1, false, 0xA))
+    val list = 0xD000; val blocks = 0xD100; val consts = 0xB180; val roots = 0xB300
+    def block(a: Int, regs: Seq[(UInt, BigInt)]): Unit = {
+      rig.rom(a) = BigInt(regs.size)
+      for (((r, v), i) <- regs.zipWithIndex) {
+        rig.rom(a + 4 + 8 * i) = r.litValue; rig.rom(a + 8 + 8 * i) = v }
+    }
+    for ((st, k) <- states.zipWithIndex) {
+      val c = consts + 0x40 * k
+      rig.rom(c) = rig.f32(0); rig.rom(c + 4) = rig.f32(st.u21)
+      rig.rom(roots + 4 * k) = rig.f32(st.root)
+      block(blocks + 0x100 * k, Seq(
+        BorgGpuRegs.seq_frag_addr_offset -> BigInt(rig.fsAddr),
+        BorgGpuRegs.frag_pc_offset -> BigInt(st.pc),
+        BorgGpuRegs.draw_fs_const_offset -> BigInt(c),
+        BorgGpuRegs.desc_flush_offset -> BigInt(0),
+        BorgGpuRegs.root_offset -> BigInt(roots + 4 * k),
+        BorgGpuRegs.blend_cfg_offset -> st.blend,
+        BorgGpuRegs.depth_cfg_offset -> BigInt(st.depth),
+        BorgGpuRegs.scissor_x_offset -> BigInt(6 << 13),
+        BorgGpuRegs.scissor_y_offset -> (BigInt(1) | BigInt(8 << 13) |
+                                         BigInt(if (st.scissor) 1 << 26 else 0)),
+        BorgGpuRegs.sample_mask_cfg_offset -> BigInt(st.samples | one)))
+    }
+    val rnd = new scala.util.Random(13)
+    def v() = at(rnd.nextDouble() * 8, rnd.nextDouble() * 8, 1, z = 0.1 + 0.8 * rnd.nextDouble(),
+                 r = rnd.nextDouble(), g = rnd.nextDouble())
+    // Big triangles, so both tiles hold every draw's quads.
+    val tris = Seq.fill(9)(Seq(at(-4, -4, 1, z = 0.1 + 0.8 * rnd.nextDouble()), v(), v()))
+    for (i <- tris.indices) {
+      val params = blocks + 0x400 + 0x40 * i
+      block(params, Seq(BorgGpuRegs.draw_first_vertex_offset -> BigInt(3 * i),
+                        BorgGpuRegs.draw_vertex_count_offset -> BigInt(3)))
+      rig.rom(list + 8 * i) = BigInt(blocks + 0x100 * (i % 3))
+      rig.rom(list + 8 * i + 4) = BigInt(params)
+    }
+    rig.rom(list + 8 * tris.size) = BigInt(0); rig.rom(list + 8 * tris.size + 4) = BigInt(0)
+    val occ = rig.draw(tris.flatten, frag = fsX ++ fsY, sampleMaskCfg = 0xF | one,
+                       extra = Seq(BorgGpuRegs.render_list_offset -> BigInt(list)))
+    val cycles = rawRead(rig.borg, BorgGpuRegs.perf_total_offset.litValue.toInt)
+    (for (y <- 0 until Size; x <- 0 until Size) yield rig.pixel(x, y), occ, cycles)
+  }
+
+  def contextsMatchOne(msaa: Boolean): Unit = {
+    var one: (Seq[(Int, Int, Int)], BigInt, BigInt) = null
+    run("draw contexts: one", suiteCfg.copy(drawContexts = 1)) { rig =>
+      one = contextScene(rig, msaa) }
+    run("draw contexts: four", suiteCfg) { rig =>
+      val (img, occ, cycles) = contextScene(rig, msaa)
+      for (i <- img.indices) Predef.assert(img(i) == one._1(i),
+        s"pixel (${i % Size},${i / Size}): ${img(i)}, one context ${one._1(i)}")
+      Predef.assert(occ == one._2, s"occlusion count $occ, one context ${one._2}")
+      Predef.assert(img.distinct.size > 6, "the image is degenerate")
+      println(s"  9 draws, 3 states, a switch at every triangle: ${img.distinct.size} colours, " +
+              s"$occ samples, $cycles cycles (one context ${one._3})")
+      Predef.assert(cycles < one._3, "the contexts saved nothing")
+    }
+  }
+
   /** docs/B11_partial_render.md: with one entry per bin every triangle is a part of its own,
     * and the render must equal the one whose bins hold them all -- colour, depth and the
     * occlusion count, which sees a triangle drawn twice even where depth hides it. */
@@ -1329,6 +1409,15 @@ object BorgDrawQuadTests extends TestSuite {
     utest.test("simt_corners_one_per_lane") {
       run("4 lanes, 4 lanes", quadCfg){ rig => perspective(rig); nearPlane(rig); topologies(rig) }
     }
+  }
+}
+
+/** Draw contexts against one context (docs/07_tbr.md): two simulators per test. */
+object BorgDrawContextTests extends TestSuite {
+  import BorgDrawTests._
+  val tests = Tests {
+    utest.test("interleaved_draws_switch_without_a_drain") { contextsMatchOne(msaa = false) }
+    utest.test("interleaved_draws_switch_without_a_drain_at_msaa") { contextsMatchOne(msaa = true) }
   }
 }
 

@@ -21,7 +21,7 @@ class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
   val mmio    = new SeqMmioIO(cfg)
   val binner  = new SeqBinnerIO(cfg)  // only countReadAddr/countReadEn/countReadData used
   val flusher = new SeqFlusherIO
-  val iter    = new SeqIteratorIO(cfg.coordWidth, cfg.uniformPages)
+  val iter    = new SeqIteratorIO(cfg.coordWidth, cfg.uniformPages, cfg.contexts)
   val dma     = new SeqDmaIO(cfg)
 
   val covDelta = if (cfg.samples > 1)
@@ -53,6 +53,9 @@ class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
   // A list's fragment shaders run from DRAM through the I-cache: the code base, and setting it.
   val codeBase    = Input(UInt(GpuMemIO.AddrBits.W))
   val setCodeBase = Valid(UInt(GpuMemIO.AddrBits.W))
+  // A list's draw contexts: the one new quads take, and the copy of the registers into one.
+  val ctx    = Output(UInt(cfg.ctxBits.W))
+  val ctxCtl = Output(new DrawContextIO(cfg))
 }
 
 class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
@@ -109,9 +112,19 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
   private val fsValid = RegInit(false.B)
   private val fsAddr  = Reg(chiselTypeOf(io.mmio.fragShaderAddr))
   private val fsLen   = Reg(chiselTypeOf(io.mmio.fragShaderLen))
-  // Likewise the fragment constants in the uniform pages.
-  private val fcValid = RegInit(false.B)
-  private val fcBase  = Reg(chiselTypeOf(io.mmio.fsConstBase))
+  // Render lists: draw contexts (docs/07_tbr.md). Each holds a state block's registers, code base
+  // and, in the uniform page of its number, constants; quads carry curCtx. A switch to a held
+  // state is free, another loads the next context no quad carries, round robin.
+  private val K = cfg.contexts
+  private val ctxOk    = RegInit(VecInit(Seq.fill(K)(false.B)))
+  private val ctxState = Reg(Vec(K, UInt(stateBits.W)))
+  private val ctxBase  = Reg(Vec(K, UInt(GpuMemIO.AddrBits.W)))
+  private val fcOk     = RegInit(VecInit(Seq.fill(K)(false.B)))   // the page's constants: fcBase's
+  private val fcBase   = Reg(Vec(K, chiselTypeOf(io.mmio.fsConstBase)))
+  private val curCtx   = RegInit(0.U(cfg.ctxBits.W))
+  private val loadCtx  = RegInit(0.U(cfg.ctxBits.W))
+  private val ctxNext  = RegInit(0.U(cfg.ctxBits.W))
+  private def wrapCtx(c: UInt): UInt = if (K == 1) 0.U else c(log2Ceil(K) - 1, 0)
   val cacheVictim = RegInit(0.U(cfg.pageBits.W))
   val covDeltaCache = if (cfg.samples > 1)
     Some(RegInit(VecInit(Seq.fill(setupPages)(
@@ -205,6 +218,10 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     io.dma.desc  := dmaDescReg
     io.setCodeBase.valid := false.B
     io.setCodeBase.bits  := io.mmio.fragShaderAddr - 4.U
+    io.ctx := curCtx
+    io.ctxCtl.write.valid := false.B
+    io.ctxCtl.write.bits  := loadCtx
+    io.ctxCtl.held        := io.listMode && state =/= sIdle
 
     io.uniformWrite.en   := false.B
     io.uniformWrite.addr := 0.U
@@ -258,8 +275,15 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
       is(sWaitFlush)       { handleWaitFlush() }
       is(sWaitFlushSync)   { handleWaitFlushSync() }
       is(sNextRenderTile)  { handleNextRenderTile() }
-      is(sPlayState)       { when(io.playDone) { state := sLoadFragShader } }
-      is(sResumeTri)       { uniformPage := savedPage; resumeTri := false.B; state := sEnqueueTile }
+      is(sPlayState)       {
+        io.ctxCtl.write.valid := io.playDone
+        when(io.playDone) { state := sLoadFragShader }
+      }
+      is(sResumeTri)       {
+        uniformPage := savedPage; resumeTri := false.B
+        ctxOk(loadCtx) := true.B; ctxState(loadCtx) := curState; curCtx := loadCtx
+        state := sEnqueueTile
+      }
       is(sEndPass)         { handleEndPass() }
     }
   }
@@ -271,7 +295,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
       curState    := 0.U
       resumeTri   := false.B
       fsValid     := false.B
-      fcValid     := false.B
+      ctxOk.foreach(_ := false.B); fcOk.foreach(_ := false.B)
+      curCtx := 0.U; loadCtx := 0.U; ctxNext := 0.U
       // A render list loads each state's fragment shader at its first triangle.
       state       := Mux(io.listMode, sStartPass2, sLoadRastShader)
     }
@@ -295,14 +320,17 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     desc.dest     := 0.U  // dest=0 -> IMEM
     desc.offset   := 1.U  // BORG_IMEM_FRAG_OFFSET
 
-    // A list's shaders share one code base, each at its own FRAG_PC: only a new base flushes.
+    // A list's shaders share one code base, each at its own FRAG_PC: only a new base flushes,
+    // once no quad runs the old code.
     val base = io.mmio.fragShaderAddr - 4.U
     when(io.listMode) {
-      when(!fsValid || io.codeBase =/= base) {
-        io.setCodeBase.valid := true.B
+      val newBase = !fsValid || io.codeBase =/= base
+      when(!newBase || io.iter.dispatcherIdle) {
+        io.setCodeBase.valid := newBase
+        ctxBase(loadCtx) := base
+        fsValid := true.B
+        state   := sLoadFsConst
       }
-      fsValid := true.B
-      state   := sLoadFsConst
     }.elsewhen(fsValid && fsAddr === io.mmio.fragShaderAddr && fsLen === io.mmio.fragShaderLen) {
       state := sLoadFsConst
     }.otherwise {
@@ -317,8 +345,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     }
   }
 
-  /** The fragment constant window, into page 0, which the fragment shaders read it from; the
-    * record DMA only writes the words below it. */
+  /** The fragment constant window, into the draw context's page, which the fragment shaders read
+    * it from; the record DMA only writes the words below it. */
   private def handleLoadFsConst(): Unit = {
     val first = BorgSetupRom.Record.FsConstFirst
     val desc = Wire(new DMADescriptor)
@@ -326,13 +354,13 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     desc.length   := (32 - first).U
     desc.dest     := 1.U                      // uniforms, page = uniformPage
     desc.offset   := first.U
-    uniformPage   := 0.U
+    uniformPage   := loadCtx
     val afterFs = Mux(resumeTri, sResumeTri, sStartPass2)
-    when(io.mmio.fsConstBase === 0.U || resumeTri && fcValid && fcBase === io.mmio.fsConstBase) {
+    when(io.mmio.fsConstBase === 0.U || fcOk(loadCtx) && fcBase(loadCtx) === io.mmio.fsConstBase) {
       state := afterFs
     }.otherwise {
-      fcValid := true.B
-      fcBase  := io.mmio.fsConstBase
+      fcOk(loadCtx)   := true.B
+      fcBase(loadCtx) := io.mmio.fsConstBase
       dmaDescReg   := desc
       io.dma.desc  := desc
       io.dma.start := true.B
@@ -492,13 +520,29 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
 
   private def handleEnqueueTile(): Unit = {
     when(io.listMode && triState =/= curState) {
-      // Another draw's state: once the quads in flight are done, play its block, load its
-      // fragment shader and constants, come back.
-      when(io.iter.dispatcherIdle) {
+      // Another draw's state: a context holding it, else play its block into a free one, load its
+      // code base and constants, come back. Older quads run on with theirs.
+      val hits = VecInit((0 until K).map(c => ctxOk(c) && ctxState(c) === triState))
+      val hit  = PriorityEncoder(hits)
+      val order = (0 until K).map(k => wrapCtx(ctxNext + k.U))
+      val free  = order.map(c => !io.iter.ctxBusy(c))
+      val victim = PriorityMux(free, order)
+      when(hits.asUInt.orR) {
+        val newBase = ctxBase(hit) =/= io.codeBase
+        when(!newBase || io.iter.dispatcherIdle) {
+          io.setCodeBase.valid := newBase
+          io.setCodeBase.bits  := ctxBase(hit)
+          curCtx   := hit
+          curState := triState
+        }
+      }.elsewhen(free.reduce(_ || _)) {
         io.playReq := true.B
         curState   := triState
         savedPage  := uniformPage
         resumeTri  := true.B
+        loadCtx    := victim
+        ctxOk(victim) := false.B
+        ctxNext    := wrapCtx(victim + 1.U)
         state      := sPlayState
       }
     }.otherwise {

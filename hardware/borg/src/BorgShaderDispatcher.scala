@@ -81,6 +81,10 @@ class BorgShaderDispatcherIO(val cfg: BorgConfig) extends Bundle {
   val uniformPage  = Input(UInt(cfg.pageBits.W))
   val occOutside   = Input(Bool())
   val pageBusy     = Output(Vec(cfg.uniformPages, Bool()))   // a quad in flight reads the page
+  // A new quad's draw context: while held, its state above is the context's copy.
+  val ctx          = Input(UInt(cfg.ctxBits.W))
+  val ctxCtl       = Input(new DrawContextIO(cfg))
+  val ctxBusy      = Output(Vec(cfg.contexts, Bool()))
   // The tile bank a new quad renders into, the engine's quad's, and the banks quads are in.
   val bank         = Input(UInt(1.W))
   val tileBank     = Output(UInt(1.W))
@@ -149,8 +153,16 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     when(io.pixelReady) { r(newSlot) := live }
     q => r(q)
   }
-  private val (topLeftOf, pageOf, occOf) =
-    (tri(io.topLeft), tri(io.uniformPage), tri(io.occOutside))
+  private val (topLeftOf, pageOf, occOf, ctxOf) =
+    (tri(io.topLeft), tri(io.uniformPage), tri(io.occOutside), tri(io.ctx))
+  private val stOf: UInt => QuadDrawState = {
+    val live = Wire(new QuadDrawState(cfg))
+    live.fragPc := io.fragPcReg; live.depthCompareOp := io.depthCompareOp
+    live.depthWriteEn := io.depthWriteEn; live.sample := io.sampleCfg
+    live.blend.foreach(_ := io.blendCfg.get); live.stencil.foreach(_ := io.stencilCfg.get)
+    val of = DrawContext(cfg, live, io.ctxCtl)
+    q => of(ctxOf(q))
+  }
   private val bankOf: UInt => UInt = if (cfg.tileBanks == 1) (_ => 0.U) else {
     val r = RegInit(VecInit(Seq.fill(S)(0.U(1.W))))
     when(io.pixelReady) { r(newSlot) := io.bank }
@@ -160,9 +172,9 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   private val covDeltaOf = io.covDelta.map(tri(_))
   private val frontFacingOf = io.frontFacing.map(tri(_))
   io.quadFrontFacing := frontFacingOf.fold(true.B)(_(io.iterSlot))
-  val cov  = new QuadCoverage(cfg, io.drawMode, topLeftOf, covDeltaOf, io.sampleCfg)
-  val outs = new FragOutputs(cfg, io.drawMode, io.depthUnorm, io.depthClamp, io.sampleCfg)
-  val ops  = new FragmentOps(cfg, io, outs.at(eq), cov.at(eq), scissorOf(eq), tileIndex,
+  val cov  = new QuadCoverage(cfg, io.drawMode, topLeftOf, covDeltaOf, stOf(_).sample)
+  val outs = new FragOutputs(cfg, io.drawMode, io.depthUnorm, io.depthClamp, stOf(_).sample)
+  val ops  = new FragmentOps(cfg, io, stOf(eq), outs.at(eq), cov.at(eq), scissorOf(eq), tileIndex,
                              frontFacingOf.map(_(eq)))
   io.laneCoverage := cov.at(io.csrSlot).laneMask
 
@@ -212,7 +224,7 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.traceQuads := io.pixelReady
   io.traceEmpty := PopCount(leftEmpty)
   io.traceWrite := io.tileWrite.en
-  io.traceBlend := io.tileWrite.en && io.blendCfg.map(_.enable).getOrElse(false.B)
+  io.traceBlend := io.tileWrite.en && stOf(eq).blend.map(_.enable).getOrElse(false.B)
 
   when(io.pixelReady) {
     cov.clear(newSlot)
@@ -230,7 +242,7 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     val wasActive = RegNext(st.running || st.autoRunPending, false.B)
     val finished  = wasActive && !st.running && !st.autoRunPending
     when(phase(q) === sRast && finished) {
-      when(cov.at(q.U).anyInside && io.fragPcReg =/= 0.U) {
+      when(cov.at(q.U).anyInside && stOf(q.U).fragPc =/= 0.U) {
         when(dstActive) { dstReq(q) := true.B }.otherwise { fragReq(q) := true.B }
       }.otherwise {
         phase(q) := sIdle
@@ -362,10 +374,10 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   private val fragWin = PriorityEncoder(fragReq)
   when(!io.pixelReady && fragReq.asUInt.orR) {
     io.coreTrigger.valid := true.B
-    io.coreTrigger.pc    := io.fragPcReg
+    io.coreTrigger.pc    := stOf(fragWin).fragPc
     io.coreTrigger.fragment := true.B
     io.triggerSlot       := fragWin
-    if (BorgDebug.trace) printf("[DISP] -> sFrag slot=%d pc=%d\n", fragWin, io.fragPcReg)
+    if (BorgDebug.trace) printf("[DISP] -> sFrag slot=%d pc=%d\n", fragWin, stOf(fragWin).fragPc)
   }
   for (q <- 0 until S) when(fragReq(q)) {
     phase(q) := Mux(!io.pixelReady && fragWin === q.U, sFrag, sFragGo)
@@ -383,6 +395,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.idle         := phase.map(_ === sIdle).reduce(_ && _)
   for (p <- 0 until cfg.uniformPages) io.pageBusy(p) :=
     (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce(_ || _)
+  for (c <- 0 until cfg.contexts) io.ctxBusy(c) :=
+    (0 until S).map(q => phase(q) =/= sIdle && ctxOf(q.U) === c.U).reduce(_ || _)
   for (b <- 0 until 2) io.bankBusy(b) :=
     (0 until S).map(q => phase(q) =/= sIdle && bankOf(q.U) === b.U).reduce(_ || _)
   when(occOf(eq)) { io.occSamples := 0.U }

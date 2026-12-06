@@ -11,8 +11,8 @@ import chisel3.util._
   * written on its own cycle, so it sees that sample's stored value; otherwise one colour goes to
   * every covered sample. Under ZTEST (`early`) only depth and stencil change, colour is rewritten
   * as read, and earlyPass keeps each sample's result for the late pass. */
-class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs#View,
-                  cov: QuadCoverage#View,
+class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState,
+                  outs: FragOutputs#View, cov: QuadCoverage#View,
                   scissorPass: Vec[Bool], tileIndex: Vec[UInt], frontFacing: Option[Bool]) {
   val perSample = cfg.samples > 1 && (cfg.hasBlend || cfg.hasStencil)
 
@@ -57,7 +57,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
       val zn = Mux(z === msb, 0.U(w.W), z)
       Mux(zn(w - 1), ~zn, zn | msb)
     }
-    CompareOp(io.depthCompareOp, key(newZ), key(oldZ))
+    CompareOp(st.depthCompareOp, key(newZ), key(oldZ))
   }
 
   /** Lane `lane`'s write of sample `smp` (0 when not perSample),
@@ -71,7 +71,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
     // Blend on UNORM8, back to FP16; blending off passes the
     // FP16 bits. The write mask always holds.
     val (blendR, blendG, blendB) = if (cfg.hasBlend) {
-      val cfgIn = io.blendCfg.get
+      val cfgIn = st.blend.get
       val src = srcReg.get
       val dst = stored.map(_.dst).getOrElse {
         val d = Wire(new Rgba8)
@@ -122,12 +122,12 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
     // depthWriteEnable needs one known sample per write; the broadcast path at MSAA always writes.
     // After ZTEST the depth is final in the tile buffer: keep it.
     io.tileWrite.data.z := (if (cfg.samples == 1 || perSample)
-                              Mux(io.depthWriteEn && !earlyDone, zReg(smp), rd.z)
+                              Mux(st.depthWriteEn && !earlyDone, zReg(smp), rd.z)
                             else outs.zClamp(outs.frag_z(lane)))
 
     // Stencil tests before depth but writes after it on every outcome, so it has its own enable.
     val stencilRes =
-      Option.when(cfg.hasStencil)(BorgStencil.evaluate(io.stencilCfg.get, frontFacing.get,
+      Option.when(cfg.hasStencil)(BorgStencil.evaluate(st.stencil.get, frontFacing.get,
       stored.map(_.stencil).getOrElse(io.stencilRead.get(smp)), depthPasses(zReg(smp), rd.z)))
 
     // Covered, not discarded, inside the scissor, and in the late pass inside alpha to coverage and
@@ -147,7 +147,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
       io.tileWrite.en       := pass
       when(early) { earlyPass(lane)(smp) := pass }
       // Counted where the tests run, never twice; one sample's identical copies count once.
-      val countThis = !io.sampleCfg.single || smp === 0.U
+      val countThis = !st.sample.single || smp === 0.U
       io.occSamples := (pass && !earlyDone && countThis).asUInt
       stencilRes.foreach { r =>
         io.stencilWrite.get     := r.newValue
@@ -165,7 +165,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, outs: FragOutputs
       io.tileWrite.en       := samplePass.reduce(_ || _)
       when(early) { samplePass.zipWithIndex.foreach { case (p, s) => earlyPass(lane)(s) := p } }
       io.occSamples :=
-        Mux(earlyDone, 0.U, Mux(io.sampleCfg.single, samplePass(0).asUInt, PopCount(samplePass)))
+        Mux(earlyDone, 0.U, Mux(st.sample.single, samplePass(0).asUInt, PopCount(samplePass)))
       stencilRes.foreach { r =>
         io.stencilWrite.get     := r.newValue
         io.stencilWriteMask.get := Mux(reached(0) && !earlyDone, Fill(cfg.samples, 1.U(1.W)), 0.U)

@@ -11,7 +11,7 @@ import chisel3.util._
   * mode FragCoord.z and the per-sample depths from the raster ROM's. Each quad slot keeps its
   * own; [[at]] gives one slot's. */
 class FragOutputs(cfg: BorgConfig, drawMode: Bool, depthUnorm: Bool, depthClamp: Bool,
-                  sampleCfg: SampleMaskConfig) {
+                  sampleCfgOf: UInt => SampleMaskConfig) {
   private val N = cfg.fragLanes
   private val all = ((1 << cfg.samples) - 1).U(cfg.samples.W)
   private def perSlot[T <: Data](x: => T): Vec[T] = VecInit(Seq.fill(cfg.quadSlots)(x))
@@ -65,6 +65,7 @@ class FragOutputs(cfg: BorgConfig, drawMode: Bool, depthUnorm: Bool, depthClamp:
     val frag_raw = FragOutputs.this.frag_raw.map(_(q));
     val frag_raw1 = FragOutputs.this.frag_raw1.map(_(q))
     val killed = FragOutputs.this.killed(q)
+    private val sampleCfg = sampleCfgOf(q)
     def rawSupported = FragOutputs.this.rawSupported
     def zClamp(z: UInt): UInt = FragOutputs.this.zClamp(z)
 
@@ -109,7 +110,7 @@ class FragOutputs(cfg: BorgConfig, drawMode: Bool, depthUnorm: Bool, depthClamp:
     def at(n: Int) = c.en && frag && c.addr === n.U
     def narrow(d: UInt): UInt = Fp16Fp32.narrow(d)
     frag_a.foreach { a => when(at(Csr.OutC3)) { a(q)(i) := narrow(c.data) } }
-    when(sampleCfg.shaderMask && at(Csr.SampleMask)) {
+    when(sampleCfgOf(q).shaderMask && at(Csr.SampleMask)) {
       fragMask(q)(i) := c.data(cfg.samples - 1, 0) }
     when(at(Csr.Discard)) { killed(q)(i) := killed(q)(i) || (c.data =/= 0.U) }
     when(at(Csr.OutC0)) {

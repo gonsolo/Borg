@@ -956,6 +956,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       // Flushing waits for it, or the flusher reads slot 15 before the dispatcher writes it.
       s.io.iter.dispatcherIdle  := rast.io.dispatcherIdle
       s.io.iter.pageBusy        := rast.io.pageBusy
+      s.io.iter.ctxBusy         := rast.io.ctxBusy
+      rast.io.ctx := s.io.ctx; rast.io.ctxCtl := s.io.ctxCtl
+      core.io.ctx := s.io.ctx; core.io.ctxCtl := s.io.ctxCtl
 
       s.io.coreStatus.running        := core.io.status.running
       s.io.coreStatus.autoRunPending := core.io.status.autoRunPending

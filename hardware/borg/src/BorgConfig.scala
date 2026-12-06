@@ -17,6 +17,8 @@ package borg
   * @param hasStencil      Stencil plane and test.
   * @param hasCompute      Compute dispatch and its invocation IDs in r30/r31.
   * @param quadSlots       Quads the core keeps in flight (docs/B9_pipeline.md, step 2).
+  * @param drawContexts    Draw states quads may carry in pass 2, each with its constants in a
+  *                        uniform page (docs/07_tbr.md), so at most one per page.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -30,13 +32,17 @@ case class BorgConfig(
     hasBlend: Boolean = true,
     hasStencil: Boolean = true,
     hasCompute: Boolean = true,
-    quadSlots: Int = 4
+    quadSlots: Int = 4,
+    drawContexts: Int = 4
 ) {
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
   require(Integer.bitCount(quadSlots) == 1, s"quadSlots must be a power of two, got $quadSlots")
   require(maxUniforms >= 32 && Integer.bitCount(maxUniforms) == 1,
           s"maxUniforms must be 32 times a power of two, got $maxUniforms")
   def uniformPages: Int = maxUniforms / 32
+  require(Integer.bitCount(drawContexts) == 1, s"drawContexts must be a power of two")
+  def contexts: Int = math.min(drawContexts, uniformPages)
+  def ctxBits: Int = math.max(1, chisel3.util.log2Ceil(contexts))
   def pageBits: Int = math.max(1, chisel3.util.log2Ceil(uniformPages))
   def unifAddrBits: Int = 5 + pageBits
   def slotBits: Int = chisel3.util.log2Ceil(quadSlots)

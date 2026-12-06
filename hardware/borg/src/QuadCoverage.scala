@@ -17,7 +17,8 @@ import chisel3.util._
   * order, exactly. Zf = 1 - Zn moves the other way at every sample: its deltas are Zn's negated.
   * Each quad slot keeps its own values; [[at]] gives one slot's coverage. */
 class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool],
-                   covDeltaOf: Option[UInt => Vec[Vec[UInt]]], sampleCfg: SampleMaskConfig) {
+                   covDeltaOf: Option[UInt => Vec[Vec[UInt]]],
+                   sampleCfgOf: UInt => SampleMaskConfig) {
   private val N = cfg.fragLanes
   private val w = cfg.totalBits
   private val nPlanes = 5
@@ -73,6 +74,7 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
 
   /** Slot q's coverage. */
   class View(q: UInt) {
+    private val sampleCfg = sampleCfgOf(q)
     /** Per lane, per sample: inside the triangle. */
     val geom: Vec[Vec[Bool]] = cfg.samples match {
       case 1 =>

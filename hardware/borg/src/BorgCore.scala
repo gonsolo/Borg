@@ -56,6 +56,9 @@ class BorgCoreIO(val cfg: BorgConfig) extends Bundle {
   val execFault       = Output(Bool())
 
   val root = Input(UInt(32.W))          // CSR root
+  // A triggered quad's draw context: its root and, in a render, its fragment constants' page.
+  val ctx    = Input(UInt(cfg.ctxBits.W))
+  val ctxCtl = Input(new DrawContextIO(cfg))
   // Valid from the cycle a compute invocation stops until the next starts: it stopped at a
   // BARRIER, and where it resumes.
   val barrier = if (cfg.hasCompute) Some(Output(Vec(cfg.quadSlots, new ComputeBarrierIO))) else None
@@ -114,6 +117,7 @@ class QuadSlot(cfg: BorgConfig) extends Bundle {
   val byRasterizer = Bool()   // triggered, not started by MMIO: reads uniformPage
   // A quad's triangle: the uniform page and FATTR's record as its trigger saw them.
   val page         = UInt(cfg.pageBits.W)
+  val ctx          = UInt(cfg.ctxBits.W)
   val attrBase     = UInt(GpuMemIO.AddrBits.W)
   // The vertex or setup run's record: where its SOUTs go, as its trigger saw them.
   val outBase      = UInt(GpuMemIO.AddrBits.W)
@@ -502,7 +506,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       trigSlot.fetchSetup := io.coreTrigger.isSetup
       trigSlot.fragment := io.coreTrigger.fragment
       when(!io.coreTrigger.fragment) {
-        trigSlot.page := io.uniformPage; trigSlot.attrBase := io.record.attrBase
+        trigSlot.page := io.uniformPage; trigSlot.ctx := io.ctx
+        trigSlot.attrBase := io.record.attrBase
         trigSlot.outBase := io.record.outBase; trigSlot.outInterleave := io.record.outInterleave
       }
       if (BorgDebug.trace) printf("[CORE] coreTrigger pc=%d isRast=%d\n",
@@ -551,7 +556,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       v.valid := RegEnable(valid, false.B, opEn); v.bits := RegEnable(bits(w - 1, 0), opEn)
       v
     }
-    val csrValue = MuxLookup(rv.csr, 0.U(w.W))(Seq(Csr.Root.U -> io.root,
+    val root = DrawContext(cfg, io.root, io.ctxCtl)(slot.ctx)
+    val csrValue = MuxLookup(rv.csr, 0.U(w.W))(Seq(Csr.Root.U -> root,
       Csr.Attachment.U -> io.attIndex.pad(w), Csr.Slot.U -> issueSlot.pad(w),
       Csr.FrontFacing.U -> Mux(io.frontFacing, 1.U(w.W), 0.U(w.W))))
     (latch(rv.aZero || rv.auipc || rv.csrrs && !rv.csrReg && !rv.csrWin,
@@ -564,10 +570,11 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val opEn = decoding || stages(cfg.cBusyLoad - 1, 1).orR
     val funct3 = RegEnable(opFlags.funct3, opEn)
     val addr = if (cfg.maxUniforms > 32) {
-      // In a render, the fragment constant window is page 0's, whatever page the triangle is in.
+      // In a render, the fragment constant window is the draw context's page, whatever page the
+      // triangle is in.
       val window = slot.fragment && io.render &&
         regs.rs1(4, 0) >= BorgSetupRom.Record.FsConstFirst.U
-      Cat(Mux(slot.byRasterizer, Mux(window, 0.U, slot.page), io.control.uniformWritePage),
+      Cat(Mux(slot.byRasterizer, Mux(window, slot.ctx, slot.page), io.control.uniformWritePage),
           regs.rs1(4, 0))
     } else {
       regs.rs1(4, 0)
