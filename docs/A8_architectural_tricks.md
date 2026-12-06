@@ -37,13 +37,11 @@ thousands of gates a real divider would require.
 ## 4. The 3-Copy Register File
 
 A typical CPU/GPU register file needs 2 or 3 read ports to fetch operands simultaneously. However,
-FPGA Block RAMs (and many ASIC SRAM macros) usually only have **1 read port and 1 write port**. If
-you try to build a multi-port register file in standard Chisel, the synthesis tool will give up on
-BRAM and build it out of thousands of Flip-Flops (DFFs), ruining your area budget. Borg solves this
-by instantiating **three identical copies** of the register file (`regFileA`, `regFileB`,
-`regFileC`). Whenever a register is written, it writes to all three simultaneously. When it reads
-`rs1`, `rs2`, and `rs3`, it just reads one from each copy. This maps perfectly to hard SRAM/BRAM
-blocks, saving massive amounts of standard logic.
+FPGA Block RAMs (and many ASIC SRAM macros) usually only have **1 read port and 1 write port**.
+Borg's lane register file (`LaneRegFile`) is one array with three read ports. The FPGA tools map
+it to LUT RAM and replicate it per read port where the RAM has fewer: **three identical copies**,
+written together. On the ASIC the array is flip-flops, where copies would triple the storage, so
+it stays one array with three read multiplexers.
 
 ## 5. The Coordinate Expansion LUT (No Barrel Shifters)
 

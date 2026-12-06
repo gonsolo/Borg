@@ -81,13 +81,12 @@ Lanes stay in lockstep: all four go through each stage together.
 Three operands per cycle per lane (`FMADD`, `TEX`, `SOUT` with an index need three; most
 instructions two).
 
-- **ULX3S**: three copies of the LUTRAM register file, written together. Today a lane's file is
+- **ULX3S**: three copies of the LUTRAM register file, written together (the tools replicate
+  the one array per read port). Today a lane's file is
   one copy of 32 × 32 bits in TRELLIS_DPR16X4 (16 blocks); two more copies per lane are 128
   more blocks for the quad, of 321 in use.
-- **Wafer**: a register file in flops costs about 124,000 µm² (`mem_32x32`) and most of it is
-  the read multiplexer, so a second or third port is not affordable. Wafer keeps one read port
-  and reads operands in turn, but overlaps the reads of the next instruction with the execution
-  of the current one (see "Wafer").
+- **Wafer**: the register file is flip-flops, one array with three read multiplexers. Three
+  copies of it took 1.44 mm² for the four lanes, mostly flip-flops and their write enables.
 
 ### What it gains
 

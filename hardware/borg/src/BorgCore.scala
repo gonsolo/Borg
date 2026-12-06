@@ -626,7 +626,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
     lanes.zip(u.wb).foreach { case (l, w) =>
       when(w.en) {
-        l.io.memWrite.en := true.B; l.io.memWrite.addr := RegFileCopy.addr(cfg, unitSlot, w.addr);
+        l.io.memWrite.en := true.B; l.io.memWrite.addr := LaneRegFile.addr(cfg, unitSlot, w.addr);
         l.io.memWrite.data := w.data }
     }
     unitSlot

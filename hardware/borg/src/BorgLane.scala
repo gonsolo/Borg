@@ -75,11 +75,10 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
 
   private val config = cfg.fp
 
-  // Three copies written together, so decode reads rs1, rs2 and rs3 at once. regFile serves MMIO.
-  val regFile = Module(new RegFileCopy(config.totalBits, "regFile", cfg.quadSlots))
-  private val regFilesBC = Seq("regFileB", "regFileC").map(
-      n => Module(new RegFileCopy(config.totalBits, n, cfg.quadSlots)))
-  private def addr(slot: UInt, reg: UInt): UInt = RegFileCopy.addr(cfg, slot, reg)
+  // Decode reads rs1, rs2 and rs3 at once; the first port serves MMIO too.
+  val regFile = Module(new LaneRegFile(config.totalBits, cfg.quadSlots))
+  private val (rdA, rdB, rdC) = (regFile.io.rd(0), regFile.io.rd(1), regFile.io.rd(2))
+  private def addr(slot: UInt, reg: UInt): UInt = LaneRegFile.addr(cfg, slot, reg)
 
 
   private def at(k: Int): Bool = io.stages(k - 1)
@@ -156,7 +155,7 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     Mux(isCoordReg, Mux(!io.seqBusy || idsMode, Mux(idx === 30.U, coordX, coordY), 0.U), raw)
   }
 
-  /** rs1, rs2 and rs3 read at decode, held for the operand stage; idle MMIO reads use regFile. */
+  /** rs1, rs2 and rs3 read at decode, held for the operand stage; idle MMIO reads use port 0. */
   private def wireGprReads(): (UInt, UInt, UInt, UInt) = {
     val mmioEn = !running && !is_busy && (io.bus.is_reading || io.bus.is_writing) &&
                  io.bus.address >= BorgGpuRegs.gpr_offset &&
@@ -168,12 +167,11 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     // MMIO reads and writes slot 0, the issue slot while the core is idle.
     val (rs1, rs2, rs3) =
       (addr(io.slot, regs.rs1), addr(io.slot, regs.rs2), addr(io.slot, regs.rs3))
-    regFile.io.rd.addr := Mux(io.gprCopy.valid, addr(0.U(cfg.slotBits.W), io.gprCopy.bits.reg),
+    rdA.addr := Mux(io.gprCopy.valid, addr(0.U(cfg.slotBits.W), io.gprCopy.bits.reg),
       addr(io.slot, Mux(mmioEn, mmioAddr, regs.rs1)))
-    regFile.io.rd.en   := mmioEn || atDecode || io.gprCopy.valid
-    regFilesBC.zip(Seq(rs2, rs3)).foreach {
-      case (f, r) => f.io.rd.addr := r; f.io.rd.en := atDecode }
-    val (dataB, dataC) = (regFilesBC(0).io.rd.data, regFilesBC(1).io.rd.data)
+    rdA.en   := mmioEn || atDecode || io.gprCopy.valid
+    Seq(rdB, rdC).zip(Seq(rs2, rs3)).foreach { case (p, r) => p.addr := r; p.en := atDecode }
+    val (dataB, dataC) = (rdB.data, rdC.data)
 
     val mmioEnDel   = RegNext(mmioEn && io.bus.is_reading, false.B)
     val mmioAddrDel = RegEnable(mmioAddr, mmioEn)
@@ -188,10 +186,10 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       Mux(RegEnable(wr.en && wr.addr === rs, false.B, atDecode), wrDataDel, data)
     def hold(data: UInt, rs: UInt, rsDel: UInt): UInt =
       RegEnable(resolveCoordReg(bypass(data, rs), rsDel), 0.U(config.totalBits.W), io.advance)
-    val holdA = hold(regFile.io.rd.data, rs1, rs1IdxDel)
+    val holdA = hold(rdA.data, rs1, rs1IdxDel)
     val holdB = hold(dataB, rs2, rs2IdxDel)
     val holdC = hold(dataC, rs3, rs3IdxDel)
-    val mmioD = Mux(mmioEnDel, resolveCoordReg(regFile.io.rd.data, mmioAddrDel), 0.U)
+    val mmioD = Mux(mmioEnDel, resolveCoordReg(rdA.data, mmioAddrDel), 0.U)
 
     (holdA, holdB, holdC, mmioD)
   }
@@ -244,7 +242,7 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val w_data = Mux(pipe_write,
       Mux(is_int_reg, int_result,
         Mux(is_special_reg, special_result, fma_result)),
-      Mux(copy, regFile.io.rd.data, io.bus.data_in(config.totalBits - 1, 0)))
+      Mux(copy, rdA.data, io.bus.data_in(config.totalBits - 1, 0)))
 
     writeReg(w_addr, w_en, w_data)
     io.csrWrite.en   := running && at(1) && flagsW.csrw && activeW
@@ -257,7 +255,7 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
   }
 
-  private def writeReg(addr: UInt, en: Bool, data: UInt): Unit =
-    (regFile +: regFilesBC).foreach {
-      f => f.io.wr.addr := addr; f.io.wr.en := en; f.io.wr.data := data }
+  private def writeReg(addr: UInt, en: Bool, data: UInt): Unit = {
+    val w = regFile.io.wr; w.addr := addr; w.en := en; w.data := data
+  }
 }
