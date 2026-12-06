@@ -14,9 +14,10 @@ import chisel3.util._
   *   [11:0]  payload  channel-specific, see below
   * }}}
   *
-  * Payloads: M.A `{size[1:0], addr[9:0]}`; V.A `{wlenLog2[2:0], 9'b0}`, followed by the byte
-  * address low half first; D zero. A log2 burst length keeps the packet length a function
-  * of the header alone, so [[LinkRx]] stays a two-state FSM.
+  * Payloads: M.A `{size[1:0], addr[9:0]}`; V.A `{len[5:0], 6'b0}`, followed by the byte
+  * address low half first, `len` + 1 the halfwords a write carries or the words a read asks for;
+  * V.D AccessAckData `{len[5:0], 6'b0}`, the words it carries; other D zero. The packet length is
+  * a function of the header alone, so [[LinkRx]] stays a two-state FSM.
   */
 class LinkHeader extends Bundle {
   val chan    = UInt(1.W)
@@ -38,10 +39,11 @@ object LinkHeader {
   def mmioAddr(h: LinkHeader): UInt = h.payload(9, 0)
   def mmioSize(h: LinkHeader): UInt = h.payload(11, 10)
 
-  def vramWlenLog2(h: LinkHeader): UInt = h.payload(11, 9)
+  /** V.A: halfwords written or words read; V.D AccessAckData: words carried. 1 to 64. */
+  def vramLen(h: LinkHeader): UInt = h.payload(11, 6) +& 1.U
 
   def mmioPayload(size: UInt, addr: UInt): UInt = Cat(size(1, 0), addr(9, 0))
-  def vramPayload(wlenLog2: UInt): UInt = Cat(wlenLog2(2, 0), 0.U(9.W))
+  def vramPayload(len: UInt): UInt = Cat((len - 1.U)(5, 0), 0.U(6.W))
 }
 
 /** One 16-bit flit; [[LinkTx]] does not interleave another channel before `last`. */
@@ -74,8 +76,8 @@ object LinkFlit {
       h.chan === LinkChan.M,
       // M.A: Get is header-only; a write appends two data flits.
       Mux(h.opcode === TLOpcode.Get, 1.U, 3.U),
-      // V.D: read data appends two flits, a burst-write ack is header-only.
-      Mux(h.opcode === TLOpcode.AccessAckData, 3.U, 1.U)
+      // V.D: two flits per word read, a burst-write ack is header-only.
+      Mux(h.opcode === TLOpcode.AccessAckData, 1.U +& (LinkHeader.vramLen(h) << 1), 1.U)
     )
 
   /** Flits in an ASIC→FPGA packet (V.A requests, M.D responses). */
@@ -84,11 +86,7 @@ object LinkFlit {
       h.chan === LinkChan.V,
       // V.A: header and two address flits, then one flit per burst word on writes: a write word
       // is a halfword (GpuMemIO).
-      Mux(
-        h.opcode === TLOpcode.Get,
-        3.U,
-        3.U + (1.U << LinkHeader.vramWlenLog2(h))
-      ),
+      Mux(h.opcode === TLOpcode.Get, 3.U, 3.U +& LinkHeader.vramLen(h)),
       // M.D: read data appends two flits, a write ack is header-only.
       Mux(h.opcode === TLOpcode.AccessAckData, 3.U, 1.U)
     )

@@ -157,22 +157,21 @@ class BorgLinkMaster(val p: LinkParams) extends Module {
 
   val vAddr     = Reg(UInt(GpuMemIO.AddrBits.W))
   val vWrite    = Reg(Bool())
-  val vWlenLog2 = Reg(UInt(3.W))
+  val vLen      = Reg(UInt(7.W))   // halfwords written or words read
   val vBuf      = Reg(Vec(p.maxBurst, UInt(16.W)))
   val vCnt      = RegInit(0.U(log2Ceil(p.maxBurst + 1).W))
-  val vFlit     = RegInit(0.U(2.W))
-  val vData     = Reg(UInt(32.W))
+  val vFlit     = RegInit(0.U(log2Ceil(p.maxPacketFlits + 1).W))
 
-  val vWords = (1.U << vWlenLog2).asUInt
+  val vWords = vLen
   // vCnt counts to maxBurst inclusive, one bit wider than a vBuf index.
   val vCntIdx = vCnt(log2Ceil(p.maxBurst) - 1, 0)
 
-  io.gpuMem.addr  := vAddr
+  // A read goes on from the word it got to, if the memory answered fewer than asked.
+  io.gpuMem.addr  := Mux(vWrite, vAddr, vAddr + (vCnt << 2))
   io.gpuMem.req   := (vState === sVIssue) && !vWrite
   io.gpuMem.wr    := (vState === sVIssue) && vWrite
-  // LinkRx rejects wlenLog2 > maxBurstLog2, so vWords fits.
-  io.gpuMem.wlen  := vWords(6, 0)
-  io.gpuMem.rlen  := 0.U
+  io.gpuMem.wlen  := vWords
+  io.gpuMem.rlen  := vWords - vCnt
   io.gpuMem.wdata := vBuf(vCntIdx)
 
   val vCredRet = RegInit(false.B)
@@ -182,7 +181,7 @@ class BorgLinkMaster(val p: LinkParams) extends Module {
     is(sVIdle) {
       when(rxFire && rxIsV && rxFirst) {
         vWrite    := rxHdr.opcode =/= TLOpcode.Get
-        vWlenLog2 := LinkHeader.vramWlenLog2(rxHdr)
+        vLen      := LinkHeader.vramLen(rxHdr)
         vCnt      := 0.U
         vState    := sVAddrLo
       }
@@ -212,8 +211,12 @@ class BorgLinkMaster(val p: LinkParams) extends Module {
     is(sVIssue) {
       // Advance the burst word on each waccept, exactly as Borg would locally.
       when(io.gpuMem.waccept) { vCnt := vCnt + 1.U }
-      when(io.gpuMem.ready) {
-        vData  := io.gpuMem.data
+      when(!vWrite && (io.gpuMem.rvalid || io.gpuMem.ready)) {
+        vBuf(Cat(vCntIdx, 0.U(1.W))(log2Ceil(p.maxBurst) - 1, 0))      := io.gpuMem.data(15, 0)
+        vBuf(Cat(vCntIdx, 1.U(1.W))(log2Ceil(p.maxBurst) - 1, 0))      := io.gpuMem.data(31, 16)
+        vCnt := vCnt + 1.U
+      }
+      when(io.gpuMem.ready && (vWrite || vCnt + 1.U === vWords)) {
         vCnt   := 0.U
         vFlit  := 0.U
         vState := sVSend
@@ -222,17 +225,15 @@ class BorgLinkMaster(val p: LinkParams) extends Module {
     is(sVSend) { /* advanced by the transmit handshake below */ }
   }
 
-  val vSendLen = Mux(vWrite, 1.U, 3.U)
+  val vSendLen = Mux(vWrite, 1.U, 1.U +& (vWords << 1))
   val vHdr = LinkHeader(
     LinkChan.V,
     Mux(vWrite, TLOpcode.AccessAck, TLOpcode.AccessAckData),
-    0.U
+    Mux(vWrite, 0.U, LinkHeader.vramPayload(vWords))
   ).asUInt
 
   tx.io.d.valid := vState === sVSend
-  tx.io.d.bits.flit := MuxLookup(vFlit, vHdr)(
-    Seq(0.U -> vHdr, 1.U -> vData(15, 0), 2.U -> vData(31, 16))
-  )
+  tx.io.d.bits.flit := Mux(vFlit === 0.U, vHdr, vBuf((vFlit - 1.U)(log2Ceil(p.maxBurst) - 1, 0)))
   tx.io.d.bits.last := vFlit === (vSendLen - 1.U)
 
   when(vState === sVSend && tx.io.d.fire) {

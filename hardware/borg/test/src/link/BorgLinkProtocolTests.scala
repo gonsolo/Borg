@@ -35,10 +35,12 @@ object BorgLinkProtocolTests extends TestSuite {
     dut.io.borgGpu.wr.poke(false.B)
     dut.io.borgGpu.addr.poke(0.U)
     dut.io.borgGpu.wlen.poke(1.U)
+    dut.io.borgGpu.rlen.poke(0.U)
     dut.io.borgGpu.wdata.poke(0.U)
     dut.io.memGpu.data.poke(0.U)
     dut.io.memGpu.ready.poke(false.B)
     dut.io.memGpu.waccept.poke(false.B)
+    dut.io.memGpu.rvalid.poke(false.B)
     dut.reset.poke(true.B)
     dut.clock.step(6)
     dut.reset.poke(false.B)
@@ -495,62 +497,108 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("gpumem_burst_write_round_trip") {
-      // Hazard 4: the slave drains all 16 words locally via waccept before it
-      // transmits anything, which is also what keeps the packet atomic on the wire.
-      simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
-        init(dut)
-        waitLinkUp(dut)
+    // Hazard 4: the slave drains all words locally via waccept before it transmits anything,
+    // which is also what keeps the packet atomic on the wire. Any length up to maxBurst: the
+    // copy engine writes the bytes of a block from the first to the last written.
+    utest.test("gpumem_burst_write_round_trip") { burstWrite(16) }
+    utest.test("gpumem_burst_write_any_length") { burstWrite(13); burstWrite(32) }
 
-        val words = (0 until 16).map(i => 0xb000 + i)
-
-        dut.io.borgGpu.addr.poke(0x9e004000L.U)
-        dut.io.borgGpu.wlen.poke(16.U)
-        dut.io.borgGpu.wdata.poke(words(0).U)
-        dut.io.borgGpu.wr.poke(true.B)
-
-        // Feed words as the slave pulls them.  Note the step *precedes* presenting
-        // the next word: Borg advances its burst counter on the clock edge, so
-        // poking a new value in the same cycle waccept is observed would have it
-        // latched by that very edge and silently drop word 0.
-        var idx = 0
-        var c = 0
-        while (idx < 16 && c < TIMEOUT) {
-          val accepted = dut.io.borgGpu.waccept.peek().litToBoolean
-          dut.clock.step(1)
-          if (accepted) {
-            idx += 1
-            if (idx < 16) dut.io.borgGpu.wdata.poke(words(idx).U)
-          }
-          c += 1
-        }
-        utest.assert(idx == 16)
-
-        // The memory side must see the same burst, in order.
-        stepUntil(dut, "mem wr") { dut.io.memGpu.wr.peek().litToBoolean }
-        utest.assert(dut.io.memGpu.addr.peek().litValue.toLong == 0x9e004000L)
-        utest.assert(dut.io.memGpu.wlen.peek().litValue.toInt == 16)
-
-        val got = scala.collection.mutable.ArrayBuffer.empty[Int]
-        c = 0
-        while (got.length < 16 && c < TIMEOUT) {
-          got += dut.io.memGpu.wdata.peek().litValue.toInt
-          dut.io.memGpu.waccept.poke(true.B)
-          dut.clock.step(1)
-          c += 1
-        }
-        dut.io.memGpu.waccept.poke(false.B)
-        utest.assert(got.toSeq == words)
-
-        dut.io.memGpu.ready.poke(true.B)
-        dut.clock.step(1)
-        dut.io.memGpu.ready.poke(false.B)
-
-        stepUntil(dut, "borg gpuMem.ready") { dut.io.borgGpu.ready.peek().litToBoolean }
-        dut.io.borgGpu.wr.poke(false.B)
-        dut.clock.step(1)
-        utest.assert(!dut.io.linkErr.peek().litToBoolean)
-      }
-    }
+    // A read burst crosses as one packet; the slave hands each word to Borg as it arrives.
+    utest.test("gpumem_burst_read_round_trip") { burstRead(4, memBursts = true) }
+    utest.test("gpumem_burst_read_word_memory") { burstRead(3, memBursts = false) }
   }
+
+  def burstRead(n: Int, memBursts: Boolean): Unit =
+    simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
+      init(dut)
+      waitLinkUp(dut)
+      val base = 0x9e004000L
+      def word(a: Long): Long = (a * 0x9e3779b1L) & 0xffffffffL
+      dut.io.borgGpu.addr.poke(base.U)
+      dut.io.borgGpu.rlen.poke(n.U)
+      dut.io.borgGpu.req.poke(true.B)
+      // The far memory: a burst answers rlen words, the last with ready; else one word.
+      var served = 0
+      while (served < n) {
+        stepUntil(dut, "mem req") { dut.io.memGpu.req.peek().litToBoolean }
+        val a = dut.io.memGpu.addr.peek().litValue.toLong
+        utest.assert(a == base + 4 * served)
+        val k = if (memBursts) dut.io.memGpu.rlen.peek().litValue.toInt else 1
+        utest.assert(k == n - served || !memBursts)
+        for (i <- 0 until k) {
+          dut.io.memGpu.data.poke(word(a + 4 * i).U)
+          if (i == k - 1) dut.io.memGpu.ready.poke(true.B) else dut.io.memGpu.rvalid.poke(true.B)
+          dut.clock.step(1)
+          dut.io.memGpu.ready.poke(false.B); dut.io.memGpu.rvalid.poke(false.B)
+        }
+        served += k
+      }
+      val got = scala.collection.mutable.ArrayBuffer.empty[Long]
+      var c = 0
+      while (got.length < n && c < TIMEOUT) {
+        if (dut.io.borgGpu.rvalid.peek().litToBoolean || dut.io.borgGpu.ready.peek().litToBoolean) {
+          got += dut.io.borgGpu.data.peek().litValue.toLong
+          utest.assert(dut.io.borgGpu.ready.peek().litToBoolean == (got.length == n))
+        }
+        dut.clock.step(1); c += 1
+      }
+      dut.io.borgGpu.req.poke(false.B)
+      utest.assert(got.toSeq == (0 until n).map(i => word(base + 4 * i)))
+      utest.assert(!dut.io.linkErr.peek().litToBoolean)
+    }
+
+  def burstWrite(n: Int): Unit =
+    simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
+      init(dut)
+      waitLinkUp(dut)
+
+      val words = (0 until n).map(i => 0xb000 + i)
+
+      dut.io.borgGpu.addr.poke(0x9e004000L.U)
+      dut.io.borgGpu.wlen.poke(n.U)
+      dut.io.borgGpu.wdata.poke(words(0).U)
+      dut.io.borgGpu.wr.poke(true.B)
+
+      // Feed words as the slave pulls them.  Note the step *precedes* presenting
+      // the next word: Borg advances its burst counter on the clock edge, so
+      // poking a new value in the same cycle waccept is observed would have it
+      // latched by that very edge and silently drop word 0.
+      var idx = 0
+      var c = 0
+      while (idx < n && c < TIMEOUT) {
+        val accepted = dut.io.borgGpu.waccept.peek().litToBoolean
+        dut.clock.step(1)
+        if (accepted) {
+          idx += 1
+          if (idx < n) dut.io.borgGpu.wdata.poke(words(idx).U)
+        }
+        c += 1
+      }
+      utest.assert(idx == n)
+
+      // The memory side must see the same burst, in order.
+      stepUntil(dut, "mem wr") { dut.io.memGpu.wr.peek().litToBoolean }
+      utest.assert(dut.io.memGpu.addr.peek().litValue.toLong == 0x9e004000L)
+      utest.assert(dut.io.memGpu.wlen.peek().litValue.toInt == n)
+
+      val got = scala.collection.mutable.ArrayBuffer.empty[Int]
+      c = 0
+      while (got.length < n && c < TIMEOUT) {
+        got += dut.io.memGpu.wdata.peek().litValue.toInt
+        dut.io.memGpu.waccept.poke(true.B)
+        dut.clock.step(1)
+        c += 1
+      }
+      dut.io.memGpu.waccept.poke(false.B)
+      utest.assert(got.toSeq == words)
+
+      dut.io.memGpu.ready.poke(true.B)
+      dut.clock.step(1)
+      dut.io.memGpu.ready.poke(false.B)
+
+      stepUntil(dut, "borg gpuMem.ready") { dut.io.borgGpu.ready.peek().litToBoolean }
+      dut.io.borgGpu.wr.poke(false.B)
+      dut.clock.step(1)
+      utest.assert(!dut.io.linkErr.peek().litToBoolean)
+    }
 }

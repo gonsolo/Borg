@@ -34,8 +34,8 @@ object LinkChan {
   *                      active lanes only, so a stuck-high unused lane is not mistaken for data.
   * @param creditDepth   Outstanding A packets per direction; must not exceed what the receiver
   *                      buffers. Both adapters hold one request, so 1.
-  * @param maxBurstLog2  Largest gpuMem burst, log2 so the packet length follows from the header;
-  *                      BorgTileFlusher emits 16-word bursts.
+  * @param maxBurstLog2  Largest gpuMem write burst in halfwords, log2; a read burst is half as
+  *                      many words. BorgCopyEngine writes up to 32 halfwords.
   * @param divLog2       Beat-rate divider at reset, log2; the `link_fast` strap selects 0.
   * @param gapBeats      Idle beats between packets, at least 1: the receiver resynchronizes there.
   * @param trainBeats    Consecutive good training beats required before `link_up`.
@@ -43,7 +43,7 @@ object LinkChan {
 case class LinkParams(
     w: Int = 16,
     creditDepth: Int = 1,
-    maxBurstLog2: Int = 4,
+    maxBurstLog2: Int = 5,
     divLog2: Int = 1,
     gapBeats: Int = 1,
     trainBeats: Int = 16,
@@ -60,7 +60,8 @@ case class LinkParams(
   val beatsPerFlit: Int = flitBits / w
 
   val maxBurst: Int = 1 << maxBurstLog2
-  val maxPacketFlits: Int = 3 + maxBurst   // a V.A write
+  val maxReadBurst: Int = math.max(1, maxBurst / 2)
+  val maxPacketFlits: Int = 3 + maxBurst   // a V.A write; a V.D read answer is shorter
 
   val divCycles: Int = 1 << divLog2
 }

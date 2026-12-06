@@ -13,7 +13,9 @@ with no CPU and no memory on the die. `BorgOnlyTop` (asic/wafer/src/) puts
 `BorgLinkMaster` — sits on an FPGA. Borg's MMIO register access and its
 `gpuMem` DRAM traffic both cross the link, as 16-bit flits on 16 data lanes
 per direction, with odd parity, credit-based flow control and a training
-sequence that locks the beat phase. A `link_narrow` strap halves the lanes at
+sequence that locks the beat phase. A DRAM request carries its burst length,
+up to 32 halfwords written or 16 words read in one packet; the chip hands each
+word it reads to Borg as it arrives. A `link_narrow` strap halves the lanes at
 runtime (the post-silicon recovery path) and `link_fast` doubles the beat
 rate; six debug pads expose training and receiver state.
 

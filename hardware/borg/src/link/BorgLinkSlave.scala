@@ -183,27 +183,29 @@ class BorgLinkSlave(val p: LinkParams) extends Module {
 
   val vAddr     = Reg(UInt(GpuMemIO.AddrBits.W))
   val vWrite    = Reg(Bool())
-  val vWlenLog2 = Reg(UInt(3.W))
+  val vLen      = Reg(UInt(7.W))   // halfwords written or words read
   val vBuf      = Reg(Vec(p.maxBurst, UInt(16.W)))
   val vCnt      = RegInit(0.U(log2Ceil(p.maxBurst + 1).W))
   val vFlit     = RegInit(0.U(log2Ceil(p.maxPacketFlits + 1).W))
   val vData     = Reg(UInt(32.W))
   val vReady    = RegInit(false.B)
+  val vRvalid   = RegInit(false.B)
 
-  val vWords = (1.U << vWlenLog2).asUInt
+  val vWords = vLen
 
   io.gpuMem.ready := vReady
   io.gpuMem.data  := vData
   // Bursts only, as MemoryController: Borg routes `waccept` to the flusher unconditionally, so a
   // pulse during another unit's single-word write would advance the flusher's burst pointer.
   io.gpuMem.waccept := (vState === sVDrain) && (vWords > 1.U)
-  io.gpuMem.rvalid  := false.B
+  io.gpuMem.rvalid  := vRvalid
 
   // No falling-edge stage: CreditCounter already synchronizes upCred.
   val credit = Module(new CreditCounter(p.creditDepth))
   credit.io.returnPin := io.upCred
 
   vReady := false.B
+  vRvalid := false.B
 
   switch(vState) {
     is(sVIdle) {
@@ -214,14 +216,14 @@ class BorgLinkSlave(val p: LinkParams) extends Module {
         when(io.gpuMem.wr) {
           vAddr     := io.gpuMem.addr
           vWrite    := true.B
-          vWlenLog2 := Log2(io.gpuMem.wlen)
+          vLen      := io.gpuMem.wlen
           vCnt      := 0.U
           vState    := sVDrain
         }.elsewhen(io.gpuMem.req) {
           vAddr     := io.gpuMem.addr
           vWrite    := false.B
-          // The header still carries the length field.
-          vWlenLog2 := 0.U
+          vLen      := Mux(io.gpuMem.rlen > p.maxReadBurst.U, p.maxReadBurst.U,
+                         Mux(io.gpuMem.rlen === 0.U, 1.U, io.gpuMem.rlen))
           vFlit     := 0.U
           vState    := sVSend
         }
@@ -240,11 +242,12 @@ class BorgLinkSlave(val p: LinkParams) extends Module {
     is(sVWait) {
       when(rxFire && rxIsV) {
         when(rxHdr.opcode === TLOpcode.AccessAckData) {
-          when(rx.io.out.bits.idx === 1.U) { vData := Cat(vData(31, 16), rxFlit) }
-            .elsewhen(rx.io.out.bits.idx === 2.U) {
-              vData  := Cat(rxFlit, vData(15, 0))
-              vReady := true.B
-              vState := sVIdle
+          // Each word as it arrives: the last answers the request, the others are burst words.
+          when(rx.io.out.bits.idx(0)) { vData := Cat(vData(31, 16), rxFlit) }
+            .elsewhen(rx.io.out.bits.idx =/= 0.U) {
+              vData := Cat(rxFlit, vData(15, 0))
+              when(rx.io.out.bits.last) { vReady := true.B; vState := sVIdle }
+                .otherwise { vRvalid := true.B }
             }
         }.otherwise {
           // AccessAck
@@ -259,7 +262,7 @@ class BorgLinkSlave(val p: LinkParams) extends Module {
   val vHdr = LinkHeader(
     LinkChan.V,
     Mux(vWrite, TLOpcode.PutFullData, TLOpcode.Get),
-    LinkHeader.vramPayload(vWlenLog2)
+    LinkHeader.vramPayload(vLen)
   ).asUInt
 
   val vBufIdx = (vFlit - 3.U)(log2Ceil(p.maxBurst) - 1, 0)
@@ -286,10 +289,7 @@ class BorgLinkSlave(val p: LinkParams) extends Module {
   }
 
   assert(
-    !(vState === sVIdle && !vReady && io.gpuMem.wr && !isPow2Wlen(io.gpuMem.wlen)),
-    "BorgLinkSlave: gpuMem burst length must be a power of two -- the wire format " +
-      "encodes it as log2 so that packet length stays a pure function of the header"
+    !(vState === sVIdle && !vReady && io.gpuMem.wr && io.gpuMem.wlen > p.maxBurst.U),
+    "BorgLinkSlave: gpuMem write burst longer than LinkParams.maxBurst"
   )
-
-  private def isPow2Wlen(wlen: UInt): Bool = (wlen & (wlen - 1.U)) === 0.U && wlen =/= 0.U
 }

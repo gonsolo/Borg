@@ -106,6 +106,11 @@ def header(chan: int, opcode: int, payload: int) -> int:
     return ((chan & 1) << 15) | ((opcode & 0x7) << 12) | (payload & 0xFFF)
 
 
+def vram_len(hdr: int) -> int:
+    """V.A halfwords written or words read; V.D AccessAckData words."""
+    return ((hdr >> 6) & 0x3F) + 1
+
+
 class LinkMaster:
     """Drives the DN lanes and samples the UP lanes through the real pads."""
 
@@ -235,9 +240,9 @@ class LinkMaster:
         hdr = self.rx_flits[0]
         chan, op = (hdr >> 15) & 1, (hdr >> 12) & 0x7
         if chan == CHAN_V:
-            # V.A: header + addr[15:0] + addr[31:16], then 2^wlenLog2 words
+            # V.A: header + addr[15:0] + addr[31:16], then len halfwords
             # on a write.
-            expect = 3 if op == OP_GET else 3 + (1 << ((hdr >> 9) & 0x7))
+            expect = 3 if op == OP_GET else 3 + vram_len(hdr)
         else:
             expect = 3 if op == OP_ACCESS_ACK_DATA else 1
         if len(self.rx_flits) >= expect:
@@ -257,10 +262,13 @@ class LinkMaster:
         op = (hdr >> 12) & 0x7
         addr = (pkt[2] << 16) | pkt[1]
         if op == OP_GET:
-            data = self.word(addr)
-            self.va_log.append(("get", addr, [data]))
-            await self.send_flits([header(CHAN_V, OP_ACCESS_ACK_DATA, 0),
-                                   data & 0xFFFF, (data >> 16) & 0xFFFF])
+            n = vram_len(hdr)
+            data = [self.word(addr + 4 * i) for i in range(n)]
+            self.va_log.append(("get", addr, data))
+            flits = [header(CHAN_V, OP_ACCESS_ACK_DATA, (n - 1) << 6)]
+            for d in data:
+                flits += [d & 0xFFFF, (d >> 16) & 0xFFFF]
+            await self.send_flits(flits)
         else:
             words = pkt[3:]
             for i, w in enumerate(words):
