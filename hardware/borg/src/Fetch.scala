@@ -52,13 +52,15 @@ class Fetch(cfg: BorgConfig) extends Module {
   private val nextPC = io.pc
   private val rasterRomAddrReg = RegNext(nextPC)
   private val fetchRast = io.fromRast; private val fetchSetup = io.fromSetup
-  private val rasterShort = io.drawSingle && rasterRomAddrReg === BorgRasterRom.drawSampleDepthPc.U
+  // The stops are decided at the next PC, off the word's path.
+  private val rasterShort =
+    RegNext(io.drawSingle && nextPC === BorgRasterRom.drawSampleDepthPc.U, false.B)
   private val rasterWord =
     Mux(io.drawMode, Mux(rasterShort, 0.U, drawRasterRom(rasterRomAddrReg)),
         rasterRom(rasterRomAddrReg))
-  private val setupStop = io.setupShort && rasterRomAddrReg === BorgSetupRom.shortPc.U ||
-    io.setupBox && (rasterRomAddrReg === BorgSetupRom.boxPc.U ||
-                    rasterRomAddrReg === BorgSetupRom.pointBoxPc.U)
+  private val setupStop = RegNext(io.setupShort && nextPC === BorgSetupRom.shortPc.U ||
+    io.setupBox && (nextPC === BorgSetupRom.boxPc.U || nextPC === BorgSetupRom.pointBoxPc.U),
+    false.B)
   io.word := Mux(fetchRast, rasterWord,
     Mux(fetchSetup, Mux(setupStop, 0.U, setupRom(rasterRomAddrReg)),
         instructionMemory.read(imemIndex(nextPC))))
