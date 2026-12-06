@@ -21,6 +21,7 @@ package borg
   *                        uniform page (docs/07_tbr.md), so at most one per page.
   * @param fattrCacheLog2  FATTR's varying cache, 2^n components.
   * @param loadCacheLog2   The load cache, 2^n lines of 4 words.
+  * @param texCacheLog2    The sampler's texel cache, 2^n lines of 4 words in two ways.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -37,7 +38,8 @@ case class BorgConfig(
     quadSlots: Int = 4,
     drawContexts: Int = 4,
     fattrCacheLog2: Int = 7,
-    loadCacheLog2: Int = 6
+    loadCacheLog2: Int = 6,
+    texCacheLog2: Int = 4
 ) {
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
   require(Integer.bitCount(quadSlots) == 1, s"quadSlots must be a power of two, got $quadSlots")
@@ -45,6 +47,7 @@ case class BorgConfig(
           s"maxUniforms must be 32 times a power of two, got $maxUniforms")
   def uniformPages: Int = maxUniforms / 32
   require(Integer.bitCount(drawContexts) == 1, s"drawContexts must be a power of two")
+  require(texCacheLog2 >= 2, s"texCacheLog2 must be at least 2, got $texCacheLog2")
   def contexts: Int = math.min(drawContexts, uniformPages)
   def ctxBits: Int = math.max(1, chisel3.util.log2Ceil(contexts))
   def pageBits: Int = math.max(1, chisel3.util.log2Ceil(uniformPages))

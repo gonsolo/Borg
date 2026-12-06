@@ -240,18 +240,20 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val sdMem = Option.when(nTd > 1)(Mem(nTd, Vec(4, UInt(32.W))))
   private val tAddr = Reg(UInt(GpuMemIO.AddrBits.W));
   private val sAddr = Reg(UInt(GpuMemIO.AddrBits.W))
-  // Texel cache: 64 words in lines of 4 (a 4x4 tile's row, one 16-byte burst), two ways of 8 sets
-  // on a fold of the line address so a tile's vertical neighbours differ. Bilinear taps and
-  // magnified textures reread the same words.
-  private val tcData = Mem(64, UInt(32.W));
-  private val tcTag = Mem(16, UInt((GpuMemIO.AddrBits - 4).W))
-  private val tcOk = RegInit(VecInit(Seq.fill(16)(false.B)))
-  private val tcOld = RegInit(VecInit(Seq.fill(8)(0.U(1.W))))   // the way to replace next
+  // Texel cache: 2^texCacheLog2 lines of 4 words (a 4x4 tile's row, one 16-byte burst), two ways
+  // of sets on a fold of the line address so a tile's vertical neighbours differ. Bilinear taps
+  // and magnified textures reread the same words.
+  private val tcLines = 1 << cfg.texCacheLog2
+  private val tcSetBits = cfg.texCacheLog2 - 1
+  private val tcData = Mem(4 * tcLines, UInt(32.W));
+  private val tcTag = Mem(tcLines, UInt((GpuMemIO.AddrBits - 4).W))
+  private val tcOk = RegInit(VecInit(Seq.fill(tcLines)(false.B)))
+  private val tcOld = RegInit(VecInit(Seq.fill(tcLines / 2)(0.U(1.W))))   // the way to replace next
   private val tcK = RegInit(0.U(2.W))      // a fill's next word
   private val tcReqK = RegInit(0.U(2.W))   // the word its request starts at
   private class TexelLookup(a: UInt) {
     private val la = a(GpuMemIO.AddrBits - 1, 4)
-    val set = la(2, 0) ^ la(5, 3) ^ la(8, 6)
+    val set = (0 until 3).map(i => la((i + 1) * tcSetBits - 1, i * tcSetBits)).reduce(_ ^ _)
     private val hits = VecInit((0 until 2).map { w =>
       val i = Cat(w.U(1.W), set); tcOk(i) && tcTag(i) === la })
     val hit = hits.asUInt.orR
