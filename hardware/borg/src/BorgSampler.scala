@@ -279,7 +279,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val loTag = Reg(Vec(2, UInt((GpuMemIO.AddrBits - 2).W)))   // the word's address
   private val loOff = Reg(Vec(2, UInt(GpuMemIO.AddrBits.W)))
   private val loNext = RegInit(0.U(1.W))
-  // A miss asks from registers a cycle later: the level and its tag compare are a long path.
+  // A miss asks a cycle later, from registers: the level and its tag compare are a long path.
   private val loReq = RegInit(false.B); private val loAddr = Reg(UInt(GpuMemIO.AddrBits.W))
   when(io.invalidate) { loOk.foreach(_ := false.B) }
   /** Level `l`'s offset from the base: `onData` gets it once known; `l` holds until then. */
@@ -289,13 +289,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     when(l === 0.U) { onData(0.U) }
       .elsewhen(hits.asUInt.orR) { onData(Mux1H(hits, loOff)) }
       .elsewhen(!loReq) { loReq := true.B; loAddr := a }
-      .otherwise {
-        read(memS, loAddr) { d =>
-          onData(d)
-          loOk(loNext) := true.B; loTag(loNext) := loAddr >> 2; loOff(loNext) := d
-          loNext := ~loNext; loReq := false.B
-        }
-      }
+      .elsewhen(memS.ready) { onData(memS.data) }
   }
   private val ks = RegInit(0.U(5.W))                      // descriptor word / LOD step
   private val k = RegInit(0.U(3.W))                       // texel word / channel
@@ -425,6 +419,13 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private def read(m: GpuMemIO, a: UInt)(onData: UInt => Unit): Unit = {
     m.req := true.B; m.addr := a
     when(m.ready) { onData(m.data) }
+  }
+  // The level-offset miss: its request rests on loReq alone.
+  when(loReq) {
+    read(memS, loAddr) { d =>
+      loOk(loNext) := true.B; loTag(loNext) := loAddr >> 2; loOff(loNext) := d
+      loNext := ~loNext; loReq := false.B
+    }
   }
 
   /** Multiply `a` by `b`; `product` (`tProduct`) holds the result in state `next`. */
