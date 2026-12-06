@@ -16,8 +16,8 @@ class HarnessBackdoor extends Bundle {
   val rom     = Output(UInt(32.W))
   val half    = Output(UInt(16.W))    // the halfword the GPU wrote at addr ...
   val written = Output(Bool())        // ... if it did, this generation
-  // 32-bit writes to `watch` (a shader's STOREs), in order: `logCount` of them, `logData` the
-  // one at `logIndex`. The design's reset empties the log.
+  // 32-bit writes to `watch` (a shader's STOREs, alone or in a burst), in order: `logCount` of
+  // them, `logData` the one at `logIndex`. The design's reset empties the log.
   val watch    = Input(UInt(32.W))
   val logIndex = Input(UInt(6.W))
   val logCount = Output(UInt(7.W))
@@ -77,8 +77,7 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   private val gread = RegInit(false.B)
   private val logMem   = Mem(64, UInt(32.W))
   private val logCount = RegInit(0.U(7.W))
-  private val watched  = RegInit(false.B)         // the write under way is a 32-bit one to `watch`
-  private val lowHalf  = Reg(UInt(16.W))
+  private val lowHalf  = Reg(UInt(16.W))          // the last beat's halfword
   bd.logCount := logCount
   bd.logData  := logMem(bd.logIndex)
   private val gfull = Reg(UInt(32.W))
@@ -116,7 +115,6 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
       cnt := bd.lat
       when(wr) {
         gread := false.B
-        watched := addr === bd.watch && wlen === 2.U
         lowHalf := g.wdata(15, 0)
         store(idx(addr))                            // the first halfword
         when(wlen > 1.U) {
@@ -142,8 +140,9 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
     }
     is(sSample) {  // wdata now holds the beat the master advanced to
       store(gaddr)
-      when(watched && !logCount(6)) {
+      when(gaddr === idx(bd.watch) + 1.U && !logCount(6)) {
         logMem.write(logCount(5, 0), Cat(g.wdata(15, 0), lowHalf)); logCount := logCount + 1.U }
+      lowHalf := g.wdata(15, 0)
       gaddr := gaddr + 1.U
       grem  := grem - 1.U
       when(grem > 1.U) { g.waccept := true.B }.otherwise { state := done }

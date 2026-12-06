@@ -172,28 +172,42 @@ object BorgCoreTestHelpers {
   }
 
   /** A memory on the core's port, as direct_sim's: a request is answered from the cycle after it
-    * appears, a read burst's words one a cycle (one word a request without `bursts`). Call
-    * `cycle()` once a cycle before the clock steps; `reads` and `writes` count the requests. */
+    * appears, a read burst's words one a cycle (one word a request without `bursts`), a write's
+    * halfword beats pulled with `waccept`. Call `cycle()` once a cycle before the clock steps;
+    * `reads` and `writes` count the requests, `bursts` the write bursts of more than one word. */
   class PortMem(core: BorgCore, read: BigInt => BigInt,
                 write: (BigInt, BigInt) => Unit = (_, _) => (), bursts: Boolean = true) {
-    private var words = Seq.empty[BigInt]; private var wrAt: Option[BigInt] = None
-    var reads = 0; var writes = 0
+    private var words = Seq.empty[BigInt]
+    private var wrAt = BigInt(0); private var beats = Seq.empty[BigInt]; private var left = -1
+    var reads = 0; var writes = 0; var wrBursts = 0
     def cycle(): Unit = {
       val g = core.io.gpuMem
-      g.ready.poke(false.B); g.rvalid.poke(false.B)
+      g.ready.poke(false.B); g.rvalid.poke(false.B); g.waccept.poke(false.B)
       if (words.nonEmpty) {
         g.data.poke((words.head & BigInt("ffffffff", 16)).U)
         (if (words.length == 1) g.ready else g.rvalid).poke(true.B)
         words = words.tail
-      } else if (wrAt.nonEmpty) {
-        write(wrAt.get, g.wdata.peek().litValue); g.ready.poke(true.B); wrAt = None
+      } else if (left > 0) {
+        beats :+= g.wdata.peek().litValue & 0xffff; left -= 1
+        if (left > 0) g.waccept.poke(true.B)
+      } else if (left == 0) {
+        beats.grouped(2).zipWithIndex.foreach { case (h, i) =>
+          write(wrAt + 4 * i, h(0) | (h.lift(1).getOrElse(BigInt(0)) << 16)) }
+        g.ready.poke(true.B); left = -1
       } else if (g.req.peek().litToBoolean) {
         val a = g.addr.peek().litValue
         val n = if (bursts) g.rlen.peek().litValue.toInt max 1 else 1
         words = (0 until n).map(i => read(a + 4 * i)); reads += 1
-      } else if (g.wr.peek().litToBoolean) { wrAt = Some(g.addr.peek().litValue); writes += 1 }
+      } else if (g.wr.peek().litToBoolean) {
+        wrAt = g.addr.peek().litValue; writes += 1
+        val n = g.wlen.peek().litValue.toInt max 1
+        if (n > 2) wrBursts += 1
+        beats = Seq(g.wdata.peek().litValue & 0xffff); left = n - 1
+        if (left > 0) g.waccept.poke(true.B)
+      }
     }
-    def idle(): Unit = { core.io.gpuMem.ready.poke(false.B); core.io.gpuMem.rvalid.poke(false.B) }
+    def idle(): Unit = { core.io.gpuMem.ready.poke(false.B); core.io.gpuMem.rvalid.poke(false.B)
+      core.io.gpuMem.waccept.poke(false.B) }
   }
 
   /** Run the shader with a model DRAM attached to the core's gpuMem port ([[PortMem]]). `mem` is

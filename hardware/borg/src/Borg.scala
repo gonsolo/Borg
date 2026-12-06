@@ -436,10 +436,10 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                        Mux(fOn, true.B,
                        Mux(ldOn, false.B,  // the loader only reads
                        Mux(geoOn, geoWr, coreOrB(_.wr, false.B)))))
-    // Every memory behind this port stores a write word as one halfword. The setup store and
-    // STORE write wider words, so they go out as a two-beat burst, low halfword first.
+    // Every memory behind this port stores a write word as one halfword. The setup store writes
+    // wider words, so they go out as a two-beat burst, low halfword first; the core's come split.
     val wordData = Mux(geoOn, geoWdata, coreOr(_.wdata, 0.U))
-    val wideWr   = !dOn && !tileOn && Mux(geoOn, !b.io.busy, coreOrB(_.wr, false.B))
+    val wideWr   = !dOn && !tileOn && geoOn && !b.io.busy
     // Registered, so no combinational path from waccept back into wdata.
     val upperHalf = RegInit(false.B)
     when(mem.ready) { upperHalf := false.B }
@@ -452,7 +452,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       g.data    := mem.data
       val coreOn = !dOn && !tileOn && !geoOn && coreMem
       g.ready   := mem.ready && coreOn
-      g.waccept := false.B
+      g.waccept := mem.waccept && coreOn
       g.rvalid  := mem.rvalid && coreOn
       def hold(r: Bool, on: Bool): Unit =
         when(mem.ready) { r := false.B }.elsewhen(on) { r := true.B }
@@ -462,7 +462,8 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       hold(ldHolds, ldOn)
     }
     core.io.root := rdlRegs.io.hw.root_addr
-    mem.wlen  := Mux(fOn, f.io.gpuMem.wlen, Mux(wideWr, 2.U, 1.U))
+    mem.wlen  := Mux(fOn, f.io.gpuMem.wlen, Mux(wideWr, 2.U,
+                 Mux(dOn || ldOn || geoOn, 1.U, coreOr(_.wlen, 1.U))))
     mem.rlen  := Mux(dOn, d.io.gpuMem.rlen, Mux(tileOn || geoOn, 0.U, coreOr(_.rlen, 0.U)))
     // The copy engine runs alone: nothing else starts while it holds the register bus.
     val c = copier.io.mem
