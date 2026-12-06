@@ -616,12 +616,14 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     u.a := VecInit(lanes.map(_.io.recARaw)); u.b := VecInit(lanes.map(_.io.recBRaw));
     u.c := VecInit(lanes.map(_.io.recCRaw))
     // The instructions in the unit, oldest first; another one waits while they fill it.
-    val inUnit = RegInit(0.U(log2Ceil(depth + 1).W))
-    inUnit := inUnit + issue.asUInt - u.finish.asUInt
+    // full(i): at least i + 1 in the unit
+    val full = RegInit(VecInit(Seq.fill(depth)(false.B)))
+    when(issue && !u.finish) { full := VecInit(true.B +: full.init) }
+      .elsewhen(u.finish && !issue) { full := VecInit(full.tail :+ false.B) }
     val held = Reg(Vec(depth, new UnitHeld(cfg.slotBits)))
     when(u.finish) { (1 until depth).foreach(i => held(i - 1) := held(i)) }
     when(issue) {
-      val h = held(if (depth == 1) 0.U else inUnit - u.finish.asUInt)
+      val h = held(if (depth == 1) 0.U else PopCount(full) - u.finish.asUInt)
       h.slot := issueSlot; h.rd := regs.rd; h.n := dest(opFlags, regs)._2; h.tex := opFlags.tex
       h.memWr := VecInit(views.map(_.memWr))(issueSlot)
     }
@@ -630,14 +632,14 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     u.slot := slotX
     wbWants += u.wbWant
     wbUnits += u
-    views.foreach(v => when(mine(v.flags) && inUnit === depth.U) { v.unitBusy := true.B })
+    views.foreach(v => when(mine(v.flags) && full.last) { v.unitBusy := true.B })
     for ((e, i) <- held.zipWithIndex) {
       val d = (e.rd, e.n)
       views.zipWithIndex.foreach { case (v, s) =>
         val raw = v.reads.map { case (used, rs) => used && within(rs, d) }.reduce(_ || _)
         // A store may not overtake a TEX, nor a TEX a store; spills and SOUT never meet textures.
         val order = e.memWr && v.flags.tex || e.tex && v.memWr
-        when(inUnit > i.U && is(e.slot, s) && (fence.B || raw || overlap(v.dest, d) || order)) {
+        when(full(i) && is(e.slot, s) && (fence.B || raw || overlap(v.dest, d) || order)) {
           v.unitWait := true.B }
       }
     }
