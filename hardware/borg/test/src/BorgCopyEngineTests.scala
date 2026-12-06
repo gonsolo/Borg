@@ -148,6 +148,18 @@ object BorgCopyEngineTests extends TestSuite {
         Copy(4, Side(0, 0, 0), tiled(0x4000, 8, 4, 1, 1), w = 6, h = 5,
           fill = Some((0 until 16).map(_ * 17)))))
     }
+    utest.test("one_texel_columns") {
+      // Query results: one texel a row, pitches of 8 and 16 bytes, and 0 (every row the same).
+      for (lbs <- Seq(1, 2, 3); burst <- Seq(true, false); lat <- Seq(0, 3)) {
+        val bs = 1 << lbs
+        check(Seq(Copy(lbs, Side(0x100, 16, 0), Side(0x2000, 2 * bs max 8, 0), w = 1, h = 9),
+          Copy(lbs, Side(0x108, 16, 0), Side(0x2000 + bs, 16, 0), w = 1, h = 9),
+          Copy(lbs, Side(0x300, 16, 0), Side(0x2400, 0, 0), w = 1, h = 7),
+          Copy(lbs, Side(0x400, 0, 0), Side(0x2800, 16, 0), w = 1, h = 7),
+          Copy(lbs, Side(0x500, 8, 0), Side(0x2C00 + bs, 64, 0), w = 1, h = 5)),
+          burst = burst, lat = lat, seed = lbs + 7 * lat)
+      }
+    }
     utest.test("list_in_order") {
       // The second copy reads what the first wrote.
       check(Seq(Copy(2, Side(0x100, 64, 0), Side(0x1000, 64, 0), w = 16, h = 4),
