@@ -14,9 +14,10 @@ object QspiSocMain extends App {
   Emit.cleanTargetDir(targetDir)
   val allFiles = collection.mutable.Set[String]()
 
-  Emit.emitAndCollect(new QspiSocTop(clockMhz), targetDir, allFiles)
-  // Same config, or the Default would overwrite BorgBinner.sv with the wrong size.
+  // Same config, or the Default would overwrite BorgBinner.sv with the wrong size. The SoC goes
+  // last: its files win where the two name a memory differently (Hutt's mem_16x32).
   Emit.emitAndCollect(new Peripherals(clockMhz, BorgConfig.Wafer), targetDir, allFiles)
+  Emit.emitAndCollect(new QspiSocTop(clockMhz), targetDir, allFiles)
 
   val fw = new java.io.PrintWriter(new java.io.File(s"$targetDir/soc_files.txt"))
   allFiles.toList.sorted.foreach(fw.println)

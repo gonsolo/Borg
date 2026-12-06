@@ -19,6 +19,8 @@ package borg
   * @param quadSlots       Quads the core keeps in flight (docs/B9_pipeline.md, step 2).
   * @param drawContexts    Draw states quads may carry in pass 2, each with its constants in a
   *                        uniform page (docs/07_tbr.md), so at most one per page.
+  * @param fattrCacheLog2  FATTR's varying cache, 2^n components.
+  * @param loadCacheLog2   The load cache, 2^n lines of 4 words.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -33,7 +35,9 @@ case class BorgConfig(
     hasStencil: Boolean = true,
     hasCompute: Boolean = true,
     quadSlots: Int = 4,
-    drawContexts: Int = 4
+    drawContexts: Int = 4,
+    fattrCacheLog2: Int = 7,
+    loadCacheLog2: Int = 6
 ) {
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
   require(Integer.bitCount(quadSlots) == 1, s"quadSlots must be a power of two, got $quadSlots")
@@ -49,7 +53,6 @@ case class BorgConfig(
   // Tiles in the tile buffer: with several quad slots the next tile renders while the last drains.
   def tileBanks: Int = if (quadSlots > 1) 2 else 1
   def fifoDepth: Int = 2
-  def fattrCacheLog2: Int = 7           // FATTR's varying cache, 2^n components
   def texDescCacheLog2: Int = 2
   def maxTrianglesPerTile: Int = 256    // at least SEQ_MAX_TRI in hardware/rdl/layout.txt
   // The three edges and Zn; the far plane's sample deltas are Zn's, negated.
@@ -90,7 +93,9 @@ object BorgConfig {
     maxBinTiles      = 16,
     maxInstructions  = 64,
     maxUniforms      = 32,
-    quadSlots        = 1    // its register files are flops
+    quadSlots        = 1,   // its register files are flops
+    fattrCacheLog2   = 5,
+    loadCacheLog2    = 4
   )
 
   // Unit tests: the tile dirty bits dominate elaboration time.

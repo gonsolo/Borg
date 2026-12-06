@@ -276,7 +276,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   // store writes its word through and keeps it in a present line if it is a whole one, else drops
   // the line, as an AMO does. A SOUT writes a record, which no load reads. The setup and raster
   // ROMs bypass it.
-  private val lcLog2     = 6                                   // lines
+  private val lcLog2     = cfg.loadCacheLog2                   // lines
   private val lcTagBits  = GpuMemIO.AddrBits - 4 - lcLog2
   private val lcMeta     = SyncReadMem(1 << lcLog2, UInt((lcTagBits + 8).W))   // tag, epoch
   private val lcData     = SyncReadMem(1 << lcLog2, Vec(4, UInt(32.W)))
