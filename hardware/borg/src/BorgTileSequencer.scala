@@ -522,7 +522,8 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module
     when(io.listMode && triState =/= curState) {
       // Another draw's state: a context holding it, else play its block into a free one, load its
       // code base and constants, come back. Older quads run on with theirs.
-      val hits = VecInit((0 until K).map(c => ctxOk(c) && ctxState(c) === triState))
+      // One context only ever holds the current state.
+      val hits = VecInit((0 until K).map(c => (K > 1).B && ctxOk(c) && ctxState(c) === triState))
       val hit  = PriorityEncoder(hits)
       val order = (0 until K).map(k => wrapCtx(ctxNext + k.U))
       val free  = order.map(c => !io.iter.ctxBusy(c))
