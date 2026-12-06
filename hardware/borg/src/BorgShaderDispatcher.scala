@@ -174,8 +174,10 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   io.quadFrontFacing := frontFacingOf.fold(true.B)(_(io.iterSlot))
   val cov  = new QuadCoverage(cfg, io.drawMode, topLeftOf, covDeltaOf, stOf(_).sample)
   val outs = new FragOutputs(cfg, io.drawMode, io.depthUnorm, io.depthClamp, stOf(_).sample)
-  val ops  = new FragmentOps(cfg, io, stOf(eq), outs.at(eq), cov.at(eq), scissorOf(eq), tileIndex,
-                             frontFacingOf.map(_(eq)))
+  // The tile writes read the state only, at sTileWrite: eq has held since sZRead, so a register
+  // takes the context lookup off the blend's path.
+  val ops  = new FragmentOps(cfg, io, RegNext(stOf(eq)), outs.at(eq), cov.at(eq), scissorOf(eq),
+                             tileIndex, frontFacingOf.map(_(eq)))
   io.laneCoverage := cov.at(io.csrSlot).laneMask
 
   val dstWord = RegInit(perSlot(VecInit(Seq.fill(N)(VecInit(Seq.fill(2)(0.U(32.W)))))))
