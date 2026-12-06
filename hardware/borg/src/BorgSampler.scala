@@ -279,18 +279,21 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val loTag = Reg(Vec(2, UInt((GpuMemIO.AddrBits - 2).W)))   // the word's address
   private val loOff = Reg(Vec(2, UInt(GpuMemIO.AddrBits.W)))
   private val loNext = RegInit(0.U(1.W))
+  // A miss asks from registers a cycle later: the level and its tag compare are a long path.
+  private val loReq = RegInit(false.B); private val loAddr = Reg(UInt(GpuMemIO.AddrBits.W))
   when(io.invalidate) { loOk.foreach(_ := false.B) }
-  /** Level `l`'s offset from the base: `onData` gets it once known. */
+  /** Level `l`'s offset from the base: `onData` gets it once known; `l` holds until then. */
   private def levelOffset(l: UInt)(onData: UInt => Unit): Unit = {
     val a = tAddr + ((l +& 3.U) << 2)
     val hits = VecInit((0 until 2).map(i => loOk(i) && loTag(i) === a >> 2))
     when(l === 0.U) { onData(0.U) }
       .elsewhen(hits.asUInt.orR) { onData(Mux1H(hits, loOff)) }
+      .elsewhen(!loReq) { loReq := true.B; loAddr := a }
       .otherwise {
-        read(memS, a) { d =>
+        read(memS, loAddr) { d =>
           onData(d)
-          loOk(loNext) := true.B; loTag(loNext) := a >> 2; loOff(loNext) := d
-          loNext := ~loNext
+          loOk(loNext) := true.B; loTag(loNext) := loAddr >> 2; loOff(loNext) := d
+          loNext := ~loNext; loReq := false.B
         }
       }
   }
