@@ -88,10 +88,11 @@ object BorgDrawTests extends TestSuite {
     }
     def f32(d: Double): BigInt = BigInt(java.lang.Float.floatToRawIntBits(d.toFloat)) &
       BigInt(0xFFFFFFFFL)
-    def read32(a: Int): BigInt =
-      if (half.contains(a) || half.contains(a + 2))
-        BigInt(half.getOrElse(a, 0)) | (BigInt(half.getOrElse(a + 2, 0)) << 16)
-      else rom.getOrElse(a, BigInt(0))
+    def read32(a: Int): BigInt = {
+      val r = rom.getOrElse(a, BigInt(0))
+      BigInt(half.getOrElse(a, (r & 0xFFFF).toInt)) |
+        (BigInt(half.getOrElse(a + 2, ((r >> 16) & 0xFFFF).toInt)) << 16)
+    }
     private var readSeen = false
     def service(): Unit = if (harness.isEmpty) {
       if (borg.io.gpuMem.wr.peek().litToBoolean) {

@@ -28,6 +28,11 @@ class HarnessBackdoor extends Bundle {
   val rdValid = Output(Bool())
   val rdAddr  = Output(UInt(32.W))
   val rdData  = Output(UInt(32.W))
+  // Read bursts a word a cycle, as direct_sim answers them. With `lat` not 0 as the Nexys
+  // Video's DDR3 bridge (GpuMemMig): the request registered and decided a cycle later, `lat`
+  // cycles before the answer.
+  val bursts = Input(Bool())
+  val lat    = Input(UInt(5.W))
 }
 
 /** [[BorgTestWrapper]] with the GPU's memory inside the simulation.
@@ -36,8 +41,8 @@ class HarnessBackdoor extends Bundle {
   * simulator round trips per clock cycle. Here the memory is part of the
   * design under test, with that Scala model's contents and the direct simulator's handshake:
   *
-  *  - a read returns the halfwords the GPU wrote at `addr` and `addr + 2` if
-  *    it wrote either, else the test's word;
+  *  - a read returns the halfwords the GPU wrote at `addr` and `addr + 2`, and
+  *    the test's word's for the others;
   *  - a write stores 16 bits per beat, low half first, pulling the next beat
   *    with `waccept` and answering `ready` after the last one.
   *
@@ -64,7 +69,7 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   // a request is taken at one clock edge and answered in the next cycle, so the answer never
   // depends on what the GPU does in the cycle it gets it.
   private val g = borg.io.gpuMem
-  private val sIdle :: sSample :: sDelay :: Nil = Enum(3)
+  private val sIdle :: sSample :: sDelay :: sWait :: sRead :: Nil = Enum(5)
   private val state = RegInit(sIdle)
   private val gaddr = Reg(UInt(19.W))
   private val grem  = Reg(UInt(7.W))
@@ -84,34 +89,56 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
   bd.rdData  := gdata
   private def store(i: UInt): Unit = { halfMem.write(i, g.wdata(15, 0)); tagMem.write(i, bd.gen) }
 
-  private val ra = idx(g.addr)
-  // The halfwords the GPU wrote at i and i + 1 if it wrote either, else the test's word.
+  // The halfwords the GPU wrote at i and i + 1, the test's word's for the others.
   private def word(i: UInt): UInt = {
     val w0 = tagMem(i) === bd.gen; val w1 = tagMem(i + 1.U) === bd.gen
-    Mux(w0 || w1, Cat(Mux(w1, halfMem(i + 1.U), 0.U(16.W)), Mux(w0, halfMem(i), 0.U(16.W))),
-      romAt(i))
+    Cat(Mux(w1, halfMem(i + 1.U), romAt(i)(31, 16)), Mux(w0, halfMem(i), romAt(i)(15, 0)))
   }
-  g.data    := gdata
+  private val mig = bd.lat =/= 0.U
+  private val cnt = Reg(UInt(5.W))
+  private val qReq  = RegNext(g.req && !g.ready, false.B)
+  private val qWr   = RegNext(g.wr && !g.ready, false.B)
+  private val qAddr = RegNext(g.addr)
+  private val qWlen = RegNext(g.wlen)
+  private val qRlen = RegNext(g.rlen)
+  private val wr   = Mux(mig, qWr, g.wr)
+  private val rd   = Mux(mig, qReq, g.req)
+  private val addr = Mux(mig, qAddr, g.addr)
+  private val wlen = Mux(mig, qWlen, g.wlen)
+  private val rlen = Mux(mig, qRlen, g.rlen)
+  private val done = Mux(mig, sWait, sDelay)
+  g.data    := Mux(state === sRead, word(gaddr), gdata)
   g.ready   := false.B
   g.waccept := false.B
   g.rvalid  := false.B
   switch(state) {
     is(sIdle) {
-      when(g.wr) {
+      cnt := bd.lat
+      when(wr) {
         gread := false.B
-        watched := g.addr === bd.watch && g.wlen === 2.U
+        watched := addr === bd.watch && wlen === 2.U
         lowHalf := g.wdata(15, 0)
-        store(ra)                                   // the first halfword
-        when(g.wlen > 1.U) {
-          grem := g.wlen - 1.U; gaddr := ra + 1.U; g.waccept := true.B; state := sSample }
-          .otherwise { state := sDelay }
-      }.elsewhen(g.req) {
-        gdata := word(ra)
-        gread := true.B; gfull := g.addr
-        gaddr := ra + 2.U; grem := Mux(g.rlen > 1.U, g.rlen - 1.U, 0.U)
-        when(g.addr === bd.rdWatch) { rdCount := rdCount + 1.U }
-        state := sDelay
+        store(idx(addr))                            // the first halfword
+        when(wlen > 1.U) {
+          grem := wlen - 1.U; gaddr := idx(addr) + 1.U; g.waccept := true.B; state := sSample }
+          .otherwise { state := done }
+      }.elsewhen(rd) {
+        gdata := word(idx(addr))
+        gread := true.B; gfull := addr
+        when(addr === bd.rdWatch) { rdCount := rdCount + 1.U }
+        val burst = rlen > 1.U && (!mig || rlen <= 16.U && !addr(1))
+        gaddr := idx(addr); grem := Mux(burst, rlen, 1.U)
+        state := Mux(mig || bd.bursts || burst, sRead, sDelay)
       }
+    }
+    is(sWait) {
+      cnt := cnt - 1.U
+      when(cnt <= 1.U) { state := sDelay }
+    }
+    is(sRead) {
+      when(cnt =/= 0.U) { cnt := cnt - 1.U }.elsewhen(grem > 1.U) {
+        g.rvalid := true.B; gaddr := gaddr + 2.U; grem := grem - 1.U
+      }.otherwise { g.ready := true.B; state := sIdle }
     }
     is(sSample) {  // wdata now holds the beat the master advanced to
       store(gaddr)
@@ -119,13 +146,11 @@ class BorgDrawHarness(cfg: BorgConfig) extends BorgTestWrapper(cfg) {
         logMem.write(logCount(5, 0), Cat(g.wdata(15, 0), lowHalf)); logCount := logCount + 1.U }
       gaddr := gaddr + 1.U
       grem  := grem - 1.U
-      when(grem > 1.U) { g.waccept := true.B }.otherwise { state := sDelay }
+      when(grem > 1.U) { g.waccept := true.B }.otherwise { state := done }
     }
-    is(sDelay) {  // a read burst's words a cycle apart, the last with ready
-      when(gread && grem =/= 0.U) {
-        g.rvalid := true.B; gdata := word(gaddr); gaddr := gaddr + 2.U; grem := grem - 1.U
-        gfull := gfull + 4.U
-      }.otherwise { g.ready := true.B; state := sIdle }
+    is(sDelay) {
+      g.ready := true.B
+      state := sIdle
     }
   }
 
