@@ -6,6 +6,22 @@ package borg
 import chisel3._
 import chisel3.util._
 
+/** A memory instruction in the unit: decoded, with its lanes' operands and mask. */
+class MemOp(cfg: BorgConfig) extends Bundle {
+  val isLoad  = Bool()                // a load or AMO
+  val isStore = Bool()                // STORE and SOUT both write rs2 per lane
+  val isSout  = Bool(); val isSws = Bool(); val isFattr = Bool()
+  val rvMem   = Bool(); val rvWidth = UInt(3.W); val rvImm = UInt(32.W)
+  val isAmo   = Bool(); val amoOp = UInt(5.W)
+  val regs    = new RegIndices
+  val a    = Vec(cfg.fragLanes, UInt(cfg.totalBits.W))
+  val b    = Vec(cfg.fragLanes, UInt(cfg.totalBits.W))
+  val c    = Vec(cfg.fragLanes, UInt(cfg.totalBits.W))
+  val mask = UInt(cfg.fragLanes.W)
+  val uniform = Bool()                // a load whose active lanes share one address
+  val cacheOk = Bool()
+}
+
 class MemUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
   val record     = Input(new CoreRecordIO)
   val laneHelper = Input(Vec(cfg.fragLanes, Bool()))
@@ -28,25 +44,34 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val W = cfg.totalBits
   io.idle()
 
-  private val isLoad = RegInit(false.B)
-  // STORE and SOUT both write rs2 per lane; they differ only in the address.
-  private val isStore = RegInit(false.B)
-  private val isSout = RegInit(false.B); private val isSws = RegInit(false.B);
-  private val isFattr = RegInit(false.B)
-  private val rvMem = RegInit(false.B); private val rvWidth = Reg(UInt(3.W));
-  private val rvImm = Reg(UInt(32.W))
-  private val isAmo = RegInit(false.B); private val amoOp = Reg(UInt(5.W));
-  private val amoNew = Reg(UInt(32.W))
-  private val regs = Reg(new RegIndices)
-  when(io.issue.valid) {
-    val rv = RvInt(io.issue.bits.word)
-    rvMem := rv.load || rv.store || rv.amo; rvWidth := Mux(rv.amo, 2.U, rv.width);
-    rvImm := rv.memImm
-    isAmo := rv.amo; amoOp := rv.amoOp
-    isLoad := rv.load || rv.amo; isStore := rv.store || rv.sout; isSout := rv.sout
-    isSws := rv.sws; isFattr := rv.fattr
-    regs := io.issue.bits.regs
+  // The instruction at its operands, as the core's stages carry its flags there.
+  private val incoming = Wire(new MemOp(cfg))
+  locally {
+    val at = BorgLane.later(true.B)(RegEnable(io.issue.bits, io.issue.valid),
+                                    cfg.cBusyLoad - cfg.cOperands)
+    val rv = RvInt(at.word)
+    incoming.rvMem := rv.load || rv.store || rv.amo; incoming.rvWidth := Mux(rv.amo, 2.U, rv.width)
+    incoming.rvImm := rv.memImm
+    incoming.isAmo := rv.amo; incoming.amoOp := rv.amoOp
+    incoming.isLoad := rv.load || rv.amo; incoming.isStore := rv.store || rv.sout
+    incoming.isSout := rv.sout; incoming.isSws := rv.sws; incoming.isFattr := rv.fattr
+    incoming.regs := at.regs
+    incoming.a := io.a; incoming.b := io.b; incoming.c := io.c; incoming.mask := io.mask
+    incoming.uniform := rv.load && {
+      val first = Mux1H(PriorityEncoderOH(io.mask), io.a)
+      (0 until N).map(i => !io.mask(i) || io.a(i) === first).reduce(_ && _)
+    }
+    incoming.cacheOk := io.cacheOk
   }
+  // The core keeps two instructions in the unit: one runs, the next waits here with its operands.
+  private val act    = Reg(new MemOp(cfg))
+  private val queued = Reg(new MemOp(cfg))
+  private val qValid = RegInit(false.B)
+  private val isLoad = act.isLoad; private val isStore = act.isStore
+  private val isSout = act.isSout; private val isSws = act.isSws; private val isFattr = act.isFattr
+  private val rvMem = act.rvMem; private val rvWidth = act.rvWidth; private val rvImm = act.rvImm
+  private val isAmo = act.isAmo; private val amoOp = act.amoOp
+  private val amoNew = Reg(UInt(32.W))
 
   private val (sIdle :: sReq :: sWB :: sAttrReq :: sAttrLook :: sAttrMem :: sAttrWB :: sAmoWr ::
                sLook :: sFill :: Nil) = Enum(10)
@@ -55,19 +80,11 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val rd   = RegInit(0.U(5.W))
   private val data = RegInit(0.U(W.W))
 
-  // The lanes' operands and mask as the instruction starts, at its operands.
-  private val start = io.atOps && state === sIdle && (isLoad || isStore || isFattr)
-  private val (opA, opB, opC, mask) = (RegEnable(io.a, start), RegEnable(io.b, start),
-                                       RegEnable(io.c, start), RegEnable(io.mask, start))
+  private val (opA, opB, opC, mask) = (act.a, act.b, act.c, act.mask)
   private val curIndex = opA(lane); private val curData = opB(lane); private val curCmp = opC(lane)
-  // A load whose active lanes share one address makes one access for all of them.
-  private val uniform = RegEnable(isLoad && !isAmo && {
-    val first = Mux1H(PriorityEncoderOH(io.mask), io.a)
-    (0 until N).map(i => !io.mask(i) || io.a(i) === first).reduce(_ && _)
-  }, start)
+  private val uniform = act.uniform
 
-  private val lcUse   = RegEnable(io.cacheOk, start)
-  private val lcLoad  = isLoad && !isAmo && rvMem && lcUse
+  private val lcLoad  = isLoad && !isAmo && rvMem && act.cacheOk
   private val lcStore = WireDefault(false.B)   // a store or AMO: its word in the load cache changes
   private val lcKeep  = WireDefault(false.B)   // the store wrote a whole word: keep it
 
@@ -120,26 +137,27 @@ class MemUnit(cfg: BorgConfig) extends Module {
   io.mem.wdata := 0.U
   io.mem.wlen  := 1.U
   io.mem.rlen  := 0.U
-  io.busy      := state =/= sIdle
+  io.busy      := state =/= sIdle || qValid
   io.wbWant    := state === sWB || state === sAttrWB
 
-  when(io.atOps && state === sIdle && (isLoad || isStore)) {
-    served := 0.U; wbLanes := 0.U
-    rd := regs.rd; lane := Mux(isLoad && !isAmo, PriorityEncoder(io.mask), 0.U)
-    state := sReq
-    compIdx := Cat(regs.rs1, regs.rd)          // SOUT: index in rs1:rd
-  }
-  // FATTR is one access for the whole quad: the three per-vertex values are the same for every
-  // fragment of the triangle.
-  when(io.atOps && state === sIdle && isFattr) {
-    rd := regs.rd; attrK := 0.U
-    state := sAttrReq
-    compIdx := Cat(regs.rs2, regs.rs1)         // FATTR: index in rs2:rs1
+  // An instruction begins from the queue, or straight from its operands into an idle unit.
+  private val fromQ = state === sIdle && qValid
+  private val begin = state === sIdle && (qValid || io.atOps)
+  private val op    = Mux(fromQ, queued, incoming)
+  when(io.atOps && !(state === sIdle && !qValid)) { queued := incoming }
+  qValid := Mux(io.atOps, !(state === sIdle && !qValid), qValid && !fromQ)
+  when(begin) {
+    act := op
+    served := 0.U; wbLanes := 0.U; attrK := 0.U
+    rd := op.regs.rd; lane := Mux(op.isLoad && !op.isAmo, PriorityEncoder(op.mask), 0.U)
+    // FATTR is one access for the whole quad: the three per-vertex values are the same for every
+    // fragment of the triangle. Its index is in rs2:rs1, SOUT's in rs1:rd.
+    state := Mux(op.isFattr, sAttrReq, sReq)
+    compIdx := Mux(op.isFattr, Cat(op.regs.rs2, op.regs.rs1), Cat(op.regs.rs1, op.regs.rd))
   }
 
   private def finishInstr(): Unit = {
     state := sIdle
-    isLoad := false.B; isStore := false.B; isSout := false.B; isSws := false.B; isFattr := false.B
     io.finish := true.B
   }
   private def finishLane(): Unit = {

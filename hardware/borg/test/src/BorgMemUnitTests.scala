@@ -8,8 +8,9 @@ import chisel3.simulator.SharedSim._
 import utest._
 import BorgCoreTestHelpers._
 
-/** The memory unit's write bursts: a quad's word stores to consecutive words of one line go out
-  * as one burst, the load cache keeps them, and stores to one word stay in lane order. */
+/** The memory unit: a quad's word stores to consecutive words of one line go out as one burst
+  * the load cache keeps, stores to one word stay in lane order, and a second access waits in the
+  * unit while the first runs. */
 object BorgMemUnitTests extends TestSuite {
 
   private val cfg = BorgConfig.Test
@@ -74,6 +75,15 @@ object BorgMemUnitTests extends TestSuite {
         helpers = Seq(false, false, true, false))
       utest.assert(words(mem, 0x300, 4) == Seq(40, 41, 7, 43).map(BigInt(_)))
       utest.assert(p.writes == 2 && p.wrBursts == 1)
+    }
+    utest.test("a_second_access_waits_in_the_unit") {
+      // Six loads of one cached word, each into its own register: the next issues while the last
+      // is in the unit; a dependent ADD still waits for its load.
+      val mem = seeded(0x500, 1)
+      val loads = (11 to 16).map(rd => Opcodes.LW(rd, 1, 0))
+      val (p, r) = run(0x500, loads :+ Opcodes.ADD(17, 16, 11), mem, readBack = Seq(17))
+      println(s"  reads ${p.reads}, r17 $r")
+      utest.assert(r == Seq(BigInt(14)) && p.reads == 1)
     }
     utest.test("amo_after_a_burst_reads_the_stored_words") {
       val mem = seeded(0x400, 4)

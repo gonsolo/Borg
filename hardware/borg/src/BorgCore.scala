@@ -140,6 +140,16 @@ class StageInfo(slotBits: Int) extends Bundle {
   val branch = Bool()
 }
 
+/** What the issue logic keeps of an instruction in a unit: its slot, the registers it writes
+  * (rd until rd + n), whether it is a TEX or writes memory. */
+class UnitHeld(slotBits: Int) extends Bundle {
+  val slot  = UInt(slotBits.W)
+  val rd    = UInt(5.W)
+  val n     = UInt(3.W)
+  val tex   = Bool()
+  val memWr = Bool()
+}
+
 /** What the issue logic knows about a slot's word in hand: its registers read, the ones it writes
   * (rd until rd + n) and whether it writes memory. */
 case class SlotView(flags: FpuOpFlags, hazard: Bool, behindBranch: Bool, unitWait: Bool,
@@ -229,7 +239,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val fetchReady = inHand(issueSlot)
 
   // Unit instructions in flight per slot: a halt, BARRIER, ZTEST, RAST or CSR write waits for none.
-  val pending = RegInit(VecInit(Seq.fill(cfg.quadSlots)(0.U(2.W))))
+  val pending = RegInit(VecInit(Seq.fill(cfg.quadSlots)(0.U(3.W))))
   // each unit's finish and slot
   private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
   // The memory port has no lock: no instruction-cache fill while a unit may use it.
@@ -376,7 +386,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   zTestUnit.io.done := io.zTestDone
 
   private val memUnit = Module(new MemUnit(cfg))
-  private val memSlot = attach(memUnit.io, f => f.load || f.store || f.sout || f.fattr)
+  private val memSlot = attach(memUnit.io, f => f.load || f.store || f.sout || f.fattr, depth = 2)
   io.helperSlot := memSlot
   memUnit.io.record     := io.record
   memUnit.io.record.attrBase :=
@@ -387,7 +397,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     Mux(slots(memSlot).byRasterizer, slots(memSlot).outInterleave, io.record.outInterleave)
   memUnit.io.laneHelper := io.laneHelper
   memUnit.io.seqBusy    := io.seqBusy
-  memUnit.io.cacheOk    := !slots(memSlot).fetchRast && !slots(memSlot).fetchSetup
+  memUnit.io.cacheOk    := !slots(slotX).fetchRast && !slots(slotX).fetchSetup   // at its operands
   memUnit.io.flush      := io.descWritten || io.control.start
 
   private val texUnit = Module(new TexUnit(cfg))
@@ -422,7 +432,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val issue = Mux(issuing && opFlags.unit, UIntToOH(issueSlot, cfg.quadSlots), 0.U)
     pending.zipWithIndex.foreach { case (p, s) =>
       p := (p + issue(s).asUInt -
-            PopCount(unitDone.map { case (done, sl) => done && sl === s.U }.toSeq))(1, 0)
+            PopCount(unitDone.map { case (done, sl) => done && sl === s.U }.toSeq))(2, 0)
     }
   }
 
@@ -591,11 +601,12 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private def overlap(a: (UInt, UInt), b: (UInt, UInt)): Bool =
     a._2 =/= 0.U && within(a._1, b) || b._2 =/= 0.U && within(b._1, a)
 
-  /** Connects a multi-cycle unit, which takes the instructions `mine` picks. It runs beside the
-    * pipeline; its slot counts it in `pending` and goes on issuing, except an instruction that
-    * reads or writes the unit's destinations, orders memory against it, or follows a `fence`
-    * one. */
-  private def attach(u: CoreUnitIO, mine: FpuOpFlags => Bool, fence: Boolean = false): UInt = {
+  /** Connects a multi-cycle unit, which takes the instructions `mine` picks, up to `depth` at a
+    * time in order. It runs beside the pipeline; its slot counts it in `pending` and goes on
+    * issuing, except an instruction that reads or writes the destinations of one in the unit,
+    * orders memory against it, or follows a `fence` one. Returns the slot of the oldest. */
+  private def attach(u: CoreUnitIO, mine: FpuOpFlags => Bool, fence: Boolean = false,
+                     depth: Int = 1): UInt = {
     val issue = issuing && mine(opFlags)
     u.issue.valid := issue
     u.issue.bits.word := fetchedInstruction
@@ -604,25 +615,31 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     u.mask  := execMask
     u.a := VecInit(lanes.map(_.io.recARaw)); u.b := VecInit(lanes.map(_.io.recBRaw));
     u.c := VecInit(lanes.map(_.io.recCRaw))
-    val unitSlot = RegEnable(issueSlot, issue)
+    // The instructions in the unit, oldest first; another one waits while they fill it.
+    val inUnit = RegInit(0.U(log2Ceil(depth + 1).W))
+    inUnit := inUnit + issue.asUInt - u.finish.asUInt
+    val held = Reg(Vec(depth, new UnitHeld(cfg.slotBits)))
+    when(u.finish) { (1 until depth).foreach(i => held(i - 1) := held(i)) }
+    when(issue) {
+      val h = held(if (depth == 1) 0.U else inUnit - u.finish.asUInt)
+      h.slot := issueSlot; h.rd := regs.rd; h.n := dest(opFlags, regs)._2; h.tex := opFlags.tex
+      h.memWr := VecInit(views.map(_.memWr))(issueSlot)
+    }
+    val unitSlot = held(0).slot
     unitDone += (u.finish -> unitSlot)
     u.slot := slotX
     wbWants += u.wbWant
     wbUnits += u
-    // One instruction per unit: another slot's waits until it finishes.
-    val occupied = RegInit(false.B)
-    when(issue) { occupied := true.B }
-    when(u.finish) { occupied := false.B }
-    views.foreach(v => when(mine(v.flags) && occupied) { v.unitBusy := true.B })
-    val d = (RegEnable(regs.rd, issue), RegEnable(dest(opFlags, regs)._2, issue))
-    val tex = RegEnable(opFlags.tex, issue)
-    val memWr = RegEnable(VecInit(views.map(_.memWr))(issueSlot), issue)
-    views.zipWithIndex.foreach { case (v, s) =>
-      val raw = v.reads.map { case (used, rs) => used && within(rs, d) }.reduce(_ || _)
-      // A store may not overtake a TEX, nor a TEX a store; spills and SOUT never meet textures.
-      val order = memWr && v.flags.tex || tex && v.memWr
-      when(occupied && is(unitSlot, s) && (fence.B || raw || overlap(v.dest, d) || order)) {
-        v.unitWait := true.B }
+    views.foreach(v => when(mine(v.flags) && inUnit === depth.U) { v.unitBusy := true.B })
+    for ((e, i) <- held.zipWithIndex) {
+      val d = (e.rd, e.n)
+      views.zipWithIndex.foreach { case (v, s) =>
+        val raw = v.reads.map { case (used, rs) => used && within(rs, d) }.reduce(_ || _)
+        // A store may not overtake a TEX, nor a TEX a store; spills and SOUT never meet textures.
+        val order = e.memWr && v.flags.tex || e.tex && v.memWr
+        when(inUnit > i.U && is(e.slot, s) && (fence.B || raw || overlap(v.dest, d) || order)) {
+          v.unitWait := true.B }
+      }
     }
     lanes.zip(u.wb).foreach { case (l, w) =>
       when(w.en) {
