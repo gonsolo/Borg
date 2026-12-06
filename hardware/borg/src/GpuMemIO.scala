@@ -36,14 +36,16 @@ object GpuMemIO {
 
   /** Shares `port` between `users`, the first first; a request keeps it until it is answered.
     * The answer goes to the user the register `owner` names: a read is never answered in the
-    * cycle its request first appears, so `ready` does not depend on who asks now.
+    * cycle its request first appears, so `ready` does not depend on who asks now. With
+    * `toGrant` the answer goes to the user granted now, as the CP's port needs.
     */
-  def arbitrate(users: Seq[GpuMemIO], port: GpuMemIO): Unit = {
+  def arbitrate(users: Seq[GpuMemIO], port: GpuMemIO, toGrant: Boolean = false): Unit = {
     val want  = VecInit(users.map(m => m.req || m.wr)).asUInt
     val owner = RegInit(0.U(users.length.W))
     val grant = Mux((owner & want).orR, owner, PriorityEncoderOH(want))
     owner := Mux(port.ready, 0.U, grant)
-    users.zip(grant.asBools).zip(owner.asBools).foreach { case ((m, g), o) => m.data := port.data
+    val to = if (toGrant) grant else owner
+    users.zip(grant.asBools).zip(to.asBools).foreach { case ((m, g), o) => m.data := port.data
       m.ready := port.ready && o; m.waccept := port.waccept && g; m.rvalid := port.rvalid && o }
     def pick[T <: Data](f: GpuMemIO => T): T = Mux1H(grant, users.map(f))
     port.req   := pick(_.req)

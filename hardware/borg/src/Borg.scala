@@ -196,23 +196,9 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     cp.io.copyBusy    := copier.io.busy
     io.irq := cp.io.irq
 
-    // The CP asks only while the units are idle, and keeps the port until answered.
-    val c = cp.io.mem
-    val cpOn = c.req || c.wr
-    io.gpuMem.req   := Mux(cpOn, c.req, mem.req)
-    io.gpuMem.addr  := Mux(cpOn, c.addr, mem.addr)
-    io.gpuMem.wr    := Mux(cpOn, c.wr, mem.wr)
-    io.gpuMem.wdata := Mux(cpOn, c.wdata, mem.wdata)
-    io.gpuMem.wlen  := Mux(cpOn, c.wlen, mem.wlen)
-    io.gpuMem.rlen  := Mux(cpOn, c.rlen, mem.rlen)
-    c.data    := io.gpuMem.data
-    c.ready   := io.gpuMem.ready && cpOn
-    c.waccept := io.gpuMem.waccept && cpOn
-    c.rvalid  := io.gpuMem.rvalid && cpOn
-    mem.data    := io.gpuMem.data
-    mem.ready   := io.gpuMem.ready && !cpOn
-    mem.waccept := io.gpuMem.waccept && !cpOn
-    mem.rvalid  := io.gpuMem.rvalid && !cpOn
+    // The CP first, but a unit keeps the port until answered: idle is a cycle late, so the CP
+    // may ask just after it started one. The units' mux answers now, as before the CP.
+    GpuMemIO.arbitrate(Seq(cp.io.mem, mem), io.gpuMem, toGrant = true)
   }
 
   // COMPUTE_* are nogen in the RDL, so a build without compute has no storage for them.

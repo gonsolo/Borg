@@ -124,8 +124,9 @@ The interrupt line is `IRQ_STATUS[1:0] & IRQ_MASK[1:0]` not zero, registered. Wh
 The CP reads its streams in bursts of up to eight words, within aligned 32-byte blocks, into an
 eight-word buffer, and reads ahead only within the current stream and never past `CP_TAIL`. It
 uses the GPU memory port only while the rest of the GPU is idle, so it never takes memory time
-from a pass. It sits in front of the other users in Borg's port mux: when it asks, it gets the
-port, and a unit that starts in the same cycle waits one access.
+from a pass. It sits in front of the other users in Borg's port mux, but a request keeps the port
+until it is answered: a unit that asks first, as a copy the CP started a cycle before, finishes
+its access before the CP reads.
 
 ## Vulkan on the CP
 

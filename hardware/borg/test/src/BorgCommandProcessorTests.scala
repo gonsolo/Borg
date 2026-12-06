@@ -242,6 +242,63 @@ object BorgCommandProcessorTests extends TestSuite {
     Predef.assert(lo > t1 && ring.read(BorgGpuRegs.timestamp_hi_offset) == 0)
   }
 
+  /** A copy list entry, linear on both sides (docs/B16_copy_engine.md). */
+  def entry(lbs: Int, src: Int, sp: Int, dst: Int, dp: Int, w: Int, h: Int): Seq[BigInt] =
+    Seq[BigInt]((1L << 31) | lbs, (h.toLong << 16) | w, 1, src, sp, 0, dst, dp, 0) ++
+      Seq.fill(7)(BigInt(0))
+
+  /** Copy lists between other commands and back to back, with the memory answering bursts as
+    * direct_sim does and as the Nexys Video's DDR3 bridge does, after 1 to 13 cycles: wherever a
+    * copy starts within the CP's read-ahead, the CP reads only its own words. Then query results
+    * as borgvk copied them: one texel a row, pitches of 8 and 16, and a first list that patches
+    * the second's widths. */
+  def copiesUnderMemoryTiming(rig: DrawRig): Unit = rig.borg match {
+    case h: BorgDrawHarness => try for (lat <- Seq(0, 1, 2, 3, 5, 8, 13)) {
+      rig.draw(tri, kick = false)
+      h.bd.bursts.poke(true.B); h.bd.lat.poke(lat.U)
+      val ring = new Ring(rig)
+      val n = 12
+      def list(j: Int) = 0x42000 + 0x80 * j
+      def src(j: Int) = 0x44000 + 0x100 * j
+      def dst(j: Int) = 0x48000 + 0x100 * j
+      def value(j: Int, i: Int) = lat << 16 | j << 8 | i
+      for (j <- 0 until n) {
+        ring.put(list(j), entry(2, src(j), 64, dst(j), 64, 16, 1) ++ Seq.fill(16)(BigInt(0)))
+        for (i <- 0 until 16) rig.rom(src(j) + 4 * i) = value(j, i)
+      }
+      // Copies 2 and 3, 5 and 6, 8 and 9 back to back.
+      def wrote(j: Int) = j % 3 != 2
+      ring.submit((0 until n).map(j => (if (j % 3 == 0) Nil else Seq.fill(j % 4)(BigInt(0))) ++
+        copy(list(j)) ++ (if (wrote(j)) write(out + 4 * j, j + 1) else Nil)) :+ fence(9): _*)
+      val st = ring.run()
+      Predef.assert((st & 2) == 0 && rig.read32(FenceAddr) == 9,
+        f"latency $lat: IRQ_STATUS 0x$st%x, head 0x${ring.head}%x")
+      for (j <- 0 until n; i <- 0 until 16)
+        Predef.assert(rig.read32(dst(j) + 4 * i) == value(j, i) &&
+          rig.read32(out + 4 * j) == (if (wrote(j)) j + 1 else 0), s"latency $lat: copy $j")
+      // Query results: 32-bit values with availability, stride 8, no partial results.
+      val (pool, res, la, lv, q) = (0x4C000, 0x4D000, 0x4E000, 0x4E800, 6)
+      for (i <- 0 until q) {
+        rig.rom(pool + 16 * i) = 100 * lat + i; rig.rom(pool + 16 * i + 8) = (i + lat) % 2
+        rig.rom(res + 8 * i) = 0xEEEE; rig.rom(res + 8 * i + 4) = 0xEEEE
+      }
+      ring.put(lv, (0 until q).flatMap(i => entry(2, pool + 16 * i, 16, res + 8 * i, 8, 1, 1)) ++
+        Seq.fill(16)(BigInt(0)))
+      ring.put(la, entry(1, pool + 8, 16, lv + 4, 64, 1, q) ++
+        entry(2, pool + 8, 16, res + 4, 8, 1, q) ++ Seq.fill(16)(BigInt(0)))
+      ring.submit(copy(la), copy(lv), fence(10))
+      val st2 = ring.run()
+      Predef.assert((st2 & 2) == 0 && rig.read32(FenceAddr) == 10,
+        f"latency $lat: IRQ_STATUS 0x$st2%x after the query copies")
+      for (i <- 0 until q) {
+        val a = (i + lat) % 2
+        Predef.assert(rig.read32(res + 8 * i) == (if (a == 1) 100 * lat + i else 0xEEEE) &&
+          rig.read32(res + 8 * i + 4) == a, s"latency $lat: query $i")
+      }
+      println(s"  latency $lat: ${n + 2} copy lists")
+    } finally { h.bd.bursts.poke(false.B); h.bd.lat.poke(0.U) }
+    case _ => println("  needs the harness memory")
+  }
 
   /** The CP alone against a Scala memory answering after `lat` cycles, bursts or single words,
     * and units that finish a few cycles after they start. Returns the register writes. */
@@ -330,5 +387,7 @@ object BorgCommandProcessorTests extends TestSuite {
     utest.test("wrap_around") { run("CP: ring wrap")(wrapAround) }
     utest.test("nesting") { run("CP: CALL, RET, JUMP, errors")(nesting) }
     utest.test("wait_and_timestamps") { run("CP: WAIT_MEM, timestamps")(waitAndTimestamps) }
+    utest.test("copies_under_memory_timing") {
+      run("CP: copies under memory timing")(copiesUnderMemoryTiming) }
   }
 }
