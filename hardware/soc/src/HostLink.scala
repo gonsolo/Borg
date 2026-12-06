@@ -82,7 +82,8 @@ class HostLink(mmioBits: Int = 10) extends Module {
   val wrAddr = WireDefault(pages(0)(15, 5))
   val wrData = WireDefault(0.U(32.W))
   when(wrEn) { dirty.write(wrAddr, wrData) }
-  marks.io.deq.ready := m === mIdle && state =/= sDirty && state =/= sDirtyGot
+  // Marks drain while 'D' waits for them: a pass that still writes must not hold it.
+  marks.io.deq.ready := m === mIdle && state =/= sDirtyGot
   switch(m) {
     is(mIdle) {
       when(marks.io.deq.fire) {

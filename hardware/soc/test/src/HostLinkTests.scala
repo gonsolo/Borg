@@ -9,7 +9,7 @@ import utest._
 
 object HostLinkTests extends TestSuite {
   /** Sends 'D' and collects the 2048 words of dirty pages as a set of page numbers. */
-  def dirtyPages(dut: HostLink): Set[Int] = {
+  def dirtyPages(dut: HostLink, writes: Iterator[Long] = Iterator.empty): Set[Int] = {
     dut.io.in.valid.poke(true.B)
     dut.io.in.bits.poke('D'.toInt.U)
     while (!dut.io.in.ready.peek().litToBoolean) dut.clock.step()
@@ -19,6 +19,12 @@ object HostLinkTests extends TestSuite {
     val bytes = scala.collection.mutable.ArrayBuffer[Int]()
     var steps = 0
     while (bytes.size < 8192 && steps < 100000) {
+      // A busy GPU's writes go on meanwhile: one every 7 cycles.
+      val w = steps % 7 == 0 && writes.hasNext
+      dut.io.written.valid.poke(w.B)
+      if (w) {
+        dut.io.written.bits.addr.poke(BigInt(writes.next()).U); dut.io.written.bits.wlen.poke(2.U)
+      }
       if (dut.io.out.valid.peek().litToBoolean) {
         bytes += dut.io.out.bits.peek().litValue.toInt
         assert(dut.io.outEnd.peek().litToBoolean == (bytes.size == 8192))
@@ -26,6 +32,7 @@ object HostLinkTests extends TestSuite {
       dut.clock.step()
       steps += 1
     }
+    dut.io.written.valid.poke(false.B)
     assert(bytes.size == 8192)
     dut.io.out.ready.poke(false.B)
     (0 until 65536).filter(p => (bytes(p / 8) >> (p % 8) & 1) == 1).toSet
@@ -104,6 +111,25 @@ object HostLinkTests extends TestSuite {
         assert(dirtyPages(dut).isEmpty)
         write(dut, 0x1000L, 2)
         assert(dirtyPages(dut) == Set(0x1))
+      }
+    }
+    test("dirty_pages_while_the_gpu_writes") {
+      // 'D' behind a 'P' that timed out: the GPU still writes. None is missed.
+      simulate(new HostLink) { dut =>
+        dut.io.mmio.req.ready.poke(false.B)
+        dut.io.mmio.resp.valid.poke(false.B)
+        dut.io.mem.ready.poke(false.B)
+        dut.io.mem.waccept.poke(false.B)
+        dut.io.written.valid.poke(false.B)
+        dut.io.in.valid.poke(false.B)
+        dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+        dirtyPages(dut)
+        val pages = (0 until 1500).map(i => 0x8000 + (i * 37) % 0x4000)
+        val got = dirtyPages(dut, pages.iterator.map(p => p.toLong << 12))
+        dut.clock.step(50)
+        val rest = dirtyPages(dut)
+        println(s"  ${got.size} pages in the first 'D', ${rest.size} in the next")
+        assert((got ++ rest) == pages.toSet && got.nonEmpty)
       }
     }
     test("a_lost_mark_reports_every_page_once") {
