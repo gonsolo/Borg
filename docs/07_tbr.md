@@ -253,6 +253,32 @@ visible — every tile is flushed every frame.
 change per triangle (loaded from the DRAM setup store). This avoids the IMEM
 reload cost from Step 31.
 
+### Draw contexts
+
+A render list's triangles in a tile come from many draws: vkQuake's world pass switches the draw
+state at 999 of 1,000 tiles, almost every switch to another texture root, one in ten to another
+fragment shader or constants, one in forty to another code base. A switch used to wait for every
+quad in flight (the drain), play the draw's state block and load its constants into page 0.
+
+Now a quad carries a draw context (`BorgConfig.drawContexts`, 4 by default, at most one per
+uniform page; the Wafer's single page keeps one, which is the drain). A context holds a copy of
+the registers a quad reads after its edge test: FRAG_PC, ROOT, DEPTH_CFG, BLEND_CFG, BLEND_CONST,
+the stencil state, SAMPLE_MASK_CFG and the scissor; and, in the constant window of the uniform
+page of its number, the fragment constants. The dispatcher, the core (ROOT, the constant page) and
+the rasterizer (the scissor) each keep the copies they read, written once a block has played
+(`DrawContext`).
+
+At a switch the tile sequencer (`sEnqueueTile`):
+- takes a context that holds the state already (the tag is the state block's address): the switch
+  is free;
+- else plays the block into the next context no quad carries, round robin, then loads its
+  constants unless the page holds them already. Older quads run on with their contexts;
+- waits for the quads in flight only when the code base changes: the I-cache holds one.
+
+The registers themselves hold what the last played block wrote, as before; a free switch plays
+none, so a list's blocks must each set the whole state (borgvk's do: a register the blocks differ
+in is in every block).
+
 ## Sequencer FSM State Count
 
 - 29: Vertex sequencer (Total 11): sIdle … sWaitSetup (10) + sLoadMVP (11)
