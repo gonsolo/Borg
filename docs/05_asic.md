@@ -144,8 +144,8 @@ through the GF180 pad models with a Python model of the link master, which
 also serves Borg's DRAM requests from a memory that stores halfwords the way
 the real controller does. It trains the link, checks the lane map in both
 directions, the `link_narrow` strap and the debug bus, and runs shader
-programs end to end: FP32 STORE/LOAD, ADD/MUL/FNEG/FMA, a rotation shader,
-FSTEP and FRCP. `SLOT=1x1` (default) or `SLOT=1x0p5` selects the lane map.
+programs end to end: FP32 SW/LW, ADD/MUL/FNEG/FMA, a rotation shader and
+FRCP. `SLOT=1x1` (default) or `SLOT=1x0p5` selects the lane map.
 
 Gate-level simulation is what found the link bring-up bugs fixed in
 September 2026: RTL simulation happened to hide them because master and slave

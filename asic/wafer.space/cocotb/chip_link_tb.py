@@ -222,11 +222,11 @@ async def test_debug_bus(dut):
 
 
 def instr_load(rs1, rd):
-    return encode(BORG_ISA, "load", rs1=rs1, rd=rd)
+    return encode(BORG_ISA, "lw", rs1=rs1, rd=rd)
 
 
 def instr_store(rs1, rs2):
-    return encode(BORG_ISA, "store", rs1=rs1, rs2=rs2)
+    return encode(BORG_ISA, "sw", rs1=rs1, rs2=rs2)
 
 
 @cocotb.test()
@@ -246,15 +246,14 @@ async def test_store_load_32bit(dut):
 
     m.trace = os.getenv("LINK_TRACE", "")
     ls_base = 0x1000
-    assert await m.write32(regs.BORG_LS_BASE_OFFSET, ls_base) is not None
     for i, val in enumerate((0xC0490FDB, 0x3F800000)):   # -pi, 1.0f
         index = 3 + i
         for addr, data in (
-            (regs.BORG_GPR_OFFSET + 0 * 4, index),
+            (regs.BORG_GPR_OFFSET + 2 * 4, ls_base + index * 4),
             (regs.BORG_GPR_OFFSET + 1 * 4, val),
             (regs.BORG_GPR_OFFSET + 3 * 4, 0),
-            (regs.BORG_IMEM_OFFSET + 0 * 4, instr_store(rs1=0, rs2=1)),
-            (regs.BORG_IMEM_OFFSET + 1 * 4, instr_load(rs1=0, rd=3)),
+            (regs.BORG_IMEM_OFFSET + 0 * 4, instr_store(rs1=2, rs2=1)),
+            (regs.BORG_IMEM_OFFSET + 1 * 4, instr_load(rs1=2, rd=3)),
             (regs.BORG_IMEM_OFFSET + 2 * 4, 0),
             (regs.BORG_CONTROL_OFFSET, 2),      # reset pipeline
             (regs.BORG_CONTROL_OFFSET, 1),      # start
@@ -357,12 +356,13 @@ async def test_shader_math(dut):
     pairs = json.loads(vectors.read_text())["pairs"]
     for a, c0 in pairs:
         a, c0 = f32(a), f32(c0)
+        # The encoders' default registers: x0 reads 0.
         cases = [
-            ("add", [regs.encode_rv32_fadd()], [(0, a), (1, c0)], 2, f32(a + c0)),
-            ("mul", [regs.encode_rv32_fmul()], [(0, a), (1, c0)], 2, f32(a * c0)),
-            ("fneg", [regs.encode_rv32_fneg()], [(0, a)], 1, -a),
+            ("add", [regs.encode_rv32_fadd()], [(1, a), (2, c0)], 3, f32(a + c0)),
+            ("mul", [regs.encode_rv32_fmul()], [(1, a), (2, c0)], 3, f32(a * c0)),
+            ("fneg", [regs.encode_rv32_fneg()], [(1, a)], 2, -a),
         ] + [
-            ("fma", [regs.encode_rv32_fmadd()], [(0, a), (1, c0), (3, f32(k))], 2,
+            ("fma", [regs.encode_rv32_fmadd()], [(1, a), (2, c0), (4, f32(k))], 3,
              f32(a * c0 + f32(k)))
             for k in (1.0, -0.5)
         ]
@@ -378,30 +378,26 @@ async def test_rotation_shader(dut):
     """The 4-instruction rotation shader (borg_rotate.c)."""
     b = await trained_borg(dut)
     prog = [
-        regs.encode_rv32_fmul(rs1=2, rs2=3, rd=0),           # cos*x
-        regs.encode_rv32_fmadd(rs1=4, rs2=6, rs3=0, rd=0),   # -sin*y + cos*x
-        regs.encode_rv32_fmul(rs1=5, rs2=3, rd=1),           # sin*x
-        regs.encode_rv32_fmadd(rs1=2, rs2=6, rs3=1, rd=1),   # cos*y + sin*x
+        regs.encode_rv32_fmul(rs1=3, rs2=4, rd=1),           # cos*x
+        regs.encode_rv32_fmadd(rs1=5, rs2=7, rs3=1, rd=1),   # -sin*y + cos*x
+        regs.encode_rv32_fmul(rs1=6, rs2=4, rd=2),           # sin*x
+        regs.encode_rv32_fmadd(rs1=3, rs2=7, rs3=2, rd=2),   # cos*y + sin*x
     ]
     c45 = f32(math.cos(math.pi / 4))
     for cos, sin, x, y in ((1.0, 0.0, 1.0, 0.0), (c45, c45, 1.0, 1.0)):
-        await b.run(prog, [(2, cos), (3, x), (4, -sin), (5, sin), (6, y)])
-        rx, ry = await b.reg(0), await b.reg(1)
+        await b.run(prog, [(3, cos), (4, x), (5, -sin), (6, sin), (7, y)])
+        rx, ry = await b.reg(1), await b.reg(2)
         assert close32(rx, f32(-sin * y + f32(cos * x))), f"rx = {rx}"
         assert close32(ry, f32(cos * y + f32(sin * x))), f"ry = {ry}"
 
 
 @cocotb.test()
-async def test_fstep_frcp(dut):
-    """FSTEP (strictly x > 0) and the LUT reciprocal FRCP (within 0.5%)."""
+async def test_frcp(dut):
+    """The LUT reciprocal FRCP (within 0.5%)."""
     b = await trained_borg(dut)
-    for val, want in ((1.0, 1.0), (0.5, 1.0), (0.0, 0.0), (-0.5, 0.0), (-1.0, 0.0)):
-        await b.run([regs.encode_rv32_fstep(rs1=0, rd=1)], [(0, val)])
-        got = await b.reg(1)
-        assert got == want, f"FSTEP({val}) = {got}, want {want}"
     for val, want in ((1.0, 1.0), (2.0, 0.5), (4.0, 0.25), (0.5, 2.0), (0.25, 4.0)):
-        await b.run([regs.encode_rv32_frcp(rs1=0, rd=1)], [(0, val)])
-        got = await b.reg(1)
+        await b.run([regs.encode_rv32_frcp(rs1=1, rd=2)], [(1, val)])
+        got = await b.reg(2)
         assert abs(got - want) / want < 0.005, f"FRCP({val}) = {got}, want ~{want}"
 
 
