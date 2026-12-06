@@ -117,6 +117,12 @@ images are tiled, so the WSI blits each frame to a linear dma-buf that KMS flips
 frame takes about 11 minutes, nearly all of it on the CPU; Borg renders a 640x480 frame in 12.7M
 cycles (0.51 s). Scanning out the tiled image directly removes the blit.
 
+2026-12-06: borgvk on the DRM node submits through Borg's command processor: the ring is a buffer
+object, a kick is the `SUBMIT` ioctl and a fence wait the `WAIT` ioctl, which sleeps until the
+command processor's interrupt (PLIC source 1). The unmodified cube.c at 640x480 runs at about
+385 ms a frame (wall clock; the kernel's clock runs at half speed), about 7 s to the first frame.
+Waiting asleep instead of polling leaves the frame time as it is and frees about 40% of the CPU.
+
 ## Frame rate (goal 2)
 
 vkcube records its command buffers once; a frame updates a uniform buffer, submits and
