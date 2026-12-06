@@ -149,7 +149,7 @@ min synthesis cost.
 
 ### Clock frequencies
 
-The **wafer.space tapeout clock is 8 MHz**, set only by `CLOCK_PERIOD: 125` in
+The **wafer.space tapeout clock is 5 MHz**, set only by `CLOCK_PERIOD: 200` in
 `asic/wafer.space/librelane/config.yaml` — `BorgOnlyTop` has no clock parameter. `CLOCK_MHZ` is a
 different thing: an elaboration parameter for SoC peripherals (UART baud divisor), read by the SoC
 emitters — QSPI SoC default 4, ULX3S 25 (SoC) / 125 (HDMI). Override via the env var (e.g.
