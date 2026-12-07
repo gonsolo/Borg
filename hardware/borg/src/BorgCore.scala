@@ -232,9 +232,10 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val heldValid = RegInit(VecInit(Seq.fill(S)(false.B)))
   private val arrived =
     VecInit((0 until S).map(s => fetchedReq && is(fetchedSlot, s) && fetch.io.ready))
-  val inHand   = VecInit((0 until S).map(s => heldValid(s) || arrived(s)))
-  val handWord = VecInit((0 until S).map(s =>
-    if (keep) Mux(arrived(s), fetch.io.word, heldWord(s)) else fetch.io.word))
+  // With slots to interleave, a word issues from its register, a cycle after it arrives.
+  private val got = VecInit((0 until S).map(s => heldValid(s) || arrived(s)))
+  val inHand   = if (keep) heldValid else arrived
+  val handWord = if (keep) heldWord else VecInit(Seq.fill(S)(fetch.io.word))
   val fetchedInstruction = handWord(issueSlot)
   val fetchReady = inHand(issueSlot)
 
@@ -673,10 +674,13 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val branchAhead = (0 until S).map(s => mine(s)(redirect + 1 to cfg.cBusyLoad)(_.branch) ||
       issuing && opFlags.branch && is(issueSlot, s))
     val need = VecInit((0 until S).map { s =>
-      val kept = keep.B && inHand(s) && !(used && is(issueSlot, s)) &&
-        !(redirecting && is(redirSlot, s)) && !restart(s) && !imemChange
-      heldValid(s) := kept
+      val stays = !(used && is(issueSlot, s)) && !(redirecting && is(redirSlot, s)) &&
+        !restart(s) && !imemChange
+      heldValid(s) := keep.B && got(s) && stays
       when(arrived(s)) { heldWord(s) := fetch.io.word }
+      // A read in flight counts as kept whether it hit or not: a miss reads again a cycle later.
+      val sent = fetchedReq && is(fetchedSlot, s)
+      val kept = keep.B && (heldValid(s) || sent) && stays
       (live(s) || (if (s == 0) io.control.start else false.B)) && !kept && !restart(s) &&
         !branchAhead(s) && !(stops && is(issueSlot, s))
     })
