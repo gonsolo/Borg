@@ -243,7 +243,9 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     val st = io.coreStatus(q)
     val wasActive = RegNext(st.running || st.autoRunPending, false.B)
     val finished  = wasActive && !st.running && !st.autoRunPending
-    when(phase(q) === sRast && finished) {
+    val covWait   = RegInit(false.B)
+    covWait := phase(q) === sRast && (finished || covWait) && cov.pending(q.U)
+    when(phase(q) === sRast && (finished || covWait) && !cov.pending(q.U)) {
       when(cov.at(q.U).anyInside && stOf(q.U).fragPc =/= 0.U) {
         when(dstActive) { dstReq(q) := true.B }.otherwise { fragReq(q) := true.B }
       }.otherwise {

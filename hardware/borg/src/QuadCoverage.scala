@@ -65,7 +65,7 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
     })
   }
   // One evaluator for every slot: the values only change while the ROM writes them, so it tests
-  // the slot written last cycle and keeps the result; that cycle's readers take it live.
+  // the slot written last cycle and keeps the result; that slot waits for it ([[pending]]).
   private val wrote = RegInit(false.B)
   private val wroteSlot = RegInit(0.U(cfg.slotBits.W))
   private val live = Option.when(cfg.samples > 1)(sampleTests(wroteSlot))
@@ -81,7 +81,7 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
         VecInit((0 until N).map(i =>
           VecInit(Seq(!e0_outside(q)(i) && !e1_outside(q)(i) && !e2_outside(q)(i) &&
                       (!drawMode || (!z_outside(q)(i)(0) && !z_outside(q)(i)(1)))))))
-      case _ => Mux(wrote && wroteSlot === q, live.get, tested.get(q))
+      case _ => tested.get(q)
     }
 
     /** Per lane, per sample: covered, after the static sample mask. */
@@ -97,6 +97,8 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
     val anyInside: Bool = inside.reduce(_ || _)
   }
   def at(q: UInt): View = new View(q)
+  /** Slot q's test is still being stored: its coverage is ready next cycle. */
+  def pending(q: UInt): Bool = (cfg.samples > 1).B && wrote && wroteSlot === q
 
   /** A new quad in slot q. */
   def clear(q: UInt): Unit = for (i <- 0 until N) {
