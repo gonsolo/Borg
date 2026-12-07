@@ -373,6 +373,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val kTaps :: kZero :: kSize :: kQuery :: Nil = Enum(4)
   private val kind = RegInit(kTaps)                       // what the lane answers
   private val sj = Reg(new SamplerJob(N)); private val tj = Reg(new SamplerJob(N))
+  private val axisFixed = Reg(SInt(32.W))   // the axis coordinate in Q.16, from sAxisMul
   // Only active lanes answer; with none, lane N-1 answers zeros so that `done` comes.
   private val actBits = act.asUInt
   private val firstLane = Mux(actBits.orR, PriorityEncoder(actBits), (N - 1).U)
@@ -834,13 +835,14 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       val a = args(lane)
       val c = MuxLookup(ax, a.u)(Seq(1.U -> a.v, 2.U -> a.w))
       val size = MuxLookup(ax, sj.lw)(Seq(1.U -> lh, 2.U -> ld))
+      axisFixed := fpToFixed(c, 16, 32)
       mul(axisCoord(c, addrMode(ax)), size, sAxisFix)
     }
     is(sAxisFix) {
       val a = args(lane)
       val c = MuxLookup(ax, a.u)(Seq(1.U -> a.v, 2.U -> a.w))
       val (scaled, firstN, frN) = axisTexel(product, sj.linear)
-      val fixed = fpToFixed(c, 16, 32) // Q.16
+      val fixed = axisFixed
       val x8 = Mux(isFetch, (c(19, 0).asSInt << 8), Mux(unnorm, (fixed +& 128.S) >> 8, scaled))
       val off = MuxLookup(ax, 0.S(4.W))(Seq(0.U -> offU(ctl), 1.U -> offV(ctl),
                                             2.U -> Mux(ttype === T3D.U, offW(ctl), 0.S)))
