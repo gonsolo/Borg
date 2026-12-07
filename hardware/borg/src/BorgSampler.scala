@@ -386,6 +386,12 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val subTap = RegInit(0.U(2.W)); private val tCorner = RegInit(false.B)
   private val tWeight = RegInit(0.U(32.W))
   private val tWeightInt = RegInit(0.U(34.W))  // tWeight before its FP32 conversion, 2^32 = 1
+  // The weight's factors (each axis's and the level's), multiplied at sTapLayer; the corner's
+  // third and the FP32 conversion follow in free-running registers, before sDecode needs it.
+  private val tW01 = RegInit(0.U(18.W)); private val tW2L = RegInit(0.U(18.W))
+  private val tWeightThird = RegInit(0.U(34.W))
+  tWeightThird := Mux(tCorner, (tWeightInt * 21845.U) >> 16, tWeightInt)   // a corner's third
+  tWeight := uintToFp32(tWeightThird, (-32).S)
   private val rowTiles = RegInit(0.U(GpuMemIO.AddrBits.W))
   private val addr = RegInit(0.U(GpuMemIO.AddrBits.W))
   private val raw = Reg(Vec(4, UInt(32.W)))
@@ -919,8 +925,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       // Weight: the tProduct of each used axis's (1 - f) or f, and the level's.
       def aw(a: Int) =
         Mux(!tj.linear || !used(a), 256.U(9.W), Mux(t(a), tj.fr(a).pad(9), 256.U - tj.fr(a)))
-      val wInt = aw(0) * aw(1) * aw(2) * tj.lvlW                 // 36 bits, 2^32 = 1
-      tWeightInt := wInt(33, 0)                                       // to FP32 in sTapLayer
+      tW01 := aw(0) * aw(1); tW2L := aw(2) * tj.lvlW              // 2^32 = 1
       tCorner := false.B
       when(ttype === TCube.U) {
         // Seamless: a tap off the face reads the neighbouring face; past a
@@ -939,7 +944,6 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         val eI = Mux(x < 0.S, 0.U, 1.U); val eJ = Mux(y < 0.S, 2.U, 3.U)
         when(iOut && jOut) {
           tCorner := true.B
-          tWeightInt := ((wInt * 21845.U) >> 16)(33, 0)                   // a third
           switch(subTap) {
             is(0.U) { tx := clampC(x); ty := clampC(y) }
             is(1.U) { across(eI, clampC(y)) }
@@ -951,7 +955,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       tst := sTapLayer
     }
     is(sTapLayer) {
-      tWeight := uintToFp32(tWeightInt, (-32).S)
+      tWeightInt := (tW01 * tW2L)(33, 0)
       when(tLayer === 0.U) { layerOffTap := 0.U; rowMul() }.otherwise {
         mulT(tLayer.zext, stride, sTapMul) }
     }
