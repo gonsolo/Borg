@@ -701,8 +701,9 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
         bufCnt(s) := Mux(flush, 0.U, left + (arrived(s) && !over).asUInt)
         when(over) { readPc(s) := readPc(s) - 1.U }
         val inFlight = fetchedReq && is(fetchedSlot, s)
+        // A read in a restart's cycle is void (squashed): the trigger stays off the address.
         val n = (live(s) || (if (s == 0) io.control.start else false.B)) && !haltIn(s) &&
-          !restart(s) && !mine(s)(redirect + 1 to cfg.cBusyLoad)(_.branch) &&
+          !mine(s)(redirect + 1 to cfg.cBusyLoad)(_.branch) &&
           bufCnt(s) <= 1.U && bufCnt(s) +& inFlight.asUInt <= 2.U
         when(fetchReq && is(fetchSlot, s)) { readPc(s) := readAt(s.U) + 1.U; resync(s) := false.B }
         when(flush) { resync(s) := true.B }
