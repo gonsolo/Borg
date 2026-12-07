@@ -21,6 +21,8 @@
     "iodelay_clk_freq": 200e6,
 
     "cmd_buffer_depth": 16,
+    # Registered refresh timers (litedram_refresh.py, on PYTHONPATH): off the bank machines' path.
+    "refresh_cls": !!python/name:litedram_refresh.Refresher '',
 
     "user_ports": {
         "native_0": {

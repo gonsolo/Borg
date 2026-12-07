@@ -310,9 +310,10 @@ flash-replay: $(BUILD_DIR)/replay_fw.bin flash.tcl
 
 litedram: $(LITEDRAM_V)
 
-$(LITEDRAM_V): LiteDram.yml
+$(LITEDRAM_V): LiteDram.yml litedram_refresh.py
 	mkdir -p $(BUILD_DIR)/litedram
-	cd $(BUILD_DIR)/litedram && litedram_gen $(abspath $<) --no-compile > gen.log 2>&1
+	cd $(BUILD_DIR)/litedram && PYTHONPATH=$(CURDIR) litedram_gen $(abspath $<) --no-compile \
+	  > gen.log 2>&1
 
 # The same core on LiteDRAM's DDR3 model, run under GpuMemMig by LiteDramSimTests. litedram_gen
 # stops after the Verilog, wanting the simulator's network tap; the first line quiets Verilator.
@@ -320,10 +321,10 @@ litedram-sim: $(LITEDRAM_SIM_V)
 	cd $(ROOT) && LITEDRAM_SIM_V=$(abspath $<) \
 	  mill fpga.nexysvideo.soc.test.testOnly nexysvideo.LiteDramSimTests
 
-$(LITEDRAM_SIM_V): LiteDram.yml
+$(LITEDRAM_SIM_V): LiteDram.yml litedram_refresh.py
 	rm -rf $(BUILD_DIR)/litedram-sim && mkdir -p $(BUILD_DIR)/litedram-sim
 	cd $(BUILD_DIR)/litedram-sim && \
-	  { litedram_gen $(abspath $<) --sim --name litedram_sim --no-compile > gen.log 2>&1 || \
+	  { PYTHONPATH=$(CURDIR) litedram_gen $(abspath $<) --sim --name litedram_sim --no-compile > gen.log 2>&1 || \
 	    test -f $(abspath $@); }
 	sed -i '1i /* verilator lint_off WIDTHEXPAND */ /* verilator lint_off WIDTHTRUNC */ '\
 	'/* verilator lint_off CASEINCOMPLETE */' $@
