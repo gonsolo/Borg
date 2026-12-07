@@ -69,10 +69,10 @@ class FragOutputs(cfg: BorgConfig, drawMode: Bool, depthUnorm: Bool, depthClamp:
     def rawSupported = FragOutputs.this.rawSupported
     def zClamp(z: UInt): UInt = FragOutputs.this.zClamp(z)
 
-    /** Lane l's depth at sample s, as the attachment takes it. */
-    def zAt(l: UInt, s: UInt): UInt =
-      zClamp(frag_zs.map(zs => Mux(drawMode && !zWritten(q)(l) && !sampleCfg.single,
-                                   zs(q)(l)(s(1, 0)), frag_z(l))).getOrElse(frag_z(l)))
+    /** Lane l's depth at sample s, before [[zClamp]]; `single` is the quad's sample config's. */
+    def zAt(l: UInt, s: UInt, single: Bool): UInt =
+      frag_zs.map(zs => Mux(drawMode && !zWritten(q)(l) && !single,
+                            zs(q)(l)(s(1, 0)), frag_z(l))).getOrElse(frag_z(l))
 
     /** The samples alpha to coverage and the shader's mask leave lane i after shading. */
     def postMask(i: UInt): Vec[Bool] = {

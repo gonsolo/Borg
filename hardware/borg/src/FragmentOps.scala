@@ -16,9 +16,10 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
                   scissorPass: Vec[Bool], tileIndex: Vec[UInt], frontFacing: Option[Bool]) {
   val perSample = cfg.samples > 1 && (cfg.hasBlend || cfg.hasStencil)
 
-  // The source as UNORM8 for the blend and the samples' depths, a cycle ahead: slot and lane hold
-  // through the tile read's wait.
+  // The source as UNORM8 for the blend a cycle ahead, the samples' depths two (picked, then as
+  // the attachment takes them): slot and lane hold through the tile read's wait.
   private val srcReg = if (cfg.hasBlend) Some(Reg(new Rgba8)) else None
+  private val zPick  = Reg(Vec(cfg.samples, UInt(cfg.tileDepthBits.W)))
   private val zReg   = Reg(Vec(cfg.samples, UInt(cfg.tileDepthBits.W)))
   // At MSAA the sample's stored values a cycle ahead too ([[prefetch]]): the write starts at flops.
   private class Stored extends Bundle {
@@ -46,7 +47,10 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
       r.b := ColorQuantize.quantize8(outs.frag_b(lane))
       r.a := ColorQuantize.quantize8(outs.frag_a.get(lane))
     }
-    for (s <- 0 until cfg.samples) zReg(s) := outs.zAt(lane, s.U(2.W))
+    for (s <- 0 until cfg.samples) {
+      zPick(s) := outs.zAt(lane, s.U(2.W), st.sample.single)
+      zReg(s)  := outs.zClamp(zPick(s))
+    }
   }
 
   /** VkCompareOp on depths in float order: negative below positive, -0 equal to +0. */
