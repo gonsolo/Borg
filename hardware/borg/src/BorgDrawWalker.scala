@@ -78,8 +78,8 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val (sIdle :: sLoadVS :: sLoadConst :: sWaitDMA :: sAssemble :: sFetchIdx :: sIdxDone ::
                sRunVS :: sWaitVS :: sStage :: sRunSetup :: sNext :: sHold :: sCache :: sCacheDone ::
                Nil) = Enum(15)
-  private val (bIdle :: bWaitSetup :: bBin :: bWaitBin :: bStore :: bPaused :: bCache :: Nil) =
-    Enum(7)
+  private val (bIdle :: bWaitSetup :: bBin :: bWaitBin :: bStore :: bPaused :: bCache :: bBox ::
+    Nil) = Enum(8)
   private val state = RegInit(sIdle)
   private val bState = RegInit(bIdle)
   io.fsm := Cat(bState, state)
@@ -131,6 +131,9 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val bboxMinY = RegInit(0.U(cfg.coordWidth.W))
   private val bboxMaxX = RegInit(0.U(cfg.coordWidth.W))
   private val bboxMaxY = RegInit(0.U(cfg.coordWidth.W))
+  // The triangle's framebuffer box and outcome, from bWaitSetup for bBox.
+  private val pixBox  = Reg(Vec(4, UInt(13.W)))   // loX, hiX, loY, hiY
+  private val pCulled = RegInit(false.B); private val pBoxed = RegInit(false.B)
 
   private val recordBase = (io.mmio.setupBase +& (tri << d.recordShift))(GpuMemIO.AddrBits - 1, 0)
   /** Where the vertex shader's SOUT component 0 goes: record word 48. */
@@ -420,36 +423,39 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
         // A corner at or behind the eye has no screen position: the setup ROM's clipped box,
         // or the whole grid when that is unbounded.
         def front(w: UInt) = !w(31) && w(30, 0) =/= 0.U
-        val boxed = eClipW(head).map(front).reduce(_ && _) || eClipped(head)
+        pBoxed := eClipW(head).map(front).reduce(_ && _) || eClipped(head)
+        pCulled := culled
         def minOf(a: UInt, b: UInt) = Mux(ordered(a) <= ordered(b), a, b)
         def maxOf(a: UInt, b: UInt) = Mux(ordered(a) >= ordered(b), a, b)
         val xs = Seq(screen(0), screen(2), screen(4)); val ys = Seq(screen(1), screen(3), screen(5))
-        // Framebuffer pixels (up to 8191), then relative to the render window.
-        val G = 13
-        val loX = PixelBox.toPixel(cfg, xs.reduce(minOf), G);
-        val hiX = PixelBox.toPixel(cfg, xs.reduce(maxOf), G)
-        val loY = PixelBox.toPixel(cfg, ys.reduce(minOf), G);
-        val hiY = PixelBox.toPixel(cfg, ys.reduce(maxOf), G)
-        val ox = Cat(io.mmio.fbOriginX, 0.U(2.W)); val oy = Cat(io.mmio.fbOriginY, 0.U(2.W))
-        val wx = Cat(io.mmio.fbWidthTiles, 0.U(2.W)); val wy = Cat(io.mmio.fbHeightTiles, 0.U(2.W))
-        // One pixel of slack on the far side for the ~22-bit reciprocal corners.
-        val outside = boxed &&
-          (hiX +& 1.U < ox || hiY +& 1.U < oy || loX >= ox +& wx || loY >= oy +& wy)
-        def local(v: UInt, o: UInt, w: UInt) = Mux(v < o, 0.U, Mux(v - o >= w, w - 1.U, v - o))
-        val full = ((1 << cfg.coordWidth) - 1).U
-        val lx = local(loX, ox, wx); val ly = local(loY, oy, wy)
-        val hx = local(hiX +& 1.U, ox, wx); val hy = local(hiY +& 1.U, oy, wy)
-        bboxMinX := Mux(boxed, Cat(lx(cfg.coordWidth - 1, 2), 0.U(2.W)), 0.U)
-        bboxMinY := Mux(boxed, Cat(ly(cfg.coordWidth - 1, 2), 0.U(2.W)), 0.U)
-        bboxMaxX := Mux(boxed, hx(cfg.coordWidth - 1, 0), full)
-        bboxMaxY := Mux(boxed, hy(cfg.coordWidth - 1, 0), full)
-        def unit(v: UInt) = { val u = v >> 4; Mux(u > 255.U, 255.U, u(7, 0)) }
-        bCacheWord := Mux(culled, "h00ff00ff".U, Mux(boxed,
-          Cat(unit(hiY +& 1.U), unit(loY), unit(hiX +& 1.U), unit(loX)), "hff00ff00".U))
-        bSkip := culled || outside
-        when(io.mmio.bboxMode(0)) { bState := bCache }
-          .elsewhen(culled || outside) { retire() }.otherwise { bState := bBin }
+        // Framebuffer pixels (up to 8191), then relative to the render window in bBox.
+        pixBox := VecInit(Seq(xs.reduce(minOf), xs.reduce(maxOf), ys.reduce(minOf),
+                              ys.reduce(maxOf)).map(PixelBox.toPixel(cfg, _, 13)))
+        bState := bBox
       }
+    }
+    is(bBox) {
+      val (loX, hiX, loY, hiY) = (pixBox(0), pixBox(1), pixBox(2), pixBox(3))
+      val boxed = pBoxed; val culled = pCulled
+      val ox = Cat(io.mmio.fbOriginX, 0.U(2.W)); val oy = Cat(io.mmio.fbOriginY, 0.U(2.W))
+      val wx = Cat(io.mmio.fbWidthTiles, 0.U(2.W)); val wy = Cat(io.mmio.fbHeightTiles, 0.U(2.W))
+      // One pixel of slack on the far side for the ~22-bit reciprocal corners.
+      val outside = boxed &&
+        (hiX +& 1.U < ox || hiY +& 1.U < oy || loX >= ox +& wx || loY >= oy +& wy)
+      def local(v: UInt, o: UInt, w: UInt) = Mux(v < o, 0.U, Mux(v - o >= w, w - 1.U, v - o))
+      val full = ((1 << cfg.coordWidth) - 1).U
+      val lx = local(loX, ox, wx); val ly = local(loY, oy, wy)
+      val hx = local(hiX +& 1.U, ox, wx); val hy = local(hiY +& 1.U, oy, wy)
+      bboxMinX := Mux(boxed, Cat(lx(cfg.coordWidth - 1, 2), 0.U(2.W)), 0.U)
+      bboxMinY := Mux(boxed, Cat(ly(cfg.coordWidth - 1, 2), 0.U(2.W)), 0.U)
+      bboxMaxX := Mux(boxed, hx(cfg.coordWidth - 1, 0), full)
+      bboxMaxY := Mux(boxed, hy(cfg.coordWidth - 1, 0), full)
+      def unit(v: UInt) = { val u = v >> 4; Mux(u > 255.U, 255.U, u(7, 0)) }
+      bCacheWord := Mux(culled, "h00ff00ff".U, Mux(boxed,
+        Cat(unit(hiY +& 1.U), unit(loY), unit(hiX +& 1.U), unit(loX)), "hff00ff00".U))
+      bSkip := culled || outside
+      when(frontDma) {}.elsewhen(io.mmio.bboxMode(0)) { bState := bCache }
+        .elsewhen(culled || outside) { retire() }.otherwise { bState := bBin }
     }
     is(bCache) {
       io.store.req := true.B
