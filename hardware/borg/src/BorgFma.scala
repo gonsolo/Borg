@@ -25,6 +25,15 @@ class BorgFmaIO(val cfg: BorgConfig) extends Bundle {
 
 class BorgFma(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val io = IO(new BorgFmaIO(cfg))
+  // Its own registered reset (as Borg.resetCopy): the shared one reached every FMA register.
+  private val rst = RegNext(reset.asBool, true.B)
+  dontTouch(rst)
+  private val pipe = withReset(rst) { Module(new BorgFmaPipe(cfg)) }
+  pipe.io <> io
+}
+
+private class BorgFmaPipe(val cfg: BorgConfig) extends Module {
+  val io = IO(new BorgFmaIO(cfg))
 
   private val EXP    = cfg.exp
   private val SIG    = cfg.sig                 // stored fraction + implicit 1
