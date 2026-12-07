@@ -126,31 +126,29 @@ object BorgBlend {
       OP_MAX.U              -> Mux(srcRaw > dstRaw, srcRaw, dstRaw)
     ))
 
-  private def blendChannel(
-      ch: Int, srcFac: UInt, dstFac: UInt, op: UInt,
-      src: Rgba8, dst: Rgba8, const: Rgba8): UInt = {
-    val s = comp(src, ch)
-    val d = comp(dst, ch)
-    val sf = factor(srcFac, ch, src, dst, const)
-    val df = factor(dstFac, ch, src, dst, const)
-    applyOp(op, mul255(s, sf), mul255(d, df), s, d)
-  }
+  /** Each channel's factored source and destination terms, R, G, B, A. */
+  def terms(cfg: BlendConfig, src: Rgba8, dst: Rgba8): Vec[Vec[UInt]] = VecInit((0 until 4).map {
+    ch =>
+      val (sf, df) = if (ch == 3) (cfg.srcAlphaFactor, cfg.dstAlphaFactor)
+                     else (cfg.srcColorFactor, cfg.dstColorFactor)
+      VecInit(mul255(comp(src, ch), factor(sf, ch, src, dst, cfg.constant)),
+              mul255(comp(dst, ch), factor(df, ch, src, dst, cfg.constant)))
+  })
 
-  /** Full blend equation: RGB uses the colour factors and op, A the alpha ones. */
-  def blend(cfg: BlendConfig, src: Rgba8, dst: Rgba8): Rgba8 = {
+  /** The blend from [[terms]], which may come a cycle earlier. */
+  def combine(cfg: BlendConfig, t: Vec[Vec[UInt]], src: Rgba8, dst: Rgba8): Rgba8 = {
     val out = Wire(new Rgba8)
     val blended = Wire(new Rgba8)
-    blended.r := blendChannel(0, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp,
-                              src, dst, cfg.constant)
-    blended.g := blendChannel(1, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp,
-                              src, dst, cfg.constant)
-    blended.b := blendChannel(2, cfg.srcColorFactor, cfg.dstColorFactor, cfg.colorOp,
-                              src, dst, cfg.constant)
-    blended.a := blendChannel(3, cfg.srcAlphaFactor, cfg.dstAlphaFactor, cfg.alphaOp,
-                              src, dst, cfg.constant)
+    def ch(c: Int, op: UInt) = applyOp(op, t(c)(0), t(c)(1), comp(src, c), comp(dst, c))
+    blended.r := ch(0, cfg.colorOp); blended.g := ch(1, cfg.colorOp)
+    blended.b := ch(2, cfg.colorOp); blended.a := ch(3, cfg.alphaOp)
     out := Mux(cfg.enable, blended, src)
     out
   }
+
+  /** Full blend equation: RGB uses the colour factors and op, A the alpha ones. */
+  def blend(cfg: BlendConfig, src: Rgba8, dst: Rgba8): Rgba8 =
+    combine(cfg, terms(cfg, src, dst), src, dst)
 }
 
 /** Module wrapper around [[BorgBlend.blend]] for tests. */

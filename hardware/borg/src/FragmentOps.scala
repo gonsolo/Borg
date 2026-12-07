@@ -21,10 +21,12 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
   private val srcReg = if (cfg.hasBlend) Some(Reg(new Rgba8)) else None
   private val zPick  = Reg(Vec(cfg.samples, UInt(cfg.tileDepthBits.W)))
   private val zReg   = Reg(Vec(cfg.samples, UInt(cfg.tileDepthBits.W)))
-  // At MSAA the sample's stored values a cycle ahead too ([[prefetch]]): the write starts at flops.
+  // At MSAA the sample's stored values a cycle ahead too ([[prefetch]]), with the blend's factored
+  // terms: the write starts at flops.
   private class Stored extends Bundle {
     val rd = new ColorZ(16, cfg.tileDepthBits)
     val dst = new Rgba8
+    val terms = Vec(4, Vec(2, UInt(8.W)))
     val stencil = UInt(8.W)
     val ext = UInt(32.W)
   }
@@ -33,10 +35,14 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
   def prefetch(smp: UInt): Unit = stored.foreach { r =>
     val d = io.tileRead.data(smp)
     r.rd := d
-    r.dst.r := ColorQuantize.quantize8(d.r)
-    r.dst.g := ColorQuantize.quantize8(d.g)
-    r.dst.b := ColorQuantize.quantize8(d.b)
-    r.dst.a := io.alphaRead.map(_(smp)).getOrElse(0.U)
+    val dst = Wire(new Rgba8)
+    dst.r := ColorQuantize.quantize8(d.r)
+    dst.g := ColorQuantize.quantize8(d.g)
+    dst.b := ColorQuantize.quantize8(d.b)
+    dst.a := io.alphaRead.map(_(smp)).getOrElse(0.U)
+    r.dst := dst
+    r.terms := srcReg.map(s => BorgBlend.terms(st.blend.get, s, dst))
+      .getOrElse(0.U.asTypeOf(r.terms))
     r.stencil := io.stencilRead.map(_(smp)).getOrElse(0.U)
     r.ext := io.extRead.map(_(smp)).getOrElse(0.U)
   }
@@ -85,7 +91,8 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
         d.a := io.alphaRead.get(smp)
         d
       }
-      val out = BorgBlend.blend(cfgIn, src, dst)
+      val out = stored.map(s => BorgBlend.combine(cfgIn, s.terms, src, dst))
+        .getOrElse(BorgBlend.blend(cfgIn, src, dst))
       io.alphaWrite.get     := Mux(cfgIn.enable, out.a, src.a)
       io.alphaWriteMask.get := cfgIn.colorWriteMask(3)
       val blended = Seq(
