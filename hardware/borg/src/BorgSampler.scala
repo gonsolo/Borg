@@ -251,6 +251,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val tcOld = RegInit(VecInit(Seq.fill(tcLines / 2)(0.U(1.W))))   // the way to replace next
   private val tcK = RegInit(0.U(2.W))      // a fill's next word
   private val tcReqK = RegInit(0.U(2.W))   // the word its request starts at
+  // A miss asks memory a cycle later, from this register: the tag compare is off the port's path.
+  private val tcMissed = RegInit(false.B)
   private class TexelLookup(a: UInt) {
     private val la = a(GpuMemIO.AddrBits - 1, 4)
     val set = (0 until 3).map(i => la((i + 1) * tcSetBits - 1, i * tcSetBits)).reduce(_ ^ _)
@@ -270,6 +272,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
       when(m.ready) { tcReqK := tcK + 1.U }
       when(m.ready && tcK === 3.U) {
         tcTag(line) := la; tcOk(line) := true.B; tcOld(set) := ~tcOld(set); tcReqK := 0.U
+        tcMissed := false.B
         onData(Mux(a(3, 2) === 3.U, m.data, tcData(Cat(line, a(3, 2)))))
       }
     }
@@ -618,8 +621,9 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val tHit = tLook.hit
   private val tWord = WireDefault(tLook.data); private val tGot = WireDefault(tHit)
   when(ftv(0) && tHit) { tLook.use() }
-  when(ftv(0) && !ft(0).border && !tHit) {
-    tLook.fill(memT) { d => tWord := d; tGot := true.B }
+  when(ftv(0) && !ft(0).border) {
+    when(tcMissed) { tLook.fill(memT) { d => tWord := d; tGot := true.B } }
+      .elsewhen(!tHit) { tcMissed := true.B }
   }
   private val fire0 = ftv(0) && (ft(0).border || tGot) && accept1
   private val accept0 = !ftv(0) || fire0
@@ -995,9 +999,9 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         raw(k(1, 0)) := d
         when(k === words - 1.U) { k := 0.U; tst := sDecode }.otherwise { k := k + 1.U }
       }
-      when(look.hit) { got(look.data); look.use() }.otherwise {
-        look.fill(memT)(got)
-      }
+      when(tcMissed) { look.fill(memT)(got) }
+        .elsewhen(look.hit) { got(look.data); look.use() }
+        .otherwise { tcMissed := true.B }
     }
     is(sDecode) {
       // Two stages, one channel per cycle: extract channel k, convert the one extracted before.
