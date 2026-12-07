@@ -115,6 +115,7 @@ class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
   val traceTile = Output(UInt(32.W))
   val traceDraw = Output(UInt(32.W))   // the running draw's state block
   val traceVs   = Output(Bool())
+  val traceWalk = Output(new WalkTraceIO)
   val mmio = new SeqMmioIO(cfg)
   val binner = new SeqBinnerIO(cfg)
   val store = new SeqStoreIO
@@ -186,6 +187,7 @@ class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val entryWord = RegInit(0.U(1.W))
   private val lastState = RegInit(0.U(GpuMemIO.AddrBits.W))  // the state block the registers hold
   io.traceVs   := dw.io.traceVs
+  io.traceWalk := dw.io.traceWalk
   io.traceDraw := Mux(p2.io.busy, p2.io.traceState << 2, lastState)
   private val anyDraw  = RegInit(false.B)                         // Pass 1 has run this render
   private val afterPlay = RegInit(wIdle)

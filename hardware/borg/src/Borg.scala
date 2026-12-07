@@ -23,6 +23,12 @@ class BorgTraceIO extends Bundle {
   val vs    = Bool()       // a vertex shader run starts
   val write = Bool()       // a tile write, and one with blending on
   val blend = Bool()
+  val walk  = new WalkTraceIO
+  val binTile = Bool()
+  val binPair = Bool()
+  val binXY   = UInt(32.W)   // the binner's and Pass 2's tile: first pixel, y and x 16 bits each
+  val p2Tri   = UInt(16.W)
+  val p2XY    = UInt(32.W)
 }
 
 class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
@@ -292,6 +298,14 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     trace.vs    := sequencer.io.traceVs
     trace.write := rast.io.traceWrite
     trace.blend := rast.io.traceBlend
+    trace.walk  := sequencer.io.traceWalk
+    trace.binTile := binner.io.traceTile
+    trace.binPair := binner.io.tracePair
+    trace.p2Tri := sequencer.io.curTriIndex
+    trace.binXY := binner.io.traceXY
+    val cw = cfg.coordWidth
+    trace.p2XY  := Cat(sequencer.io.traceTile(2 * cw - 1, cw).pad(16),
+      sequencer.io.traceTile(cw - 1, 0).pad(16))
   }
 
   private def wireBus(): Unit = {

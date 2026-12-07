@@ -34,7 +34,7 @@ arc.h: state.json
 SRCS = main.cpp
 OBJS = $(SRCS:.cpp=.o)
 # arc.h defines its layout statics non-inline, so exactly one translation unit may include it.
-HDRS = direct_sim.h arc.h $(RDL_C_OUT)/borg_regs.h $(RDL_C_OUT)/borg_layout.h
+HDRS = direct_sim.h geo_counts.h arc.h $(RDL_C_OUT)/borg_regs.h $(RDL_C_OUT)/borg_layout.h
 
 %.o: %.cpp $(HDRS)
 	$(HOSTCXX) -std=c++17 -O3 -I. -I$(RDL_C_OUT) -c $< -o $@
@@ -51,7 +51,7 @@ $(VDIR)/filelist.f: $(ROOT)/out/hardware/borg/firrtl_direct/BorgDirectSimTop.fir
 	$(FIRTOOL) $< -O=release --split-verilog --disable-all-randomization \
 	  --lowering-options=disallowLocalVariables,disallowPackedArrays,noAlwaysComb -o $(VDIR)
 
-direct_sim_v: $(VDIR)/filelist.f main_v.cpp main.cpp direct_sim.h
+direct_sim_v: $(VDIR)/filelist.f main_v.cpp main.cpp direct_sim.h geo_counts.h
 	rm -rf obj_v
 	verilator --cc --exe --build -j 0 -O3 -x-assign fast -x-initial fast \
 	  -Wno-fatal -Wno-lint -Wno-style \

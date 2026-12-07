@@ -17,6 +17,7 @@ using BorgDirectSimTop = BorgLinkSimTop;
 #include "arc.h"
 #endif
 #include "borg_layout.h"
+#include "geo_counts.h"
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -54,6 +55,9 @@ public:
     uint16_t quads, empty, vs, writes, blends;
   };
   FILE *tl = nullptr;
+#ifndef DIRECT_LINK
+  GeoCounts *geo = getenv("DIRECT_COUNTS") ? new GeoCounts(getenv("DIRECT_COUNTS")) : nullptr;
+#endif
   uint32_t tl_window = 64, tl_left = 0;
   TimelineRec tl_rec{};
 
@@ -109,7 +113,12 @@ public:
       tl_left = tl_window;
     }
   }
-  ~DirectSim() { if (tl) fclose(tl); }
+  ~DirectSim() {
+    if (tl) fclose(tl);
+#ifndef DIRECT_LINK
+    delete geo;
+#endif
+  }
 
   // --- memory (host side) ---
   uint32_t r32(uint32_t a) const {
@@ -134,6 +143,7 @@ public:
     cycles++;
 #ifndef DIRECT_LINK
     if (tl) timeline_sample();
+    if (geo) geo->sample(model.view);
 #endif
     if (progress && (cycles & ((1u << 22) - 1)) == 0) {
       fprintf(stderr, "[direct %d] %llu Mcycles: %llu reads (last %07x), %llu writes (last %07x)\n",

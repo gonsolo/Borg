@@ -29,8 +29,27 @@ class DrawMmioIO extends Bundle {
   val depthD24      = Bool()       // D24_UNORM kept as FP32
 }
 
+/** For the direct simulator's geometry counts (DIRECT_COUNTS); FPGA and ASIC leave it open. */
+class WalkTraceIO extends Bundle {
+  val drawStart = Bool()
+  val vsIdx     = Vec(3, UInt(32.W))   // a run's VertexIndex per corner, with traceVs
+  val vsInst    = UInt(32.W)
+  val vsWait    = Bool()
+  val setup     = Bool()               // a setup run starts: its triangle and clip coordinates
+  val setupTri  = UInt(16.W)
+  val clip      = Vec(12, UInt(32.W))  // X, Y, Z, W per corner
+  val setupDone = Vec(2, Bool())       // per context: its setup run ends
+  val doneTri   = Vec(2, UInt(16.W))
+  val tri       = Bool()               // the back decides a triangle's box
+  val triIdx    = UInt(16.W)
+  val triFlags  = UInt(4.W)            // culled, outside, boxed, setup_clipped
+  val viewport  = Vec(4, UInt(32.W))
+  val window    = Vec(4, UInt(14.W))   // origin x, y (pixels), width, height (tiles)
+}
+
 class BorgDrawWalkerIO(val cfg: BorgConfig) extends Bundle {
   val traceVs     = Output(Bool())   // a vertex shader run starts (timeline)
+  val traceWalk   = Output(new WalkTraceIO)
   val start = Input(Bool())
   val fsm   = Output(UInt(7.W))
   val done  = Output(Bool())
@@ -165,6 +184,24 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   io.dma.desc  := dmaDescReg
   io.coreTrigger.valid   := false.B
   io.traceVs := io.coreTrigger.valid && state === sRunVS
+  private val tw = io.traceWalk
+  tw.drawStart := state === sIdle && io.start
+  tw.vsIdx     := vidx
+  tw.vsInst    := d.firstInstance + inst
+  tw.vsWait    := state === sWaitVS
+  tw.setup     := false.B
+  tw.setupTri  := tri
+  tw.clip      := VecInit(clip.flatten)
+  for (c <- 0 until 2) {
+    tw.setupDone(c) := (if (c < ctxs) eValid(c) && !eDone(c) && finished(c.U) else false.B)
+    tw.doneTri(c)   := eTri(c % ctxs)
+  }
+  tw.tri       := false.B
+  tw.triIdx    := bTri
+  tw.triFlags  := 0.U
+  tw.viewport  := d.viewport
+  tw.window    := VecInit(Cat(io.mmio.fbOriginX, 0.U(2.W)), Cat(io.mmio.fbOriginY, 0.U(2.W)),
+    io.mmio.fbWidthTiles.pad(14), io.mmio.fbHeightTiles.pad(14))
   io.coreTrigger.pc      := 0.U
   io.coreTrigger.isRast  := false.B
   io.coreTrigger.isSetup := false.B
@@ -388,6 +425,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
           io.coreTrigger.pc      := Mux(d.pointSetup, BorgSetupRom.pointPc.U, 0.U)
           eValid(fc) := true.B; eDone(fc) := false.B; eTri(fc) := tri
           for (c <- 0 until 3) eClipW(fc)(c) := clip(c)(3)
+          tw.setup := true.B
           if (ctxs > 1) fc := ~fc
           state := sNext
         }
@@ -454,6 +492,8 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       bCacheWord := Mux(culled, "h00ff00ff".U, Mux(boxed,
         Cat(unit(hiY +& 1.U), unit(loY), unit(hiX +& 1.U), unit(loX)), "hff00ff00".U))
       bSkip := culled || outside
+      tw.tri := !frontDma
+      tw.triFlags := Cat(culled, outside, boxed, eClipped(head))
       when(frontDma) {}.elsewhen(io.mmio.bboxMode(0)) { bState := bCache }
         .elsewhen(culled || outside) { retire() }.otherwise { bState := bBin }
     }

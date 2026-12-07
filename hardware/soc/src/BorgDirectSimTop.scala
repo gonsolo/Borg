@@ -48,6 +48,26 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   val trace_vs    = IO(Output(Bool()))
   val trace_write = IO(Output(Bool()))
   val trace_blend = IO(Output(Bool()))
+  // DIRECT_COUNTS: the walker's runs and triangles, the binner, Pass 2's triangle.
+  val trace_draw_start = IO(Output(Bool()))
+  val trace_vs_idx     = IO(Output(Vec(3, UInt(32.W))))
+  val trace_vs_inst    = IO(Output(UInt(32.W)))
+  val trace_vs_wait    = IO(Output(Bool()))
+  val trace_setup      = IO(Output(Bool()))
+  val trace_setup_tri  = IO(Output(UInt(16.W)))
+  val trace_clip       = IO(Output(Vec(12, UInt(32.W))))
+  val trace_setup_done = IO(Output(Vec(2, Bool())))
+  val trace_done_tri   = IO(Output(Vec(2, UInt(16.W))))
+  val trace_tri        = IO(Output(Bool()))
+  val trace_tri_idx    = IO(Output(UInt(16.W)))
+  val trace_tri_flags  = IO(Output(UInt(4.W)))
+  val trace_viewport   = IO(Output(Vec(4, UInt(32.W))))
+  val trace_window     = IO(Output(Vec(4, UInt(14.W))))
+  val trace_bin_tile   = IO(Output(Bool()))
+  val trace_bin_pair   = IO(Output(Bool()))
+  val trace_p2_tri     = IO(Output(UInt(16.W)))
+  val trace_bin_xy     = IO(Output(UInt(32.W)))
+  val trace_p2_xy      = IO(Output(UInt(32.W)))
 
   val b = withClockAndReset(clk, !rst_n) { Module(new Borg(cfg)) }
 
@@ -61,6 +81,14 @@ class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {
   trace_vs    := b.trace.vs
   trace_write := b.trace.write
   trace_blend := b.trace.blend
+  private val w = b.trace.walk
+  trace_draw_start := w.drawStart; trace_vs_idx := w.vsIdx; trace_vs_inst := w.vsInst
+  trace_vs_wait := w.vsWait; trace_tri := w.tri; trace_tri_idx := w.triIdx
+  trace_setup := w.setup; trace_setup_tri := w.setupTri; trace_clip := w.clip
+  trace_setup_done := w.setupDone; trace_done_tri := w.doneTri; trace_tri_flags := w.triFlags
+  trace_viewport := w.viewport; trace_window := w.window
+  trace_bin_tile := b.trace.binTile; trace_bin_pair := b.trace.binPair
+  trace_p2_tri := b.trace.p2Tri; trace_bin_xy := b.trace.binXY; trace_p2_xy := b.trace.p2XY
 
   b.io.mmio.req.valid       := mmio_req_valid
   mmio_req_ready            := b.io.mmio.req.ready

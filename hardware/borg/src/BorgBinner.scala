@@ -19,6 +19,9 @@ class BorgBinnerIO(maxTiles: Int = 1024, maxTrianglesPerTile: Int = 256,
   val done        = Output(Bool())
 
   val triIndex    = Input(UInt(16.W))
+  val traceTile   = Output(Bool())   // a tile of the box visited, an entry written (counts)
+  val tracePair   = Output(Bool())
+  val traceXY     = Output(UInt(32.W))   // the tile's first pixel, y and x in 16 bits each
   /** Pixel coordinates, 4-aligned; max is exclusive. */
   val bbox        = Input(new Bbox(coordWidth))
 
@@ -158,6 +161,9 @@ class BorgBinner(val maxTiles: Int = 1024, val maxTrianglesPerTile: Int = 256,
   io.busy := state =/= sIdle || clearing || pendingStart
   io.fsm  := Cat(clearing, state)
   io.done := false.B
+  io.traceTile := state === sNextTile
+  io.tracePair := state === sStoreCount
+  io.traceXY   := Cat(tileY.pad(16), tileX.pad(16))
 
   /** An integer below 2^16 as FP32, exactly. */
   private def toFp32(v: UInt): UInt = {
