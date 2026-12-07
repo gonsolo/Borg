@@ -260,7 +260,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   val (regs, opFlags) = Decode(fetchedInstruction, cfg)
   // A BARRIER with every lane masked is one the workgroup skipped (barriers are in uniform control
   // flow): it steps over, since a resume would restart those lanes unmasked.
-  val barrierStop = opFlags.barrier && exec.io.mask(issueSlot) =/= 0.U
+  // Each slot's test first, then the pick: issueSlot comes late.
+  val barrierStop = opFlags.barrier && VecInit(exec.io.mask.map(_ =/= 0.U))(issueSlot)
   val next = RvInt(fetchedInstruction)
   val issued = Wire(new StageInfo(cfg.slotBits))
   issued.slot   := issueSlot
@@ -592,11 +593,12 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val funct3 = RegEnable(opFlags.funct3, opEn)
     val addr = if (cfg.maxUniforms > 32) {
       // In a render, the fragment constant window is the draw context's page, whatever page the
-      // triangle is in.
-      val window = slot.fragment && io.render &&
-        regs.rs1(4, 0) >= BorgSetupRom.Record.FsConstFirst.U
-      Cat(Mux(slot.byRasterizer, Mux(window, slot.ctx, slot.page), io.control.uniformWritePage),
-          regs.rs1(4, 0))
+      // triangle is in. Each slot's address, then the pick: issueSlot comes late.
+      VecInit((0 until S).map { q =>
+        val (st, rs1) = (slots(q), Decode(handWord(q), cfg)._1.rs1(4, 0))
+        val window = st.fragment && io.render && rs1 >= BorgSetupRom.Record.FsConstFirst.U
+        Cat(Mux(st.byRasterizer, Mux(window, st.ctx, st.page), io.control.uniformWritePage), rs1)
+      })(issueSlot)
     } else {
       regs.rs1(4, 0)
     }
