@@ -104,9 +104,11 @@ multiplexer per operand per lane and timing on the operand path.
 
 `BorgCore.scala`, `BorgLane.scala`. An instruction issues at decode, reading rs1, rs2 and rs3
 from the lane's three register-file copies, then moves through stages 5 to 1: operands held at 5,
-valid at 4, the FMA until 2, write-back at 1. Each stage carries its instruction's operands and
-flags (`BorgLane.later`); decode of the next instruction happens during write-back. The next
-instruction issues every cycle unless:
+valid at 4, the FMA until 2, write-back at 1. That is `fmaStages = 3` (Wafer, ULX3S); the
+default's fourth FMA stage (`fmaStages = 4`, for 50 MHz on the Nexys) makes it 6 to 1, operands
+valid at 5, and a dependent instruction waits a cycle longer. Each stage carries its instruction's
+operands and flags (`BorgLane.later`); decode of the next instruction happens during write-back.
+The next instruction issues every cycle unless:
 
 - it reads a register an instruction in flight writes: it waits until the writer is in
   write-back, and the lane's write-through bypass hands it that word (a dependent instruction

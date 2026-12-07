@@ -44,23 +44,25 @@ private[borg] object RasterProgram {
       Seq(11, 12, 13, 14).zip(sd))
   }
 
-  /** One operation a cycle. An FMA's result is at its output 4 cycles after issue; a reciprocal's
-    * a cycle after, read from the value registers from the next. */
-  val fmaLatency = 4
-  def store(i: Int): Int = issue(i) + (if (ops(i).rcp) 1 else fmaLatency)
-  private def usable(j: Int, c: Int, at: Array[Int]): Boolean =
-    at(j) >= 0 && c >= at(j) + (if (ops(j).rcp) 2 else fmaLatency)
-  private def srcs(o: Op): Seq[Int] = Seq(o.a, o.b, o.c).collect { case V(i, _) => i }
-  lazy val issue: Seq[Int] = {
-    val at = Array.fill(ops.length)(-1)
-    var c = 0
-    while (at.contains(-1)) {
-      ops.indices.find(i => at(i) < 0 && srcs(ops(i)).forall(usable(_, c, at))).foreach(at(_) = c)
-      c += 1
+  /** One operation a cycle. An FMA's result is at its output fmaLatency cycles after issue (its
+    * stages and the input registers); a reciprocal's a cycle after, read from the value registers
+    * from the next. */
+  class Schedule(val fmaLatency: Int) {
+    def store(i: Int): Int = issue(i) + (if (ops(i).rcp) 1 else fmaLatency)
+    private def usable(j: Int, c: Int, at: Array[Int]): Boolean =
+      at(j) >= 0 && c >= at(j) + (if (ops(j).rcp) 2 else fmaLatency)
+    private def srcs(o: Op): Seq[Int] = Seq(o.a, o.b, o.c).collect { case V(i, _) => i }
+    val issue: Seq[Int] = {
+      val at = Array.fill(ops.length)(-1)
+      var c = 0
+      while (at.contains(-1)) {
+        ops.indices.find(i => at(i) < 0 && srcs(ops(i)).forall(usable(_, c, at))).foreach(at(_) = c)
+        c += 1
+      }
+      at.toSeq
     }
-    at.toSeq
+    val end: Int = ops.indices.map(store).max + 1
   }
-  lazy val end: Int = ops.indices.map(store).max + 1
 }
 
 /** The binner's tile test (docs/B1_geometry_front_end.md): start is held until done. */
@@ -91,6 +93,8 @@ class RasterUnitIO(cfg: BorgConfig) extends CoreUnitIO(cfg) {
 class RasterUnit(cfg: BorgConfig) extends Module {
   val io = IO(new RasterUnitIO(cfg))
   import RasterProgram._
+  private val sched = new Schedule(cfg.fmaStages + 1)
+  import sched._
   private val N = cfg.fragLanes
   private val W = cfg.totalBits
   io.idle()
@@ -148,10 +152,10 @@ class RasterUnit(cfg: BorgConfig) extends Module {
   private val tk = tc - 1.U
   private def negative(x: UInt): Bool =
     x(W - 1) && x(W - 2, cfg.sig - 1) =/= 0.U && x(W - 2, cfg.sig - 1) =/= ((1 << cfg.exp) - 1).U
-  when(testing && tk >= 8.U && (W == 32).B) {
+  when(testing && tk >= (2 * fmaLatency).U && (W == 32).B) {
     val rej = tReject || negative(fmas(0).io.out)
     tReject := rej
-    when(tk === 10.U) { tt.done := true.B; tt.reject := rej; tc := 0.U }
+    when(tk === (2 * fmaLatency + 2).U) { tt.done := true.B; tt.reject := rej; tc := 0.U }
   }
   for (l <- 0 until N) {
     val fA = RegInit(0.U(W.W)); val fB = RegInit(0.U(W.W)); val fC = RegInit(0.U(W.W))
@@ -179,7 +183,7 @@ class RasterUnit(cfg: BorgConfig) extends Module {
     if (l == 0 && W == 32) for (e <- 0 until 3) {
       when(testing && tk === e.U) {
         fA := tt.y; fB := tt.planes(3 * e + 1); fC := tt.planes(3 * e + 2) }
-      when(testing && tk === (e + 4).U) { fA := tt.x; fB := tt.planes(3 * e); fC := fma.io.out }
+      when(testing && tk === (e + fmaLatency).U) { fA := tt.x; fB := tt.planes(3 * e); fC := fma.io.out }
     }
   }
 

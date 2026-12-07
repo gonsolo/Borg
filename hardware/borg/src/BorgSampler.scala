@@ -336,7 +336,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   private val fmaC = RegInit(0.U(32.W))
   fma.io.a := fmaA; fma.io.b := fmaB; fma.io.c := fmaC
   fma.io.negate := false.B; fma.io.pipeEn1 := true.B; fma.io.pipeEn2 := true.B
-  private val fmaLatency = 4
+  private val fmaLatency = cfg.fmaStages + 1
 
   // A multiplier per stage, registered on both sides: issue with `mul`, read `product` on return.
   private val mulA = WireDefault(0.S(30.W));
@@ -731,6 +731,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
         def neg(x: UInt) = Cat(~x(31), x(30, 0))
         def abs(x: UInt) = Cat(0.U(1.W), x(30, 0))
         val one = "h3F800000".U
+        val s0 = fmaLatency + 2; val sStep = fmaLatency + 1   // each sum once its inputs are back
         if (N >= 3) {
           // Steps 0..5 issue the differences (x and y interleaved) into lodTmp, the x and y sums
           // follow in pairs once their inputs are back: one FMA pipeline, no waits between.
@@ -738,7 +739,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
           val diffs = for (c <- 0 until 3; l <- Seq(1, 2)) yield (coords(l)(c), neg(coords(0)(c)))
           val sum = WireDefault(false.B); val j = WireDefault(0.U(2.W));
           val y = WireDefault(false.B)
-          Seq(6, 7, 11, 12, 16, 17).zipWithIndex.foreach { case (s, i) =>
+          Seq(s0, s0 + 1, s0 + sStep, s0 + sStep + 1, s0 + 2 * sStep, s0 + 2 * sStep + 1)
+            .zipWithIndex.foreach { case (s, i) =>
             when(ks === s.U) { sum := true.B; j := (i / 2).U; y := (i % 2 == 1).B } }
           when(ks < 6.U) {
             fmaA := VecInit(diffs.map(_._1))(ks(2, 0)); fmaB := one;
@@ -755,7 +757,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
           }
         }
         ks := ks + 1.U
-        when(ks === Mux(is3D, 22.U, 17.U)) {
+        when(ks === Mux(is3D, (s0 + 2 * sStep + 1 + sStep).U, (s0 + sStep + 1 + sStep).U)) {
           val rx = lodSum(0); val ry = lodSum(1)
           quadLod := fpLog2(Mux(ordered(rx) >= ordered(ry), rx, ry))
           ks := 0.U; lanes()

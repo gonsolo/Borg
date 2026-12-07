@@ -22,6 +22,7 @@ package borg
   * @param fattrCacheLog2  FATTR's varying cache, 2^n components.
   * @param loadCacheLog2   The load cache, 2^n lines of 4 words.
   * @param texCacheLog2    The sampler's texel cache, 2^n lines of 4 words in two ways.
+  * @param fmaStages       The FMA's pipeline stages, 3 or 4 (docs/B9_pipeline.md).
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -39,8 +40,10 @@ case class BorgConfig(
     drawContexts: Int = 4,
     fattrCacheLog2: Int = 7,
     loadCacheLog2: Int = 6,
-    texCacheLog2: Int = 4
+    texCacheLog2: Int = 4,
+    fmaStages: Int = 4
 ) {
+  require(fmaStages == 3 || fmaStages == 4, s"fmaStages must be 3 or 4, got $fmaStages")
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
   require(Integer.bitCount(quadSlots) == 1, s"quadSlots must be a power of two, got $quadSlots")
   require(maxUniforms >= 32 && Integer.bitCount(maxUniforms) == 1,
@@ -73,10 +76,9 @@ case class BorgConfig(
   def sig: Int = fp.sig
 
   // Pipeline stages (BorgCore's "Pipeline" doc), counted down to write-back at 1.
-  def cPipeEn2: Int = 3                 // magR capture
   // All three operands valid; BorgCore also starts TEX/TEXA, LOAD/STORE and branches here.
-  def cOperands: Int = 4
-  def cHoldC: Int = 5                   // issue: rs1, rs2 and rs3 read
+  def cOperands: Int = fmaStages + 1
+  def cHoldC: Int = cOperands + 1       // issue: rs1, rs2 and rs3 read
   def cBusyLoad: Int = cHoldC
   def busyCounterWidth: Int = chisel3.util.log2Ceil(cBusyLoad + 1)
 }
@@ -88,7 +90,8 @@ object BorgConfig {
   // The ULX3S: what unmodified cube.c uses, since the full set does not fit the ECP5-85K.
   // 1024 bin tiles cover its 128x128 framebuffer.
   val Cube = Default.copy(maxBinTiles = 1024, samples = 1, hasBlend = false,
-                          hasStencil = false, hasCompute = false, hasDepthFlush = false)
+                          hasStencil = false, hasCompute = false, hasDepthFlush = false,
+                          fmaStages = 3)
 
   // The ASIC (BorgOnlyTop, QspiSocTop too): Default sized down; cube.frag is 59 words.
   val Wafer = Default.copy(
@@ -97,6 +100,7 @@ object BorgConfig {
     maxInstructions  = 64,
     maxUniforms      = 32,
     quadSlots        = 1,   // its register files are flops
+    fmaStages        = 3,   // 8 MHz needs no fourth
     fattrCacheLog2   = 5,
     loadCacheLog2    = 4
   )
