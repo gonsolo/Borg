@@ -219,7 +219,17 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     io.coreTrigger.valid && is(io.triggerSlot, s) || (if (s == 0) io.control.reset else false.B)
   private val fetchedReq =
     RegNext(fetchReq && !VecInit((0 until S).map(restart))(fetchSlot), false.B)
-  fetch.io.pc         := newPC(fetchSlot)
+  // With slots to interleave, each reads ahead of its PC into two words and issues from them
+  // ([[wireSlotChoice]]); the read address depends on registers only. One slot (Wafer): the word
+  // issues as it arrives, read at the PC the issue moves to.
+  private val bufWord  = Reg(Vec(S, Vec(2, UInt(32.W))))
+  private val bufCnt   = RegInit(VecInit(Seq.fill(S)(0.U(2.W))))
+  private val readPc   = Reg(Vec(S, UInt(cfg.pcBits.W)))          // the word after the last read
+  private val resync   = RegInit(VecInit(Seq.fill(S)(true.B)))    // read at the slot's PC next
+  private val squashed = RegInit(false.B)                         // the read in flight is void
+  private val sent = fetchedReq && !squashed
+  private def readAt(s: UInt): UInt = Mux(resync(s), slots(s).pc, readPc(s))
+  fetch.io.pc         := (if (keep) readAt(fetchSlot) else newPC(fetchSlot))
   fetch.io.fromRast   := slots(fetchedSlot).fetchRast
   fetch.io.fromSetup  := slots(fetchedSlot).fetchSetup
   fetch.io.drawMode   := io.drawMode
@@ -228,14 +238,13 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   fetch.io.setupBox   := io.setupBox
   fetch.io.codeBase   := io.codeBase
   fetch.io.flush      := io.icacheFlush
-  private val heldWord  = Reg(Vec(S, UInt(32.W)))
-  private val heldValid = RegInit(VecInit(Seq.fill(S)(false.B)))
-  private val arrived =
-    VecInit((0 until S).map(s => fetchedReq && is(fetchedSlot, s) && fetch.io.ready))
-  // With slots to interleave, a word issues from its register, a cycle after it arrives.
-  private val got = VecInit((0 until S).map(s => heldValid(s) || arrived(s)))
-  val inHand   = if (keep) heldValid else arrived
-  val handWord = if (keep) heldWord else VecInit(Seq.fill(S)(fetch.io.word))
+  private val arrived = VecInit((0 until S).map(s => sent && is(fetchedSlot, s) && fetch.io.ready))
+  private val missed  = VecInit((0 until S).map(s => sent && is(fetchedSlot, s) && !fetch.io.ready))
+  // A halt read: nothing after it is read.
+  private val haltIn = VecInit((0 until S).map(s =>
+    (0 until 2).map(i => i.U < bufCnt(s) && bufWord(s)(i) === 0.U).reduce(_ || _)))
+  val inHand   = if (keep) VecInit(bufCnt.map(_ =/= 0.U)) else arrived
+  val handWord = if (keep) VecInit(bufWord.map(_(0))) else VecInit(Seq.fill(S)(fetch.io.word))
   val fetchedInstruction = handWord(issueSlot)
   val fetchReady = inHand(issueSlot)
 
@@ -244,8 +253,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   // each unit's finish and slot
   private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
   // The memory port has no lock: no instruction-cache fill while a unit may use it.
-  fetch.io.missOk := slots(fetchedSlot).running && fetchedReq && !busy &&
-    !pending.map(_ =/= 0.U).reduce(_ || _)
+  fetch.io.missOk := slots(fetchedSlot).running && sent && !busy &&
+    !pending.map(_ =/= 0.U).reduce(_ || _) && !(keep.B && haltIn(fetchedSlot))
 
   val (regs, opFlags) = Decode(fetchedInstruction, cfg)
   // A BARRIER with every lane masked is one the workgroup skipped (barriers are in uniform control
@@ -670,20 +679,38 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     val stops = used && (fetchedInstruction === 0.U || barrierStop)
     when(used) { lastSlot := issueSlot }
     val imemChange = fetch.io.load.valid || io.icacheFlush
+    val flushNow = WireDefault(VecInit(Seq.fill(S)(false.B)))
     // A branch's slot reads again once it redirects.
     val branchAhead = (0 until S).map(s => mine(s)(redirect + 1 to cfg.cBusyLoad)(_.branch) ||
       issuing && opFlags.branch && is(issueSlot, s))
     val need = VecInit((0 until S).map { s =>
-      val stays = !(used && is(issueSlot, s)) && !(redirecting && is(redirSlot, s)) &&
-        !restart(s) && !imemChange
-      heldValid(s) := keep.B && got(s) && stays
-      when(arrived(s)) { heldWord(s) := fetch.io.word }
-      // A read in flight counts as kept whether it hit or not: a miss reads again a cycle later.
-      val sent = fetchedReq && is(fetchedSlot, s)
-      val kept = keep.B && (heldValid(s) || sent) && stays
-      (live(s) || (if (s == 0) io.control.start else false.B)) && !kept && !restart(s) &&
-        !branchAhead(s) && !(stops && is(issueSlot, s))
+      if (!keep) {
+        (live(s) || (if (s == 0) io.control.start else false.B)) && !restart(s) &&
+          !branchAhead(s) && !(stops && is(issueSlot, s))
+      } else {
+        // The words read ahead go on a redirect, (re)start, halt or BARRIER, IMEM change or miss;
+        // the slot then reads at its PC. A word past the two is dropped and read again.
+        val use = used && is(issueSlot, s)
+        val flush = redirecting && is(redirSlot, s) || restart(s) || imemChange ||
+          stops && is(issueSlot, s) || missed(s) ||
+          (if (s == 0) io.control.start && (slots(0).fetchRast || slots(0).fetchSetup) else false.B)
+        val left = bufCnt(s) - use.asUInt
+        val over = arrived(s) && left === 2.U
+        when(use) { bufWord(s)(0) := bufWord(s)(1) }
+        when(arrived(s) && !over) { bufWord(s)(left(0)) := fetch.io.word }
+        bufCnt(s) := Mux(flush, 0.U, left + (arrived(s) && !over).asUInt)
+        when(over) { readPc(s) := readPc(s) - 1.U }
+        val inFlight = fetchedReq && is(fetchedSlot, s)
+        val n = (live(s) || (if (s == 0) io.control.start else false.B)) && !haltIn(s) &&
+          !restart(s) && !mine(s)(redirect + 1 to cfg.cBusyLoad)(_.branch) &&
+          bufCnt(s) <= 1.U && bufCnt(s) +& inFlight.asUInt <= 2.U
+        when(fetchReq && is(fetchSlot, s)) { readPc(s) := readAt(s.U) + 1.U; resync(s) := false.B }
+        when(flush) { resync(s) := true.B }
+        flushNow(s) := flush
+        n
+      }
     })
+    squashed := fetchReq && flushNow(fetchSlot)
     fetchReq  := need.asUInt.orR
     fetchSlot := (if (S == 1) 0.U else {
       val order = after(fetchedSlot)

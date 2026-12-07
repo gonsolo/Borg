@@ -15,6 +15,11 @@ object BorgPipelineTests extends TestSuite {
   private val piped   = BorgConfig.Test
   // Both FMA depths: the stage constants, and with them the issue timing, follow fmaStages.
   private val depths  = Seq(piped, piped.copy(fmaStages = 3))
+  // And one slot (Wafer's fetch) beside several (read ahead).
+  private val shapes  = depths.flatMap(c => Seq(c, c.copy(quadSlots = 1)))
+  // Several slots: a program's first word issues from its register, a cycle after it arrives.
+  private def start(cfg: BorgConfig): Int = if (cfg.quadSlots > 1) 1 else 0
+  private def label(cfg: BorgConfig): String = s"FMA ${cfg.fmaStages}, ${cfg.quadSlots} slots"
 
   /** (cycles from start until the core stops, the registers in `readBack`) */
   private def run(cfg: BorgConfig, operands: Seq[(Int, BigInt)], prog: Seq[BigInt],
@@ -64,22 +69,22 @@ object BorgPipelineTests extends TestSuite {
   val tests = Tests {
     utest.test("independent_instructions_issue_every_cycle") {
       val prog = (3 to 10).map(rd => Opcodes.ADD(rd, 1, 2))
-      for (cfg <- depths) {
-        val (cp, r) = check(s"8 independent IADDs, FMA ${cfg.fmaStages}", ints, prog, 3 to 10, cfg)
+      for (cfg <- shapes) {
+        val (cp, r) = check(s"8 independent IADDs, ${label(cfg)}", ints, prog, 3 to 10, cfg)
         utest.assert(r.forall(_ == 8))
         // One instruction per cycle, then the last one's way to write-back.
-        utest.assert(cp == prog.length + cfg.cBusyLoad)
+        utest.assert(cp == start(cfg) + prog.length + cfg.cBusyLoad)
       }
     }
 
     utest.test("dependent_instruction_issues_at_write_back") {
       val prog = (3 to 10).map(rd => Opcodes.ADD(rd, rd - 1, 2))
-      for (cfg <- depths) {
+      for (cfg <- shapes) {
         val (cp, r) =
-          check(s"8 chained IADDs, FMA ${cfg.fmaStages}", Seq(2 -> BigInt(3)), prog, Seq(10), cfg)
+          check(s"8 chained IADDs, ${label(cfg)}", Seq(2 -> BigInt(3)), prog, Seq(10), cfg)
         utest.assert(r == Seq(BigInt(27)))   // r3 = r2 + r2, then + r2 per step
         // Each IADD issues while the one it reads is in write-back.
-        utest.assert(cp == prog.length * cfg.cBusyLoad + 1)
+        utest.assert(cp == start(cfg) + prog.length * cfg.cBusyLoad + 1)
       }
     }
 
@@ -87,10 +92,10 @@ object BorgPipelineTests extends TestSuite {
       // Each ADDI's immediate (the rs2 field) equals the rd of the IADD before it.
       val prog =
         (3 to 9 by 2).flatMap(rd => Seq(Opcodes.ADD(rd, 1, 2), Opcodes.ADDI(rd + 1, 1, rd)))
-      for (cfg <- depths) {
-        val (cp, r) = check(s"IADD, ADDI imm = rd, FMA ${cfg.fmaStages}", ints, prog, 3 to 10, cfg)
+      for (cfg <- shapes) {
+        val (cp, r) = check(s"IADD, ADDI imm = rd, ${label(cfg)}", ints, prog, 3 to 10, cfg)
         utest.assert(r == (3 to 10).map(rd => BigInt(if (rd % 2 == 1) 8 else 4 + rd)))
-        utest.assert(cp == prog.length + cfg.cBusyLoad)
+        utest.assert(cp == start(cfg) + prog.length + cfg.cBusyLoad)
       }
     }
 
@@ -142,12 +147,15 @@ object BorgPipelineTests extends TestSuite {
 
     utest.test("independent_instructions_run_past_a_unit") {
       val ops = ints :+ (9 -> floatToBits(3.0f))
-      for (cfg <- depths.flatMap(c => Seq(c, c.copy(quadSlots = 1)))) {
+      for (cfg <- shapes) {
         val (alone, _) = run(cfg, ops, Seq(Opcodes.FEXP2(7, 9)), Seq(7))
         val prog = Opcodes.FEXP2(7, 9) +: (3 to 6).map(Opcodes.ADD(_, 1, 2))
         val (c, r) = run(cfg, ops, prog, 3 to 7)
-        println(s"  FEXP2 alone $alone cycles, with 4 IADDs behind it $c")
-        utest.assert(r == Seq.fill(4)(BigInt(8)) :+ floatToBits(8.0f) && c <= alone + 1)
+        println(s"  FEXP2 alone $alone cycles, with 4 IADDs behind it $c, ${label(cfg)}")
+        // The IADDs' write-backs hold FEXP2's a cycle; with the fourth FMA stage they end a
+        // stage later, two.
+        utest.assert(r == Seq.fill(4)(BigInt(8)) :+ floatToBits(8.0f) &&
+                     c <= alone + cfg.fmaStages - 2)
       }
     }
 
