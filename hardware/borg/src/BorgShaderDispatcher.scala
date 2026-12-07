@@ -137,13 +137,14 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
   // The quad's inputs, held per slot: the iterator moves on once the quad has a slot.
   private val capture = RegNext(io.pixelReady, false.B)
   private val capSlot = RegNext(newSlot)
-  private def held[T <: Data](live: T): UInt => T = {
+  private def held[T <: Data](live: T, bypass: Boolean = true): UInt => T = {
     val r = Reg(Vec(S, chiselTypeOf(live)))
     when(capture) { r(capSlot) := live }
-    q => Mux(capture && q === capSlot, live, r(q))
+    q => if (bypass) Mux(capture && q === capSlot, live, r(q)) else r(q)
   }
+  // The scissor is read only from sFrag on, long after the capture.
   private val (tileIndexOf, scissorOf, iterOf) =
-    (held(io.shaderTileIndex), held(io.scissorPass), held(io.shaderIter))
+    (held(io.shaderTileIndex), held(io.scissorPass, bypass = false), held(io.shaderIter))
   val tileIndex = tileIndexOf(eq)
   io.quadIter := iterOf(io.iterSlot)
   // The triangle's state, taken as the quad starts: the sequencer
