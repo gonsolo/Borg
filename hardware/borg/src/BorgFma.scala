@@ -8,8 +8,8 @@ import chisel3.util._
 
 /** Fused multiply-add: round_RNE((negate ? -(a*b) : a*b) + c) with one rounding, IEEE Inf/NaN.
   * Stage 1 (regs at pipeEn1): unpack, multiply, special cases; stage 2 (pipeEn2): align and
-  * signed sum; stage 3: normalize, round, pack into a free-running output register, which is
-  * stable because the earlier stages hold while idle.
+  * signed sum, the leading one and the shift; stage 3: shift, round, pack into a free-running
+  * output register, which is stable because the earlier stages hold while idle.
   *
   */
 class BorgFmaIO(val cfg: BorgConfig) extends Bundle {
@@ -127,23 +127,24 @@ class BorgFma(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   private val magW       = FE + 1
   private val s2_mag     = Mux(s2_sign, (-sumSigned).asUInt, sumSigned.asUInt)(magW - 1, 0)
 
-  // Explicit init width: Log2(magR) needs it at construction.
+  // The leading one and the shift it sets are found beside the sum, off stage 3's rounding.
+  private val s2_msb       = Log2(s2_mag)
+  private val s2_expBiased = s2_msb.zext.asTypeOf(SInt(EW.W)) + topExp - F.S + BIAS.S
+  private val s2_effExp    = Mux(s2_expBiased < 1.S, 1.S(EW.W), s2_expBiased)
+  private val s2_dropAmtS  = s2_effExp - (BIAS + MANT).S + F.S - topExp
+  private val dropW        = log2Ceil(magW + 1)
+  private val s2_dropAmt   = Mux(s2_dropAmtS < 0.S, 0.U, s2_dropAmtS.asUInt)(dropW - 1, 0)
+
   private val magR        = RegEnable(s2_mag,                       0.U(magW.W), io.pipeEn2)
+  private val expBiased   = RegEnable(s2_expBiased,                 0.S(EW.W), io.pipeEn2)
+  private val dropAmt     = RegEnable(s2_dropAmt,                   0.U(dropW.W), io.pipeEn2)
+  private val isZeroResult= RegEnable(s2_mag === 0.U,               true.B, io.pipeEn2)
   private val signR       = RegEnable(s2_sign,                      false.B, io.pipeEn2)
-  private val topExpR     = RegEnable(topExp,                     0.S(EW.W), io.pipeEn2)
   private val useSpecialR = RegEnable(m_specialNaN || m_specialInf, false.B, io.pipeEn2)
   private val specNaNR    = RegEnable(m_specialNaN,                 false.B, io.pipeEn2)
   private val specSignR   = RegEnable(m_specialSign,                false.B, io.pipeEn2)
 
   // Stage 3: normalize, round to nearest even, pack.
-  private val isZeroResult = magR === 0.U
-  // Log2 is a log-depth tree; zero is handled by isZeroResult.
-  private val msbPos = Log2(magR)
-  private val expBiased = msbPos.zext.asTypeOf(SInt(EW.W)) + topExpR - F.S + BIAS.S
-  private val effExp    = Mux(expBiased < 1.S, 1.S(EW.W), expBiased)
-  private val dropAmtS  = effExp - (BIAS + MANT).S + F.S - topExpR
-  private val dropAmt   = Mux(dropAmtS < 0.S, 0.U, dropAmtS.asUInt)(log2Ceil(magW + 1) - 1, 0)
-
   private val keep      = (magR >> dropAmt)
   private val guardMask = Mux(dropAmt === 0.U, 0.U, (1.U << (dropAmt - 1.U)))(magW - 1, 0)
   private val stkMask   = Mux(dropAmt <= 1.U, 0.U, ((1.U << (dropAmt - 1.U)) - 1.U))(magW - 1, 0)
