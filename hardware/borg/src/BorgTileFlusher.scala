@@ -287,8 +287,13 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
     val cEntry = RegEnable(bEntry, bValid)
     val lin    = Reg(Vec(3, UInt(16.W)))  // an sRGB attachment's linear r, g, b
     val conv   = Reg(Vec(4, UInt(8.W)))   // r, g, b, a
-    val dValid = RegNext(cValid, false.B)
-    val dEntry = RegEnable(cEntry, cValid)
+    // sRGB's two table reads sit behind registers: the encoded pixel stages two cycles later.
+    val eValid = ShiftRegister(cValid, 2, false.B, true.B)
+    val eEntry = ShiftRegister(cEntry, 2)
+    val eConv  = ShiftRegister(conv, 2)
+    val enc    = VecInit((0 until 3).map(i => SrgbCodec.encode(lin(i), piped = true)))
+    val dValid = RegNext(eValid, false.B)
+    val dEntry = RegEnable(eEntry, eValid)
     val dConv  = Reg(Vec(4, UInt(8.W)))
     when(bValid) {
       // Per sample the sum holds that one sample's term.
@@ -307,9 +312,9 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
         conv := VecInit((0 until 4).map(i => w(8 * i + 7, 8 * i)))
       }
     }
-    when(cValid) {
-      dConv := conv
-      when(srgbReg) { (0 until 3).foreach(i => dConv(i) := SrgbCodec.encode(lin(i))) }
+    when(eValid) {
+      dConv := eConv
+      when(srgbReg) { (0 until 3).foreach(i => dConv(i) := enc(i)) }
     }
     when(dValid) {
       stagePixel(dEntry(3, 0), dConv(0), dConv(1), dConv(2), dConv(3), None)
