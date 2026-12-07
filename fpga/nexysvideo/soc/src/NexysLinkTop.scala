@@ -15,8 +15,7 @@ import soc.{Emit, GpuMemArbiter, GpuMemMig, HostLink, HuttBusSplit}
   */
 class NexysLinkTop extends RawModule with NexysBoard {
   override def videoMode = soc.VideoMode.Panel800
-  // 33.3 MHz: a 50 MHz build fails by 7.2 ns in the core (fetch, raster FMA, lanes, sampler).
-  override def coreMHz = 1000.0 / 30
+  override def coreMHz = 50.0
   val borgReset = resetIn(clkGen.io.clkCore, !locked || usbLost)
 
   rx.deqClock := clkGen.io.clkCore; rx.deqReset := borgReset
