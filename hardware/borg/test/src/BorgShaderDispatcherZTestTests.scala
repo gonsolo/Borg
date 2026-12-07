@@ -47,7 +47,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
     * the late write. */
   def runEarly(d: BorgShaderDispatcher, fragZ: Int, oldZ: Int,
                discardAfter: Boolean = false): (Write, Boolean, Boolean, Write) = {
-    d.io.tileRead.data.foreach { s =>
+    (d.io.tileRead.data :+ d.io.tileRead.early).foreach { s =>
       s.z.poke(oldZ.U); s.r.poke(DST._1.U); s.g.poke(DST._2.U); s.b.poke(DST._3.U)
     }
     firePixelReady(d, fragPc = 13, tileIdx = 7)

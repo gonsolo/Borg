@@ -31,14 +31,20 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
     val ext = UInt(32.W)
   }
   private val stored = Option.when(perSample)(Reg(new Stored))
+  // The colour [[prefetch]] takes, quantised a cycle before: see [[quantiseNext]].
+  private val dstQ = Option.when(perSample)(Reg(new Rgba8))
+  /** The next [[prefetch]]'s colour, from `d`. */
+  def quantiseNext(d: ColorZ): Unit = dstQ.foreach { q =>
+    q.r := ColorQuantize.quantize8(d.r)
+    q.g := ColorQuantize.quantize8(d.g)
+    q.b := ColorQuantize.quantize8(d.b)
+    q.a := 0.U
+  }
   /** Sample `smp`'s stored values for the next cycle's [[write]]: the tile read's data. */
   def prefetch(smp: UInt): Unit = stored.foreach { r =>
     val d = io.tileRead.data(smp)
     r.rd := d
-    val dst = Wire(new Rgba8)
-    dst.r := ColorQuantize.quantize8(d.r)
-    dst.g := ColorQuantize.quantize8(d.g)
-    dst.b := ColorQuantize.quantize8(d.b)
+    val dst = WireDefault(dstQ.get)
     dst.a := io.alphaRead.map(_(smp)).getOrElse(0.U)
     r.dst := dst
     r.terms := srcReg.map(s => BorgBlend.terms(st.blend.get, s, dst))

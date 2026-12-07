@@ -351,6 +351,9 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Mod
     r
   }
   ops.prefetch(pfSmp.getOrElse(0.U))
+  // Its colour a cycle ahead: sample 0 from the tile's read output in sZWait1, then the next.
+  private val inWait1 = RegNext(phase(eq) === sZRead, false.B)
+  pfSmp.foreach(p => ops.quantiseNext(Mux(inWait1, io.tileRead.early, io.tileRead.data(p +% 1.U))))
   when(phase(eq) === sTileWrite) {
     io.tileWrite.idx := tileIndex(laneIdx)
     ops.write(laneIdx, sampleCtr.map(_.asUInt).getOrElse(0.U), earlyActive,

@@ -222,6 +222,8 @@ object BorgShaderDispatcherTestsD extends TestSuite {
           d.io.stencilRead.get(s).poke(dstS(s).U)
           d.io.alphaRead.get(s).poke(0xFF.U)
         }
+        d.io.tileRead.early.r.poke(f16(dstR(0)).U)
+        d.io.tileRead.early.g.poke(0.U); d.io.tileRead.early.b.poke(0.U)
 
         // ZERO/ONE ADD makes the result exactly the destination colour, so
         // each cycle's output names the sample it read.

@@ -19,6 +19,7 @@ class TileReadIO(val dataBits: Int = 16, val samples: Int = 1, val zBits: Int = 
   val idx  = Output(UInt(4.W))
   val en   = Output(Bool())
   val data = Input(Vec(samples, new ColorZ(dataBits, zBits)))
+  val early = Input(new ColorZ(dataBits, zBits))   // what data(0) holds next cycle
 }
 
 class TileClearIO(val zBits: Int = 16) extends Bundle {

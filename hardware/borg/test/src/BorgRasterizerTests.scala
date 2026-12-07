@@ -36,7 +36,7 @@ object BorgRasterizerTests extends TestSuite {
     rast.io.zTestReq.poke(false.B)
     // Step 25.5C: tile read port — provide max depth so depth test passes.
     // Per-sample since MSAA: every sample starts at the far plane.
-    rast.io.tileRead.data.foreach { s =>
+    (rast.io.tileRead.data :+ rast.io.tileRead.early).foreach { s =>
       s.r.poke(0.U)
       s.g.poke(0.U)
       s.b.poke(0.U)

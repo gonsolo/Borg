@@ -120,6 +120,7 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
     val rdDel  = RegNext(rdEn, false.B)
     val idx    = Mux(loadHere, io.load.idx, io.write.idx)
     def cov(s: Int): Bool = Mux(loadHere, io.load.coverage(s), io.write.coverage(s))
+    val early = scala.collection.mutable.Map[String, UInt]()   // per plane: sample 0's next
 
     // One .write per memory, so it gets one write port and Vivado can build it from LUT RAM.
     // The clear wins over a write.
@@ -136,6 +137,7 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
         mem.read(rdAddr, rdEn)
       })
       when(rdDel) { held := raw }
+      early(name) = Mux(rdDel, raw(0), held(0))
       held
     }
 
@@ -186,6 +188,8 @@ class BorgTileBuffer(val dataBits: Int = 16, val samples: Int = 1,
 
   io.read.data  := pick(readSel, _.rgbz).map(decodeStored)
   io.flush.data := pick(flushSel, _.rgbz).map(decodeStored)
+  io.read.early  := decodeStored(pick(readSel, _.early("rgbz")))
+  io.flush.early := decodeStored(pick(flushSel, _.early("rgbz")))
   io.alphaRead.foreach(_ := pick(readSel, _.alpha.get))
   io.flushAlpha.foreach(_ := pick(flushSel, _.alpha.get))
   io.stencilRead.foreach(_ := pick(readSel, _.stencil.get))

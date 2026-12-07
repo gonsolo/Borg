@@ -598,6 +598,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     tile.io.flushBank := s.io.flusher.flushBank
 
     rast.io.tileRead.data := tile.io.read.data
+    rast.io.tileRead.early := tile.io.read.early
 
     // Stencil, alpha and extension planes share the colour plane's index, enable and clear.
     rast.io.stencilRead.foreach(_ := tile.io.stencilRead.get)
@@ -639,6 +640,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     }
 
     f.io.read.data := tile.io.flush.data
+    f.io.read.early := tile.io.flush.early
     f.io.alpha.foreach(_ := tile.io.flushAlpha.get)
     f.io.ext.foreach(_ := tile.io.flushExt.get)
     f.io.format    := attFormat
