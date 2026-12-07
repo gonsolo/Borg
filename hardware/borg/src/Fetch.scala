@@ -38,6 +38,7 @@ class FetchIO(cfg: BorgConfig) extends Bundle {
   val mem        = new GpuMemIO
   val filling    = Output(Bool())              // the cache owns the memory port
   val stall      = Output(Bool())              // a miss is being filled: nothing may issue
+  val missing    = Output(Bool())              // a registered miss waits or fills (sMiss, sFetch)
 }
 
 /** The next instruction word: IMEM, which is also the instruction cache's data array, or one of
@@ -115,6 +116,7 @@ class Fetch(cfg: BorgConfig) extends Module {
     io.ready := hit && state === sIdle
     io.filling := state === sFetch
     io.stall := state =/= sIdle
+    io.missing := state === sMiss || state === sFetch
 
     when(state === sIdle && io.missOk && !hit) {
       missPc := pc
