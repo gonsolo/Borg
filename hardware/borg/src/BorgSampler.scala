@@ -408,10 +408,12 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   // The fast path owns the request; it answers lane fAnsLane while fAnswering.
   private val fOn = RegInit(false.B)
   private val fAnswering = RegInit(false.B); private val fAnsLane = Reg(UInt(log2Up(N).W))
+  // The answer's FP32 values are registered: it goes out a cycle after the sum.
+  private val fConv = RegInit(false.B); private val fOut = fAnswering && fConv
 
   io.busy := state =/= sIdle || tst =/= tIdle || fOn
   io.done := false.B
-  io.resp.valid := tst === sResp && !accBusy || fAnswering
+  io.resp.valid := tst === sResp && !accBusy || fOut
   io.resp.bits.lane := Mux(fAnswering, fAnsLane, tj.lane)
   // The image view's component swizzle (VkComponentMapping), on the result
   // (gather applied it to its component instead).
@@ -615,7 +617,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
   }
   private val ft = Seq.fill(2)(Reg(new FastTap)); private val ftv = Seq.fill(2)(RegInit(false.B))
   private val sums = Reg(Vec(4, UInt(32.W))); private val fin = Reg(Vec(4, UInt(32.W)))
-  private val fire1 = ftv(1) && (!ft(1).last || !fAnswering || io.respReady)
+  private val fire1 = ftv(1) && (!ft(1).last || !fAnswering || fOut && io.respReady)
   private val accept1 = !ftv(1) || fire1
   private val tLook = new TexelLookup(ft(0).addr)
   private val tHit = tLook.hit
@@ -646,7 +648,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     }
   }
   when(accept1) { ftv(1) := fire0; ft(1) := ft(0); ft(1).data := tWord }
-  when(fAnswering && io.respReady) {
+  fConv := fAnswering && !(fOut && io.respReady)
+  when(fOut && io.respReady) {
     fAnswering := false.B
     when(fAnsLane === lastLane) { io.done := true.B; fOn := false.B }
   }
@@ -671,7 +674,8 @@ class BorgSampler(val cfg: BorgConfig) extends Module {
     val lz = PriorityEncoder(Reverse(x))
     Mux(x === 0.U, 0.U, Cat(0.U(1.W), 127.U(8.W) - lz, (x << lz)(55, 33)))
   }
-  when(fAnswering) { io.resp.bits.data := swizzled(VecInit(fin.map(sumToFp32))) }
+  private val finF = RegNext(VecInit(fin.map(sumToFp32)))
+  when(fAnswering) { io.resp.bits.data := swizzled(finF) }
   when(fOn) {
     io.prof := Mux(ftv(0) && !ft(0).border && !tGot, 6.U, Mux(fAnswering, 8.U, 5.U))
   }
