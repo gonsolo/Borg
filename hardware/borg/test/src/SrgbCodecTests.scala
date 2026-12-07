@@ -46,14 +46,17 @@ object SrgbCodecTests extends TestSuite {
         utest.assert(bad == 0)
       }
     }
-    utest.test("piped_codec_matches_two_and_one_cycles_later") {
+    utest.test("piped_codec_matches_three_and_one_cycles_later") {
       simulate(new SrgbCodecDut) { dut =>
         var bad = 0
-        val (enc, dec) = (Array.fill(3)(-1), Array.fill(2)(BigInt(-1)))
+        val lat = SrgbCodec.encodeLatency
+        val (enc, dec) = (Array.fill(lat + 1)(-1), Array.fill(2)(BigInt(-1)))
         for (h <- 0 until 0x10000) {
           dut.io.h.poke(h.U); dut.io.c.poke((h & 0xFF).U)
-          enc(h % 3) = dut.io.enc.peek().litValue.toInt; dec(h % 2) = dut.io.dec.peek().litValue
-          if (h >= 2 && dut.io.encPiped.peek().litValue.toInt != enc((h - 2) % 3)) bad += 1
+          enc(h % (lat + 1)) = dut.io.enc.peek().litValue.toInt
+          dec(h % 2) = dut.io.dec.peek().litValue
+          val encWas = enc((h - lat + lat + 1) % (lat + 1))
+          if (h >= lat && dut.io.encPiped.peek().litValue.toInt != encWas) bad += 1
           if (h >= 1 && dut.io.decPiped.peek().litValue != dec((h - 1) % 2)) bad += 1
           dut.clock.step()
         }

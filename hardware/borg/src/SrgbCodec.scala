@@ -32,16 +32,20 @@ object SrgbCodec {
 
   /** Round-to-nearest sRGB code of a linear FP16 value, clamped to [0, 1]: FSRGB's interpolated
     * table, then one step either way against the exact code boundaries. `piped`: both table
-    * reads sit behind registers (block RAM on the FPGA), the code arrives two cycles late. */
+    * reads sit behind registers (block RAM on the FPGA), as does the interpolation: the code
+    * arrives [[encodeLatency]] cycles late. */
+  val encodeLatency = 3
   def encode(h: UInt, piped: Boolean = false): UInt = {
     def stage(x: UInt): UInt = if (piped) RegNext(x) else x
+    def stage16(x: UInt): UInt = if (piped) { val r = Reg(UInt(16.W)); r := x; r } else x
     val lut = VecInit(BorgLutTables.srgbLut.map(_.U(16.W)))
     val idx = Cat((h(14, 10) - 1.U)(3, 0), h(9, 6))
     val (v, n, h1) = (stage(lut(idx)), stage(lut((idx +& 1.U)(7, 0))), stage(h))
-    val est = (v +& (((n - v) * h1(5, 0)) >> 6))(15, 0)
-    val guess = ColorQuantize.quantize8(Mux(h1(14, 10) >= 16.U, "h3C00".U(16.W), est))
+    val (est, h1e) = (stage16((v +& (((n - v) * h1(5, 0)) >> 6))(15, 0)), stage16(h1))
+    val guess = ColorQuantize.quantize8(Mux(h1e(14, 10) >= 16.U, "h3C00".U(16.W), est))
     val bound = VecInit(boundary.map(_.U(16.W)))
-    val (lo, hi, g, h2) = (stage(bound(guess)), stage(bound(guess +& 1.U)), stage(guess), stage(h1))
+    val (lo, hi) = (stage(bound(guess)), stage(bound(guess +& 1.U)))
+    val (g, h2)  = (stage(guess), stage(h1e))
     val mag = h2(14, 0)
     val code = Mux(mag < lo, g - 1.U, Mux(mag >= hi, g + 1.U, g))
     Mux(h2(15) || h2(14, 10) === 0.U, 0.U(8.W), Mux(mag >= "h3C00".U, 255.U(8.W), code(7, 0)))

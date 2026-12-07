@@ -210,9 +210,10 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
     if (hasStencil) Mux(io.stencilEn.get, sBurstS, sNextSample) else sNextSample
 
   if (samples == 1) {
-    // The sRGB encoder's tables put the capture two cycles after v3.
-    def late[T <: Data](x: T): T = ShiftRegister(x, 2)
-    val vCap = ShiftRegister(v3, 2, false.B, true.B)
+    // The sRGB encoder puts the capture its latency after v3.
+    val encLat = SrgbCodec.encodeLatency
+    def late[T <: Data](x: T): T = ShiftRegister(x, encLat)
+    val vCap = ShiftRegister(v3, encLat, false.B, true.B)
     val e = io.read.data(0)
     def enc(h: UInt): UInt =
       Mux(srgbReg, SrgbCodec.encode(h, piped = true), fp16ToUnorm(late(h), 8))
@@ -292,10 +293,10 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
     val cEntry = RegEnable(bEntry, bValid)
     val lin    = Reg(Vec(3, UInt(16.W)))  // an sRGB attachment's linear r, g, b
     val conv   = Reg(Vec(4, UInt(8.W)))   // r, g, b, a
-    // sRGB's two table reads sit behind registers: the encoded pixel stages two cycles later.
-    val eValid = ShiftRegister(cValid, 2, false.B, true.B)
-    val eEntry = ShiftRegister(cEntry, 2)
-    val eConv  = ShiftRegister(conv, 2)
+    // sRGB's encoder is pipelined: the encoded pixel stages its latency later.
+    val eValid = ShiftRegister(cValid, SrgbCodec.encodeLatency, false.B, true.B)
+    val eEntry = ShiftRegister(cEntry, SrgbCodec.encodeLatency)
+    val eConv  = ShiftRegister(conv, SrgbCodec.encodeLatency)
     val enc    = VecInit((0 until 3).map(i => SrgbCodec.encode(lin(i), piped = true)))
     val dValid = RegNext(eValid, false.B)
     val dEntry = RegEnable(eEntry, eValid)
