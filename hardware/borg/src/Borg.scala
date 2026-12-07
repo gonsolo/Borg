@@ -66,7 +66,10 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     Module(new BorgTileLoader(cfg.hasDepthFlush, cfg.hasStencil, cfg.tileDepthBits, cfg.samples)) }
   val tile      = withReset(resetCopy("tile"))   { Module(new BorgTileBuffer(
       16, cfg.samples, cfg.hasStencil, cfg.hasBlend, cfg.tileDepthBits, rawExt, cfg.tileBanks)) }
-  val rdlRegs   = withReset(resetCopy("regs"))   { Module(new BorgGpuRegs()) }
+  // The MMIO registers': Vivado merges equal copies into one far flop, two stages more keep this
+  // one apart. Released two cycles late; only MMIO writes these registers.
+  private val mmioReset = ShiftRegister(resetCopy("regs"), 2, true.B, true.B)
+  val rdlRegs   = withReset(mmioReset)            { Module(new BorgGpuRegs()) }
   val dma       = withReset(resetCopy("dma"))    { Module(new BorgDMA(cfg)) }
   val sequencer = withReset(resetCopy("seq"))    { Module(new BorgSequencer(cfg)) }
   val binner    = withReset(resetCopy("bin")) {
@@ -981,7 +984,7 @@ class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                        BorgGpuRegs.depth_scale_offset, BorgGpuRegs.depth_offset_offset,
                        BorgGpuRegs.draw_vs_const_offset, BorgGpuRegs.draw_fs_const_offset,
                        BorgGpuRegs.depth_bias_const_offset, BorgGpuRegs.depth_bias_slope_offset)
-    val w = words.map(_ => RegInit(0.U(32.W)))
+    val w = withReset(mmioReset) { words.map(_ => RegInit(0.U(32.W))) }
     // A sequencer render is always a draw; DRAW_CFG's mode only
     // picks the MMIO pixel path's program.
     val drawMode = cfgReg(0) || s.io.busy
