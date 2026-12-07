@@ -108,6 +108,11 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
   val zVec     = if (hasDepthFlush) Some(Reg(Vec(16, UInt(zBits.W)))) else None
   val d32Reg   = RegInit(false.B)
   val zHalf    = RegInit(false.B)      // D32: which 8-entry half is bursting
+  // The depth beats registered: entry burstIdx's and the next, picked by last cycle's accept.
+  // A burst waits a cycle for them (zPrimed).
+  private val zBeat   = Reg(Vec(2, UInt(16.W)))
+  private val zPrimed = RegInit(false.B); private val zTook = RegInit(false.B)
+  zPrimed := false.B
   // Addresses are latched: the sequencer's inputs are only valid at the start pulse.
   val baseReg  = RegInit(0.U(GpuMemIO.AddrBits.W))
   val depthBaseReg = if (hasDepthFlush) Some(RegInit(0.U(GpuMemIO.AddrBits.W))) else None
@@ -404,14 +409,20 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
       if (hasDepthFlush) {
         // D32_SFLOAT: the raw FP32, low halfword first, 8 entries per burst.
         val z = zVec.get
-        val d16 = if (zBits == 32) DepthQuantize.quantize16Fp32(z(burstIdx(3, 0)))
-                  else DepthQuantize.quantize16(z(burstIdx(3, 0)))
-        val d32Entry = z(Cat(zHalf, burstIdx(3, 1)))
-        val d32Half  = if (zBits == 32) Mux(burstIdx(0), d32Entry(31, 16), d32Entry(15, 0)) else 0.U
-        io.gpuMem.wr    := true.B
+        def beat(b: UInt): UInt = {
+          val d16 = if (zBits == 32) DepthQuantize.quantize16Fp32(z(b(3, 0)))
+                    else DepthQuantize.quantize16(z(b(3, 0)))
+          val d32Entry = z(Cat(zHalf, b(3, 1)))
+          val d32Half  = if (zBits == 32) Mux(b(0), d32Entry(31, 16), d32Entry(15, 0)) else 0.U
+          Mux(d32Reg, d32Half, d16)
+        }
+        zBeat(0) := beat(burstIdx); zBeat(1) := beat(burstIdx + 1.U)
+        zPrimed := !io.gpuMem.ready
+        zTook   := zPrimed && io.gpuMem.waccept
+        io.gpuMem.wr    := zPrimed
         io.gpuMem.addr  := depthBaseReg.get + Mux(zHalf, 32.U, 0.U) +
           sampleIdx * Mux(d32Reg, 64.U, 32.U)
-        io.gpuMem.wdata := Mux(d32Reg, d32Half, d16)
+        io.gpuMem.wdata := Mux(zTook, zBeat(1), zBeat(0))
         io.gpuMem.wlen  := 16.U
         when(io.gpuMem.waccept) {
           if (BorgDebug.trace) printf("[FLUSH] depth beat=%d data=0x%x\n",
