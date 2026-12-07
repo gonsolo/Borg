@@ -106,14 +106,18 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     Cat(0.U(1.W), exp, frac)
   }
   private val coordReadEn = io.decode || io.stages(cfg.cBusyLoad - 1, 1).orR
-  private val coordX = Reg(UInt(config.totalBits.W))
-  private val coordY = Reg(UInt(config.totalBits.W))
-  // Muxed ahead of the registers, off the register-file read path.
+  // The ids or the pixel position, registered; the pixel centre is made after the register, beside
+  // the register-file read, since the issue slot that picks the inputs settles late.
+  private val rawX = Reg(UInt(config.totalBits.W)); private val rawY = Reg(UInt(config.totalBits.W))
+  private val idsR = Reg(Bool())
   when(coordReadEn) {
     val gx = io.iter.x +& io.pixelOrigin.x; val gy = io.iter.y +& io.pixelOrigin.y
-    coordX := Mux(io.ids.mode, io.ids.r30, pixelCentre(gx))
-    coordY := Mux(io.ids.mode, io.ids.r31, pixelCentre(gy))
+    rawX := Mux(io.ids.mode, io.ids.r30, gx); rawY := Mux(io.ids.mode, io.ids.r31, gy)
+    idsR := io.ids.mode
   }
+  private val gw = (io.iter.x +& io.pixelOrigin.x).getWidth
+  private val coordX = Mux(idsR, rawX, pixelCentre(rawX(gw - 1, 0)))
+  private val coordY = Mux(idsR, rawY, pixelCentre(rawY(gw - 1, 0)))
 
   val (recA, recB, recC, mmioD) = wireGprReads()
   private val toOperands = cfg.cBusyLoad - cfg.cOperands
