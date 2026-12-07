@@ -31,12 +31,13 @@ class FetchIO(cfg: BorgConfig) extends Bundle {
   val word       = Output(UInt(32.W))
   val ready      = Output(Bool())              // `word` is the program's word at its PC
   val missOk     = Input(Bool())               // a miss may fill now: running, stages empty
+  val fillOk     = Input(Bool())               // stages empty, no unit instruction in flight
   val codeBase   = Input(UInt(GpuMemIO.AddrBits.W))
   val flush      = Input(Bool())
   val load       = Input(Valid(new ImemLoad))  // DMA or MMIO
   val mem        = new GpuMemIO
   val filling    = Output(Bool())              // the cache owns the memory port
-  val stall      = Output(Bool())              // a miss is filled: nothing may issue
+  val stall      = Output(Bool())              // a miss is being filled: nothing may issue
 }
 
 /** The next instruction word: IMEM, which is also the instruction cache's data array, or one of
@@ -100,7 +101,8 @@ class Fetch(cfg: BorgConfig) extends Module {
     val pc      = rasterRomAddrReg
     val inImem  = pc < cfg.maxInstructions.U
 
-    val sIdle :: sFetch :: sSettle :: Nil = Enum(3)
+    // A miss is registered (sMiss): what issued beside it drains before the fill takes the port.
+    val sIdle :: sMiss :: sFetch :: sSettle :: Nil = Enum(4)
     val state  = RegInit(sIdle)
     val missPc = RegInit(0.U(cfg.pcBits.W))
     val fillPc = RegInit(0.U(cfg.pcBits.W))   // the word the fill's burst brings next
@@ -112,14 +114,15 @@ class Fetch(cfg: BorgConfig) extends Module {
     val hit = fetchRast || fetchSetup || lineHit
     io.ready := hit && state === sIdle
     io.filling := state === sFetch
-    io.stall := state =/= sIdle || io.missOk && !hit
+    io.stall := state =/= sIdle
 
     when(state === sIdle && io.missOk && !hit) {
       missPc := pc
       fillPc := pc
-      state  := sFetch
+      state  := sMiss
       if (BorgDebug.trace) printf("[ICACHE] miss pc=%d\n", pc)
     }
+    when(state === sMiss && io.fillOk) { state := sFetch }
     // A miss brings the next words too, as one burst; a memory without bursts answers one.
     when(state === sFetch) {
       g.req  := true.B

@@ -253,8 +253,9 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   // each unit's finish and slot
   private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
   // The memory port has no lock: no instruction-cache fill while a unit may use it.
-  fetch.io.missOk := slots(fetchedSlot).running && sent && !busy &&
-    !pending.map(_ =/= 0.U).reduce(_ || _) && !(keep.B && haltIn(fetchedSlot))
+  fetch.io.fillOk := !busy && !pending.map(_ =/= 0.U).reduce(_ || _)
+  fetch.io.missOk := slots(fetchedSlot).running && sent && fetch.io.fillOk &&
+    !(keep.B && haltIn(fetchedSlot))
 
   val (regs, opFlags) = Decode(fetchedInstruction, cfg)
   // A BARRIER with every lane masked is one the workgroup skipped (barriers are in uniform control
