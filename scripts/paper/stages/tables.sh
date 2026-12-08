@@ -35,6 +35,12 @@ stage() {
   if have "$OUT/fpga-seeds/DONE"; then
     x cp "$OUT/fpga-seeds/fmax.txt" "$D/fpga-seeds.txt"
   fi
+  if have "$OUT/bounds/DONE"; then
+    x cp "$OUT/bounds/bounds.txt" "$D/bounds.txt"
+  fi
+  if have "$OUT/bounds/out/area_units.txt"; then
+    x cp "$OUT/bounds/out/area_units.txt" "$D/bounds-area-units.txt"
+  fi
   if have "$OUT/cost/DONE"; then
     for f in cost_fit fit predict; do x cp "$OUT/cost/$f.txt" "$D/cost-$f.txt"; done
   fi
