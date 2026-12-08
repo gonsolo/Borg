@@ -28,7 +28,7 @@ at [2:0], [5:3], [8:6]) take:
 | 4    | RAW16     | 2 (bytes 0-1 of `out_c0`) | 32 | `out_c0` | the shader |
 | 5    | RAW8      | 1 (byte 0 of `out_c0`)    | 16 | `out_c0` | the shader |
 | 6    | RAW64     | 8 (`out_c0`, then `out_c1`) | 128 | `out_c0`, `out_c1` | the shader |
-| 7    | RAW128    | 16, in two passes    | 256 | `out_c0`, `out_c1` per slice | none required |
+| 7    | RAW128    | 16, in two passes    | 256 | `out_c0`, `out_c1` per slice | the shader |
 
 Byte 0 is at the lowest address, and a tile is 4x4 pixels in row-major order,
 the texture unit's tiled layout. So an attachment can be sampled with
@@ -71,10 +71,12 @@ The compiler therefore does per format:
   flusher encodes (`SrgbCodec`); an 8-bit tile keeps the sRGB bytes; Blend: shader blend on the
   linear colour, `TLD` reads it as FP16 halves; resolve in linear
 - A2B10G10R10_UNORM/UINT: RAW32; Pack: 10/10/10/2 bits; Blend: UNORM: shader blend
-- R16G16_*, R32_*: RAW32; Pack: halves / the word; Blend: R16G16_SFLOAT: shader blend
+- R16G16_*, R32_*: RAW32; Pack: halves / the word; Blend: R16G16_SFLOAT, R32_SFLOAT: shader blend
 - R16G16B16A16_*, R32G32_*: RAW64; Pack: two words; Blend: R16G16B16A16_SFLOAT: shader blend (both
   words resident: DST_ALPHA works)
-- R32G32B32A32_*: RAW128; Pack: words 0-1, then 2-3 by slice; Blend: not required
+- R32G32B32A32_*: RAW128; Pack: words 0-1, then 2-3 by slice; Blend: R32G32B32A32_SFLOAT: shader
+  blend per slice, `TLD` reading the slice's own two words; R and G cannot read the destination
+  alpha (slice 1), so DST_ALPHA factors are wrong there and the format has no BLEND feature
 
 R8_SRGB and R8G8_SRGB are not colour attachments (optional in Vulkan); only RGBA8 and BGRA8 have the
 tile path's sRGB conversion.
