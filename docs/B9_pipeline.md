@@ -363,6 +363,25 @@ memories. A varying sent as a0, a1 - a0 and a2 - a0 takes three SOUTs of one lan
 computed in the lanes of one quad, the three words would go out as one burst. AMOs take 15
 cycles a lane.
 
+## 50 MHz on the Nexys Video (2026-12-08)
+
+The Nexys link top meets 50 MHz (WNS +0.058 ns; Borg's clock +0.133, LiteDRAM's +0.526), where
+it failed by 7.5 ns with 21,763 failing endpoints. Two changes cost cycles:
+
+- **A fourth FMA stage** (`fmaStages = 4` by default and on the Nexys; 3 on Wafer and ULX3S).
+- **Fetch reads ahead**, two words per slot. The slot whose miss was just filled reads first;
+  without that, slots evicting each other's line livelock.
+
+The rest are register stages (copies of reset per unit among them) and LiteDRAM's refresh timer
+held in a register (`fpga/nexysvideo/litedram_refresh.py`).
+
+Cycles on the direct simulator: vkcube +4.7%, the 122 CTS cases +8.9% (worst +32%, a
+graphicsfuzz loop). On the board: the CTS sample has 0 Fail (2,416 Pass, 233 NotSupported).
+vkQuake 160x100: 5.12M GPU cycles (+12%) and 113.6 ms per frame, 8.80 fps against 6.74.
+
+Next: the four slots' fetches miss on each other's I-cache lines; two ways or a line per slot
+would win back cycles, at area cost.
+
 ## Wafer
 
 Superseded: Wafer runs step 1 with three read ports (see "As built"). The plan was:
