@@ -42,7 +42,7 @@ stage() {
     x cp "$OUT/bounds/out/area_units.txt" "$D/bounds-area-units.txt"
   fi
   if have "$OUT/cost/DONE"; then
-    for f in cost_fit fit predict; do x cp "$OUT/cost/$f.txt" "$D/cost-$f.txt"; done
+    for f in cost_fit fit loo_blend predict; do x cp "$OUT/cost/$f.txt" "$D/cost-$f.txt"; done
   fi
   if have "$OUT/board-quake/frames.txt"; then
     x cp "$OUT/board-quake/frames.txt" "$D/board-quake.txt"
