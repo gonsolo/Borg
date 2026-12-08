@@ -5,7 +5,7 @@
   bounds.py geo <dir> [dir ...]               vertex reuse and clipping, from DIRECT_COUNTS
 
 A dir holds tl/<name>.tl (DIRECT_TIMELINE) and counts/<name>.counts; cycles are the sequencer's
-busy cycles summed over the timeline, as in the paper's workload set.
+busy cycles summed over the timeline, as in the workload set.
 """
 import glob
 import math

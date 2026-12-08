@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# GF180 cells (yosys, the paper's area_asic.sh flow: hierarchy kept, memories as flip-flops) and
+# GF180 cells (yosys, scripts/paper/area_asic.sh's flow: hierarchy kept, memories as flip-flops) and
 # Artix-7 cells (yosys synth_xilinx) of the units BoundUnitsMain emits.
 #   area_units.sh <emit dir> [liberty]    (yosys from the Borg Nix shell; seconds per unit)
+#   env: LIBERTY (default: the wafer.space GF180 checkout's 3.3 V typical corner)
 set -euo pipefail
-V=$1; Y=${YOSYS:-yosys}
-PDK=$HOME/work/Borg/asic/wafer.space/gf180mcu/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0
-LIB=${2:-$PDK/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib}
+V=$1; Y=${YOSYS:-yosys}; R="$(cd "$(dirname "$0")/../.." && pwd)"
+PDK=$R/asic/wafer.space/gf180mcu/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0
+LIB=${2:-${LIBERTY:-$PDK/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib}}
 for d in "$V"/*/; do
   top=$(basename "$(ls "$d"*.sv | grep -v /mem_ | head -1)" .sv)
   files=$(ls "$d"*.sv | tr '\n' ' ')

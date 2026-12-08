@@ -8,8 +8,8 @@ stage() {
   x ln -sfn "$P/cases/vkcube.txt" "$w/vkcube_sizes.txt"
   x ln -sfn "$QUAKE_CAPTURE" "$w/quake"
   xl "$D/run_all.log" nicex env WORKLOADS="$w" SIM="$SIM" MESA_ROOT="$SRC/mesa" \
-    MESA_BUILD="$SRC/mesa/build-borg" VKCUBE="$VKCUBE" LIMIT="$CTS_LIMIT" JOBS="$JOBS" \
-    "$r" "$D/out" ${BOUNDS_PARTS:+"$BOUNDS_PARTS"}
+    MESA_BUILD="$SRC/mesa/build-borg" VKCUBE="$VKCUBE" LIBERTY="$GF180_LIB" LIMIT="$CTS_LIMIT" \
+    JOBS="$JOBS" "$r" "$D/out" ${BOUNDS_PARTS:+"$BOUNDS_PARTS"}
   x cp "$D/out/bounds.txt" "$D/bounds.txt"
   versions "$D" "$SIM" "$DRIVER"
 }

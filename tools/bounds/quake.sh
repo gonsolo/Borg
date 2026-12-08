@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Replay one captured vkQuake pass (the paper's workload set, quake/passes/<pass>) on direct_sim
+# Replay one captured vkQuake pass (the workload set's quake/passes/<pass>) on direct_sim
 # with DIRECT_TIMELINE and DIRECT_COUNTS; prints "<same|differs|exit N> <pass>" against end.txt.
 #   quake.sh <outdir> <pass>    env: SIM, PASSES (the capture's passes dir), MEMHASH
 # A replay follows no driver change: BORGC_NO_BLEND needs a capture made with it.
 R="$(cd "$(dirname "$0")/../.." && pwd)"; O=$(realpath -m "$1"); p=$2
 SIM=${SIM:-$R/simulation/direct/direct_sim}
-Q=${PASSES:-/mnt/work/paper-cycles/freeze/workloads/quake}; C=$Q/passes/$p
+Q=${PASSES:?PASSES: the quake directory of the capture}; C=$Q/passes/$p
 MEMHASH=${MEMHASH:-$Q/memhash}
 mkdir -p "$O/tl" "$O/counts" "$O/logs" "$O/scratch"
 W=$(mktemp -d "$O/scratch/$p.XXXX")

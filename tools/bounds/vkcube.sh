@@ -3,7 +3,7 @@
 #   vkcube.sh <outdir> <width> <height>    env: SIM, MESA_BUILD, VKCUBE, BORGC_NO_BLEND
 R="$(cd "$(dirname "$0")/../.." && pwd)"; O=$(realpath -m "$1"); n=vkcube$2x$3
 SIM=${SIM:-$R/simulation/direct/direct_sim}; MESA_BUILD=${MESA_BUILD:-$R/mesa/build-borg}
-VKCUBE=${VKCUBE:-$HOME/work/Borg/Vulkan-Tools/build/cube/vkcube}
+VKCUBE=${VKCUBE:-$R/Vulkan-Tools/build/cube/vkcube}
 mkdir -p "$O/tl" "$O/counts" "$O/logs" "$O/img"
 rm -f "$O/counts/$n.counts"
 libdir() { pkg-config --variable=libdir "$1"; }
