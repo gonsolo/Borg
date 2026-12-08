@@ -17,7 +17,7 @@ for a; do
 done
 [ ${#sel[@]} -gt 0 ] || { sed -n 2,5p "$0"; echo "stages: $STAGES"; exit 2; }
 if [ -z "${DRY:-}" ] && [ -z "${IN_NIX_SHELL:-}" ]; then
-  exec direnv exec "${DEVSHELL:-$HOME/work/Borg}" "$0" "$@"
+  exec direnv exec "${DEVSHELL:-$(cd "$P/../.." && pwd)}" "$0" "$@"
 fi
 # shellcheck source=config.sh
 source "$P/config.sh"
