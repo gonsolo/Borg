@@ -18,6 +18,14 @@
 : "${VKCUBE:=$BORG_REPO/Vulkan-Tools/build/cube/vkcube}"
 : "${GF180_LIB:=$BORG_REPO/asic/wafer.space/gf180mcu/gf180mcuD/libs.ref/\
 gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib}"
+# area-tech: the standard-cell libraries and SRAM macro LEFs of the other technologies.
+: "${TECHS:=ihp asap7 asap7-qn}"
+: "${IHP_PDK:=}"          # ihp-sg13g2 of the IHP open PDK (libs.ref/sg13g2_{stdcell,sram})
+: "${ASAP7_LIBS:=}"       # unpacked asap7sc7p5t RVT TT nldm .lib files (AO INVBUF OA SEQ SIMPLE)
+: "${ASAP7_SRAM_LEF:=}"   # asap7_sram_0p0/generated/LEF
+: "${GF180_SRAM_LEF:=$BORG_REPO/asic/wafer.space/gf180mcu/gf180mcuD/libs.ref/\
+gf180mcu_fd_ip_sram/lef}"
+: "${BOARD_ABLATIONS:=}"  # optional: "<base|ablation> <board cycles per frame>" lines
 # Required for vkQuake replays: the captured passes (passes/<pass>/, frames.txt, memhash).
 : "${QUAKE_CAPTURE:=}"
 : "${ABLATIONS:=$(dirname "${BASH_SOURCE[0]}")/ablations.txt}"

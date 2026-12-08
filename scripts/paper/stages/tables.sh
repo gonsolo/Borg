@@ -26,6 +26,9 @@ stage() {
   if have "$OUT/ablations/DONE"; then
     xl "$D/ablations.md" python3 -I "$P/results.py" "$OUT" "$ABLATIONS" "$D/ablations.csv"
   fi
+  if have "$OUT/area-tech/DONE"; then
+    x cp "$OUT/area-tech/verdicts.txt" "$D/verdicts-tech.txt"
+  fi
   if have "$OUT/cost/DONE"; then
     for f in cost_fit fit predict; do x cp "$OUT/cost/$f.txt" "$D/cost-$f.txt"; done
   fi
