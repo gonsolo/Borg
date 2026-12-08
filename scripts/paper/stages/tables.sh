@@ -32,6 +32,9 @@ stage() {
   if have "$OUT/latency/DONE"; then
     x cp "$OUT/latency/latency.txt" "$D/latency.txt"
   fi
+  if have "$OUT/fpga-seeds/DONE"; then
+    x cp "$OUT/fpga-seeds/fmax.txt" "$D/fpga-seeds.txt"
+  fi
   if have "$OUT/cost/DONE"; then
     for f in cost_fit fit predict; do x cp "$OUT/cost/$f.txt" "$D/cost-$f.txt"; done
   fi

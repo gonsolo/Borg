@@ -10,6 +10,7 @@
 : "${MESA_REPO:=$BORG_REPO/mesa}"
 : "${DEVSHELL:=$BORG_REPO}"
 : "${VIVADO:=vivado}"
+: "${CORE_MHZ:=50}"       # the board's core clock (NexysLinkTop coreMHz)
 # Required for the CTS stages: a VK-GL-CTS build and its source tree (mustpass lists).
 : "${CTS_BUILD:=}"
 : "${CTS_SRC:=}"
