@@ -1,9 +1,15 @@
 # Quad reject before the core
 
-Status: built 12-02 (`QuadReject`, in `BorgTileSequencer`; 22 cycles per pair, overlapping the
-setup transfer on a miss). It skips 99% of the empty quads: CTS cost set 0.952x cycles, vkcube
-256x256 0.970x, 640x480 0.976x; images unchanged; GF180 area +0.204 mm2 (+1.3%), 0.137 of it the
-FMA. `scripts/timeline.py` prints the quads skipped.
+Status: built on a branch 12-02 (`QuadReject`, in `BorgTileSequencer`; 22 cycles per pair,
+overlapping the setup transfer on a miss). It skips 99% of the empty quads: CTS cost set
+0.952x cycles, vkcube 256x256 0.970x, 640x480 0.976x; images unchanged; GF180 area +0.204 mm2
+(+1.3%), 0.137 of it the FMA.
+
+Not merged (12-02): on vkQuake's frames (board shadow, 160x100) the world pass skips 19,774 of
+its 21,851 empty quads but takes only 0.985x the cycles, the post pass 1.021x (the test sits in
+front of the enqueue), the frame 0.988x. The world pass is bound by issue and memory, not by
+slots spent on empty quads, so the 1.3% of area does not pay. The design stays here as a
+measured negative result.
 
 ## Why
 

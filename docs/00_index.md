@@ -110,8 +110,8 @@ depending on your goal:
   simulators, UML, ULX3S, Nexys Video, NiteFury II
 - [Linux on Hutt on the Nexys Video](B15_nexys_linux.md) — Plan: RV64 Linux on the board with Borg,
   no host; phases L1 to L6, frame rate levers
-- [Quad reject before the core](B16_quad_reject.md) — Design: skip 2x2 quads with no covered sample
-  before they take a core slot
+- [Quad reject before the core](B16_quad_reject.md) — Measured, not merged: skipping empty 2x2
+  quads before the core saves 1.2% of a vkQuake frame for 1.3% of area
 - [Vulkan 1.0 Conformance Status](conformance/STATUS.md) — CTS results on the direct simulator per
   group, the `api` result and known limits
 
