@@ -13,6 +13,16 @@ jobs:
         with:
           submodules: recursive
 
+      # Maven Central answers a busy runner with HTTP 429: keep Mill's downloads, as test.yaml.
+      - name: Cache Mill and Coursier downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.cache/mill
+          key: mill-${{ runner.os }}-${{ hashFiles('build.mill', '**/package.mill', 'flake.lock') }}
+          restore-keys: mill-${{ runner.os }}-
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
 
