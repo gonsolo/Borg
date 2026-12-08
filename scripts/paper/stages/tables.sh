@@ -46,11 +46,14 @@ stage() {
   fi
   if have "$OUT/board-quake/frames.txt"; then
     x cp "$OUT/board-quake/frames.txt" "$D/board-quake.txt"
+    xl "$D/board-quake-sync.txt" python3 -I "$P/board_sync.py" "$OUT/board-quake/run.log" \
+      "$QUAKE_SKIP"
   fi
   if have "$OUT/board-cts/DONE"; then
     x python3 -I "$P/tables.py" cts "$OUT/board-cts" "$D/board-cts.csv"
     xl "$D/board-cts-notsupported.txt" python3 -I "$P/notsupported.py" \
       "$OUT"/board-cts/f{0..15}/TestResults-x86_64-*.qpa
+    xl "$D/board-cts-gpuwork.txt" python3 -I "$P/cts_gpuwork.py" "$OUT"/board-cts/f{0..15}/deqp.log
   fi
   [ -n "${DRY:-}" ] || cat "$OUT"/*/versions.txt > "$D/versions-all.txt"
   versions "$D"
