@@ -311,6 +311,48 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
+    utest.test("icache_slots_whose_words_share_lines_all_finish") {
+      // Slots run code 512 words apart, which shares lines: each fill evicts another's words.
+      for (lat <- Seq(0, 30); offs <- Seq(Seq(0, 512), Seq(0, 512, 520, 8), Seq(0, 512, 516, 4),
+          Seq(8, 520, 512, 0), Seq(0, 512, 1024, 1536)))
+      simulate(new BorgCore(config)) { core =>
+        idleInputs(core)
+        resetCore(core)
+        val n = config.maxInstructions
+        val pcs = offs.map(n + 100 + _)
+        val img = Array.fill[BigInt](pcs.max + 50)(BigInt(0))
+        for (p <- pcs; i <- 0 until 40) img(p + i) = Opcodes.ADD(1, 1, 2)
+        core.io.codeBase.poke(CODE_BASE.U)
+        core.io.icacheFlush.poke(true.B); core.clock.step(1); core.io.icacheFlush.poke(false.B)
+        core.clock.step(n + 8)   // past the reset's sweep of the line states
+        for ((p, s) <- pcs.zipWithIndex) {
+          core.io.triggerSlot.poke(s.U); core.io.coreTrigger.pc.poke(p.U)
+          core.io.coreTrigger.valid.poke(true.B); core.clock.step(1)
+        }
+        core.io.coreTrigger.valid.poke(false.B)
+        val g = core.io.gpuMem
+        var words = Seq.empty[BigInt]; var wait = -1; var cycles = 0
+        while (core.io.status.running.peek().litToBoolean && cycles < 8000) {
+          g.ready.poke(false.B); g.rvalid.poke(false.B)
+          if (wait > 0) wait -= 1
+          else if (wait == 0 && words.nonEmpty) {
+            g.data.poke(words.head.U)
+            (if (words.length == 1) g.ready else g.rvalid).poke(true.B)
+            words = words.tail
+            if (words.isEmpty) wait = -1
+          } else if (g.req.peek().litToBoolean) {
+            val a = g.addr.peek().litValue
+            words = (0 until (g.rlen.peek().litValue.toInt max 1))
+              .map(i => img(((a - CODE_BASE) / 4).toInt + i))
+            wait = lat
+          }
+          core.clock.step(1); cycles += 1
+        }
+        println(s"  latency $lat, slots at $offs: $cycles cycles")
+        utest.assert(cycles < 8000)
+      }
+    }
+
     utest.test("store_then_load_round_trips_through_memory") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: SW then LW ---")

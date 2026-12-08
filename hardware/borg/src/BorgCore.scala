@@ -716,11 +716,12 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     })
     squashed := fetchReq && flushNow(fetchSlot)
     fetchReq  := need.asUInt.orR
-    // The slot whose miss was filled reads first: another's miss could evict the line before it.
+    // The slot whose miss was filled reads first, until its word arrives: another's miss could
+    // evict the line before it, and a read squashed after the fill does not count.
     val owner = RegEnable(RegNext(fetchedSlot), fetch.io.missing && !RegNext(fetch.io.missing))
     val first = RegInit(false.B)
     when(fetch.io.missing) { first := true.B }
-      .elsewhen(!need(owner) || fetchReq && fetchSlot === owner) { first := false.B }
+      .elsewhen(!need(owner) || arrived(owner)) { first := false.B }
     fetchSlot := (if (S == 1) 0.U else {
       val order = after(fetchedSlot)
       val next  = PriorityMux(order.map(need(_)) :+ true.B, order :+ fetchedSlot)
