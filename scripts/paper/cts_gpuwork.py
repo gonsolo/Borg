@@ -19,7 +19,7 @@ for path in sys.argv[1:]:
         elif RES.match(line):
             res.setdefault(case, []).append(line.split()[0])
             case = None
-        elif 'borgvk: captured vertex shader (' in line or 'borgvk: uploaded vertex shader (' in line:
+        elif re.search(r'borgvk: (captured|uploaded) vertex shader \(', line):
             draw.add(case)
         elif 'borgvk: compute shader' in line:
             comp.add(case)

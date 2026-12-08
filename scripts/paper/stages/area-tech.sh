@@ -29,7 +29,7 @@ stage() {
     [ "$t" = ihp ] || AREA_UNIT=um2
     [ "$t" != asap7-qn ] || DFFLIBMAP_ARGS="-dont_use DFFHQx4_ASAP7_75t_R"
     [ -n "$LIBS" ] || [ -n "${DRY:-}" ] || die "no liberty files for $t (IHP_PDK, ASAP7_LIBS)"
-    [ -z "${DRY:-}" ] || echo "  # $t: LIBS=$LIBS DFFLIBMAP_ARGS=$DFFLIBMAP_ARGS AREA_UNIT=$AREA_UNIT"
+    [ -z "${DRY:-}" ] || echo "  # $t: LIBS=$LIBS $DFFLIBMAP_ARGS $AREA_UNIT"
     # shellcheck disable=SC2086
     need $LIBS
     if [ -n "${FORCE:-}" ] || [ ! -e "$o/base/area_asic.txt" ]; then
