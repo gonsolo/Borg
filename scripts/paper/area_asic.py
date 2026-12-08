@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Area per unit on GF180 from a hierarchical yosys 'stat -liberty' (area_asic.sh).
+"""Area per unit from a hierarchical yosys 'stat -liberty' (area_asic.sh).
 
-Usage: area_asic.py Borg.stat
+Usage: area_asic.py Borg.stat [um2]   (um2: areas in um^2, for small nodes such as ASAP7)
 Rows follow area_fpga.py; a unit is a module with all its submodules, times its instance count.
 Memory = firtool's memory arrays (NAME_<depth>x<width>), flip-flops here, block RAM on the FPGA.
 """
@@ -67,10 +67,11 @@ def total(mods, name):
     return area, mem
 
 
-def main(path):
+def main(path, k=1e6):
     mods = parse(path)
     borg, borg_mem = total(mods, "Borg")
-    print(f"{'Unit (mm2)':48} {'logic':>7} {'memory':>7} {'total':>7}  area %")
+    unit = 'Unit (mm2)' if k == 1e6 else 'Unit (um2)'
+    print(f"{unit:48} {'logic':>7} {'memory':>7} {'total':>7}  area %")
     used = [0.0, 0.0]
     for row, parts in ROWS:
         a = m = 0.0
@@ -78,14 +79,14 @@ def main(path):
             x, y = (mods[mod[:-1]][0], 0.0) if mod.endswith("/") else total(mods, mod)
             a, m = a + n * x, m + n * y
         used = [used[0] + a, used[1] + m]
-        print(f"{row:48} {(a - m) / 1e6:7.3f} {m / 1e6:7.3f} {a / 1e6:7.3f}"
+        print(f"{row:48} {(a - m) / k:7.3f} {m / k:7.3f} {a / k:7.3f}"
               f"  {100 * a / borg:5.1f}")
     a, m = borg - used[0], borg_mem - used[1]
-    print(f"{'Other (Borg glue)':48} {(a - m) / 1e6:7.3f} {m / 1e6:7.3f} {a / 1e6:7.3f}"
+    print(f"{'Other (Borg glue)':48} {(a - m) / k:7.3f} {m / k:7.3f} {a / k:7.3f}"
           f"  {100 * a / borg:5.1f}")
-    print(f"{'Borg total':48} {(borg - borg_mem) / 1e6:7.3f} {borg_mem / 1e6:7.3f}"
-          f" {borg / 1e6:7.3f}  100.0")
+    print(f"{'Borg total':48} {(borg - borg_mem) / k:7.3f} {borg_mem / k:7.3f}"
+          f" {borg / k:7.3f}  100.0")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], 1.0 if sys.argv[2:] == ['um2'] else 1e6)
