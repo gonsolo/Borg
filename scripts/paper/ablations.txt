@@ -1,4 +1,5 @@
-# One ablation per line; each branch must already be rebased on TAG (run.sh only checks it).
+# One ablation per line. At a freeze each branch is rebased onto the freeze tag (TAG) before the
+# run; the ablations stage only checks that it contains TAG.
 #   name  borg-branch  mesa-ref (- = TAG's mesa)  chisel-tests (comma list or -)  extra-cases (-)
 no-caches       feat/ablation-no-caches-freeze       -  -  -
 no-rast         feat/ablation-no-rast-freeze         -  borg.TileTestTests  -
