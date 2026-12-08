@@ -29,6 +29,9 @@ stage() {
   if have "$OUT/area-tech/DONE"; then
     x cp "$OUT/area-tech/verdicts.txt" "$D/verdicts-tech.txt"
   fi
+  if have "$OUT/latency/DONE"; then
+    x cp "$OUT/latency/latency.txt" "$D/latency.txt"
+  fi
   if have "$OUT/cost/DONE"; then
     for f in cost_fit fit predict; do x cp "$OUT/cost/$f.txt" "$D/cost-$f.txt"; done
   fi

@@ -35,6 +35,7 @@ gf180mcu_fd_ip_sram/lef}"
 : "${QUAKE_SECONDS:=600}"
 : "${QUAKE_SKIP:=60}"
 : "${CTS_LIMIT:=1800}"
+: "${LATENCIES:=2 6 12 24 96}"
 SRC=$OUT/src
 DEQP=$CTS_BUILD/external/vulkancts/modules/vulkan
 export TAG OUT SRC BORG_REPO MESA_REPO VIVADO CTS_BUILD CTS_SRC DEQP VKQUAKE VKCUBE GF180_LIB \

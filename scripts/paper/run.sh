@@ -5,7 +5,7 @@
 # unless FORCE=1. DRY=1 prints the commands. KEEP_GOING=1 runs the next stage after a failure.
 set -euo pipefail
 P=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-STAGES="setup bitstream board-cts board-quake workloads area ablations area-tech cost tables"
+STAGES="setup bitstream board-cts board-quake workloads area ablations area-tech latency cost tables"
 sel=()
 for a; do
   case $a in
