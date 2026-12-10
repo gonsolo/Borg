@@ -257,10 +257,14 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   fetch.io.missOk := slots(fetchedSlot).running && sent && fetch.io.fillOk &&
     !(keep.B && haltIn(fetchedSlot))
 
-  val (regs, opFlags) = Decode(fetchedInstruction, cfg)
+  // Each slot's word is decoded, then picked: issueSlot comes late.
+  private val decoded = handWord.map(Decode(_, cfg))
+  val regs    = VecInit(decoded.map(_._1))(issueSlot)
+  val opFlags = VecInit(decoded.map(_._2))(issueSlot)
+  private val halts = VecInit(handWord.map(_ === 0.U))
+  val halting = halts(issueSlot)
   // A BARRIER with every lane masked is one the workgroup skipped (barriers are in uniform control
   // flow): it steps over, since a resume would restart those lanes unmasked.
-  // Each slot's test first, then the pick: issueSlot comes late.
   val barrierStop = opFlags.barrier && VecInit(exec.io.mask.map(_ =/= 0.U))(issueSlot)
   val next = RvInt(fetchedInstruction)
   val issued = Wire(new StageInfo(cfg.slotBits))
@@ -270,7 +274,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   issued.branch := opFlags.branch
   val canIssue = Wire(Bool())
   val decoding = running && canIssue
-  val issuing = decoding && fetchReady && fetchedInstruction =/= 0.U
+  val issuing = decoding && fetchReady && !halting
   // The lanes resolve r30/r31 a cycle after decode, for the slot that decoded.
   private val idsHere = RegEnable(issueSlot === idsSlot, false.B, decoding)
   val redirecting = Wire(Bool())   // the PC goes to pcAfterThis
@@ -290,14 +294,14 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
   // Each slot's word in hand, checked as if it issued; attach sets unitBusy.
   private val views = (0 until S).map { s =>
     val w = handWord(s)
-    val (r, f) = Decode(w, cfg)
+    val (r, f) = decoded(s)
     val rv = RvInt(w)
     val reads = Seq(rv.readsRs1 -> r.rs1, rv.readsRs2 -> r.rs2, rv.readsRs3 -> r.rs3)
     // A source waits until its writer is in write-back; the lane's bypass gives it that word.
     val hazard = mine(s)(2 to cfg.cBusyLoad)(i => i.writes && i.rd =/= 0.U &&
       reads.map { case (used, rs) => used && rs === i.rd }.reduce(_ || _))
     // A halt, BARRIER or ZTEST waits until its slot's instructions before it are out of the stages.
-    val stops = w === 0.U || f.barrier || f.ztest
+    val stops = halts(s) || f.barrier || f.ztest
     // attach adds the waits on the slot's units in flight
     val unitWait = WireDefault((stops || f.rast || f.csrw) && pending(s) =/= 0.U)
     SlotView(f, hazard, mine(s)(redirect to cfg.cBusyLoad)(_.branch), unitWait,
@@ -494,7 +498,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
     stages := Cat(issuing && !opFlags.barrier, stages(cfg.cBusyLoad - 1, 1))
     slots.zip(newPC).foreach { case (q, n) => q.pc := n }
     when(decoding && fetchReady) {
-      when(fetchedInstruction === 0.U) {
+      when(halting) {
         running        := false.B
         slot.atBarrier := false.B
       }.elsewhen(barrierStop) {
@@ -595,7 +599,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
       // In a render, the fragment constant window is the draw context's page, whatever page the
       // triangle is in. Each slot's address, then the pick: issueSlot comes late.
       VecInit((0 until S).map { q =>
-        val (st, rs1) = (slots(q), Decode(handWord(q), cfg)._1.rs1(4, 0))
+        val (st, rs1) = (slots(q), decoded(q)._1.rs1(4, 0))
         val window = st.fragment && io.render && rs1 >= BorgSetupRom.Record.FsConstFirst.U
         Cat(Mux(st.byRasterizer, Mux(window, st.ctx, st.page), io.control.uniformWritePage), rs1)
       })(issueSlot)
@@ -679,7 +683,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
                     true.B, order ++ order ++ order :+ Mux(idle, 0.U, lastSlot))
     })
     val used = decoding && fetchReady
-    val stops = used && (fetchedInstruction === 0.U || barrierStop)
+    val stops = used && (halting || barrierStop)
     when(used) { lastSlot := issueSlot }
     val imemChange = fetch.io.load.valid || io.icacheFlush
     val flushNow = WireDefault(VecInit(Seq.fill(S)(false.B)))
