@@ -1,9 +1,26 @@
 # Generative AI policy compliance
 
-Borg follows NLnet's [Generative AI policy](https://nlnet.nl/foundation/policies/generativeAI)
-(v1.1, 2026-01-25). This page is how we do it.
+Since 2026-12-10 (tag `genai-2.0-start`) Borg follows NLnet's
+[Generative AI policy 2.0](https://nlnet.nl/foundation/policies/generativeAI/2.0), voluntarily.
+Before that it followed
+[version 1.1](https://nlnet.nl/foundation/policies/generativeAI) (2026-01-25).
 
-## Rules for contributors
+## Since 2.0: generative AI is read-only
+
+This covers this repository and `src/borg` in the Mesa fork.
+
+- **AI may** read, explain and review code, find and diagnose bugs, run tests, simulations, the
+  board and the CTS, and report what it found.
+- **AI may not** write or edit code, tests, scripts, documentation or commit messages, or decide
+  what to work on.
+- Commits declare `AI-Assisted: none`, or `AI-Assisted: none (debugging/testing only)` when AI
+  helped find or diagnose a bug or ran the tests.
+
+## Before 2.0 (v1.1)
+
+Commits up to the tag keep their trailers and were made under these rules.
+
+### Rules for contributors
 
 1. **Every commit on `main` declares its AI use** in a trailer:
    `AI-Assisted: <model and version>` or `AI-Assisted: none`.

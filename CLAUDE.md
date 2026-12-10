@@ -3,6 +3,13 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this
 repository.
 
+## Generative AI is read-only (since 2026-12-10)
+
+In this repository and `mesa/src/borg`, do not write or edit code, tests, scripts, docs or commit
+messages, do not commit, and do not suggest what to work on next. Read, explain, review, find bugs,
+run tests, simulations, the board and the CTS, and report; throwaway scripts outside the repository
+to run them are fine. See `docs/ai_policy.md`.
+
 ## What this repo is
 
 Borg is an open-source GPU: a small RISC-V CPU driving the **Borg shader processor** (FP32 by
