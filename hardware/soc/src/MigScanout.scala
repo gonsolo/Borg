@@ -185,8 +185,9 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
     when(tick && h === (mode.hTotal - 1).U) { cOn := nOn; cSy := nSy }
     // The source pixel of the next position.
     val sx = RegInit(0.U(10.W)); val cx = RegInit(0.U(4.W))
+    val atX0 = RegNext(hn === x0, false.B)   // early too: h holds between ticks
     when(tick) {
-      when(hn === x0) { sx := 0.U; cx := 0.U }
+      when(atX0) { sx := 0.U; cx := 0.U }
         .elsewhen(cx === ps - 1.U) { sx := sx + 1.U; cx := 0.U }
         .otherwise { cx := cx + 1.U }
     }
