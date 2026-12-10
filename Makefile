@@ -212,9 +212,6 @@ test-chisel-core: rdl
 test-all:
 	@MILL_JOBS=$(MILL_JOBS) python3 scripts/test_runner.py
 
-review:
-	./scripts/review_commits.py $(RANGE)
-
 build-vkcube: Vulkan-Tools/build/cube/vkcube
 
 Vulkan-Tools/build/cube/vkcube:

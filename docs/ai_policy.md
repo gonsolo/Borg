@@ -13,8 +13,6 @@ This covers this repository and `src/borg` in the Mesa fork.
   board and the CTS, and report what it found.
 - **AI may not** write or edit code, tests, scripts, documentation or commit messages, or decide
   what to work on.
-- Commits declare `AI-Assisted: none`, or `AI-Assisted: none (debugging/testing only)` when AI
-  helped find or diagnose a bug or ran the tests.
 
 ## Before 2.0 (v1.1)
 
@@ -46,7 +44,7 @@ Commits up to the tag keep their trailers and were made under these rules.
    never pushed (the pre-push hook refuses), and exempt from the trailers.
    Only a reviewed, squashed commit reaches `main`.
    `feat/*` branches are likewise exempt from the trailer check at commit time;
-   `scripts/review_commits.py` adds `Reviewed-by` before anything goes to `main`.
+   `scripts/review_commits.py` added `Reviewed-by` before anything went to `main`.
 4. **Full session logs are private but retained**, in the separate private repo
    `~/work/Borg-provenance`. A `post-commit` hook archives them on every commit
    (`scripts/archive_ai_sessions.sh`); each archive commit is titled with the
@@ -58,14 +56,6 @@ Commits up to the tag keep their trailers and were made under these rules.
    especially anything resembling upstream sources (Mesa, firmware, vendor code).
 6. Deterministic generation (Chisel to Verilog, PeakRDL, borgc) is not GenAI
    and needs no declaration.
-
-## Enforcement
-
-- `scripts/install_hooks.sh` (once per clone) enables the `commit-msg` and
-  `pre-push` hooks (`git commit -t .gitmessage` gives a message template).
-- `.github/workflows/ai-policy.yaml` runs the same `scripts/check_ai_policy.py`
-  on every push to `main` and every pull request, plus the README check.
-- The README must keep its "Generative AI use" section.
 
 ## Full session records
 
