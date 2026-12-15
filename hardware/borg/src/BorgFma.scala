@@ -23,7 +23,7 @@ class BorgFmaIO(val cfg: BorgConfig) extends Bundle {
   val out    = Output(UInt(cfg.totalBits.W))   // registered, cfg.fmaStages cycles late
 }
 
-class BorgFma(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgFma(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgFmaIO(cfg))
   // Its own registered reset (as Borg.resetCopy): the shared one reached every FMA register.
   private val rst = RegNext(reset.asBool, true.B)

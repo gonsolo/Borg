@@ -85,16 +85,16 @@ case class BorgConfig(
 
 object BorgConfig {
   // What Vulkan 1.0 needs: the simulators, and the base of every other config.
-  val Default = BorgConfig()
+  val Nexys = BorgConfig()
 
   // The ULX3S: what unmodified cube.c uses, since the full set does not fit the ECP5-85K.
   // 1024 bin tiles cover its 128x128 framebuffer.
-  val Cube = Default.copy(maxBinTiles = 1024, samples = 1, hasBlend = false,
+  val Cube = Nexys.copy(maxBinTiles = 1024, samples = 1, hasBlend = false,
                           hasStencil = false, hasCompute = false, hasDepthFlush = false,
                           fmaStages = 3)
 
-  // The ASIC (BorgOnlyTop, QspiSocTop too): Default sized down; cube.frag is 59 words.
-  val Wafer = Default.copy(
+  // The ASIC (BorgOnlyTop, QspiSocTop too): Nexys sized down; cube.frag is 59 words.
+  val Wafer = Nexys.copy(
     coordWidth       = 7,
     maxBinTiles      = 16,
     maxInstructions  = 64,
@@ -106,5 +106,5 @@ object BorgConfig {
   )
 
   // Unit tests: the tile dirty bits dominate elaboration time.
-  val Test = Default.copy(maxBinTiles = 64)
+  val Test = Nexys.copy(maxBinTiles = 64)
 }

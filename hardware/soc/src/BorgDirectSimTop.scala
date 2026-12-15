@@ -7,7 +7,7 @@ import chisel3._
 import borg.{Borg, BorgConfig, GpuMemIO}
 
 /** Borg alone, for the direct simulator (`simulation/direct`): the C++ harness drives `mmio`
-  * and answers `gpuMem` from a flat byte array. Config `Default`, as in the SoC sims, so the
+  * and answers `gpuMem` from a flat byte array. Config `Nexys`, as in the SoC sims, so the
   * goldens stay comparable. Emit FIRRTL: `mill hardware.soc.runMain soc.BorgDirectSimMain`
   */
 class BorgDirectSimTop(cfg: BorgConfig) extends RawModule {

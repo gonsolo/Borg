@@ -5,7 +5,7 @@ package asic.wafer
 import borg.{Borg, BorgConfig}
 import soc.Emit
 
-/** Borg alone at [[BorgConfig.Default]] (the FPGA and direct_sim configuration)
+/** Borg alone at [[BorgConfig.Nexys]] (the FPGA and direct_sim configuration)
   * into the directory args(0), for the GF180 area flow
   * (scripts/paper/area_asic.sh).
   */
@@ -13,5 +13,5 @@ object BorgDefaultAreaMain extends App {
   val targetDir = args(0)
   Emit.cleanTargetDir(targetDir)
   val allFiles = collection.mutable.Set[String]()
-  Emit.emitAndCollect(new Borg(BorgConfig.Default), targetDir, allFiles)
+  Emit.emitAndCollect(new Borg(BorgConfig.Nexys), targetDir, allFiles)
 }

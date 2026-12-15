@@ -75,7 +75,7 @@ class BorgComputeSequencerIO(val cfg: BorgConfig) extends Bundle {
   * workgroups are independent: then the next one starts once its last quad is handed out, its
   * WorkgroupID in the next uniform page.
   */
-class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgComputeSequencerIO(cfg))
   private val N = cfg.fragLanes
   private val S = cfg.quadSlots

@@ -21,7 +21,7 @@ class NexysLinuxTop extends RawModule with NexysBoard with MinimalSoCLogic {
 
   def CLOCK_MHZ = 25
   override def xlen: Int = 64
-  override def borgCfg: Option[BorgConfig] = Some(BorgConfig.Default)
+  override def borgCfg: Option[BorgConfig] = Some(BorgConfig.Nexys)
   // The DDR3, at RISC-V's usual RAM base; Borg's addresses land on the same bytes.
   override def ramBase: BigInt  = BigInt("80000000", 16)
   override def ramBytes: BigInt = BigInt("20000000", 16)

@@ -50,5 +50,5 @@ class BorgLinkSimTop(cfg: BorgConfig) extends RawModule {
 
 /** Emit FIRRTL for [[BorgLinkSimTop]] (arcilator input). */
 object BorgLinkSimMain extends App {
-  Emit.emitFIRRTL(new BorgLinkSimTop(BorgConfig.Default), "out/hardware/borg/firrtl_link")
+  Emit.emitFIRRTL(new BorgLinkSimTop(BorgConfig.Nexys), "out/hardware/borg/firrtl_link")
 }

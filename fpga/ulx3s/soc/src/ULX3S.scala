@@ -29,7 +29,7 @@ class ulx3s_top(val CLOCK_MHZ: Int,
   // BORG_ULX_CFG: cube (default), stencil (the blend and stencil scenes) or
   // full, which does not fit the ECP5-85K.
   override def BORG_CFG: BorgConfig = sys.env.getOrElse("BORG_ULX_CFG", "cube") match {
-    case "full"    => BorgConfig.Default
+    case "full"    => BorgConfig.Nexys
     case "cube"    => BorgConfig.Cube
     case "stencil" => BorgConfig.Cube.copy(hasBlend = true, hasStencil = true)
     case other     => throw new IllegalArgumentException(s"BORG_ULX_CFG=$other")

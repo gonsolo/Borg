@@ -26,7 +26,7 @@ class BorgDMAIO(val cfg: BorgConfig) extends Bundle {
 
 /** Bulk DRAM to IMEM or uniform DMA. `desc` is not latched: it must stay
   * stable from start until busy drops. */
-class BorgDMA(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgDMA(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgDMAIO(cfg))
 
   val sIdle :: sRead :: Nil = Enum(2)

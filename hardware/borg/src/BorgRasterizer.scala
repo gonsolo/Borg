@@ -95,7 +95,7 @@ class BorgRasterizerIO(val cfg: BorgConfig) extends Bundle {
   val bankBusy = Output(Vec(2, Bool()))
 }
 
-class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgRasterizer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgRasterizerIO(cfg))
 
   val iterator   = Module(new BorgIterator(cfg))

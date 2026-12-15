@@ -164,7 +164,7 @@ case class SlotView(flags: FpuOpFlags, hazard: Bool, behindBranch: Bool, unitWai
   * at cHoldC, valid at cOperands, the FMA until 2, write-back at 1. The next instruction issues
   * every cycle unless it reads a register an instruction in flight writes (the lanes bypass the one
   * in write-back), follows a branch, or waits for a unit. */
-class BorgCore(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgCoreIO(cfg))
   private val config = cfg.fp
   private val allLanes = ((1 << cfg.fragLanes) - 1).U(cfg.fragLanes.W)

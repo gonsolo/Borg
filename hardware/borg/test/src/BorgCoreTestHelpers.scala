@@ -9,7 +9,7 @@ import utest._
 
 object BorgCoreTestHelpers {
 
-  val config = BorgConfig.Default
+  val config = BorgConfig.Nexys
 
   def floatToFp16Bits(f: Float): BigInt = {
     val bits = java.lang.Float.floatToRawIntBits(f)
@@ -50,7 +50,7 @@ object BorgCoreTestHelpers {
     * cfg.totalBits wide, so at FP32 a 16-bit FP16 pattern is simply a
     * different (tiny, denormal) number -- not a narrower version of the same
     * one. These tests fed FP16 patterns and compared decoded FP16, which is
-    * why ~24 of them failed the moment BorgConfig.Default became FP32.
+    * why ~24 of them failed the moment BorgConfig.Nexys became FP32.
     *
     * The FP16 primitives above are kept and still used directly by
     * FrcpPrecisionTests, whose subject really is the FP16 rcpLut.
@@ -306,7 +306,7 @@ object BorgCoreTestHelpers {
 
     // =========================================================================
 
-    val SIMT = BorgConfig.Default
+    val SIMT = BorgConfig.Nexys
 
     /** Give each lane of the quad its own pixel coordinate. */
 

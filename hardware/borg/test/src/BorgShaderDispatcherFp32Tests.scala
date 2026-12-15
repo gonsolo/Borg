@@ -36,7 +36,7 @@ import utest._
 object BorgShaderDispatcherFp32Tests extends TestSuite {
   import BorgShaderDispatcherTestHelpers._
 
-  private val FP32_BASE = BorgConfig.Default.copy(samples = 1)
+  private val FP32_BASE = BorgConfig.Nexys.copy(samples = 1)
 
   private def fp32Bits(f: Float): Long =
     java.lang.Float.floatToRawIntBits(f).toLong & 0xffffffffL

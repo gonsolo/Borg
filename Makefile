@@ -18,6 +18,7 @@ help:
 	@echo -e "  no-generated-check:\t\tFail if a generated file is tracked."
 	@echo -e "  rdl:\t\t\t\tGenerate the register block, borg_isa.h, \
 	borg_tex_format.h and borg_layout.h."
+	@echo -e "  compile-hardware:\t\tCompile the hardware."
 	@echo -e "  generate_verilog:\t\tGenerate Verilog from Chisel source."
 	@echo -e "  test-chisel-borg:\t\tRun Borg tests (Chisel)."
 	@echo -e "  test-chisel-core:\t\tRun Hutt CPU tests (Chisel)."
@@ -187,6 +188,9 @@ test-borgvk: mesa/build-borg/build.ninja mesa/build-borg-test/build.ninja
 	ninja -C mesa/build-borg
 	meson test -C mesa/build-borg-test --suite borg
 
+compile-hardware: rdl
+	$(MILL) __.compile
+
 test-chisel-borg:
 	$(MILL) hardware.borg.test
 
@@ -304,7 +308,8 @@ linux:
 flash-linux:
 	$(MAKE) -C software flash-linux
 
-.PHONY: all generate_verilog generate_verilog_ulx3s generate_verilog_ulx3s_loopback \
+.PHONY: all compile-hardware \
+	generate_verilog generate_verilog_ulx3s generate_verilog_ulx3s_loopback \
 	generate_verilog_ulx3s_external generate_verilog_ulx3s_padloop generate_verilog_wafer \
 	generate_verilog_wafer_1x1 librelane lint-wafer help lint test-all review clean rdl \
 	isa-copy-check no-generated-check \

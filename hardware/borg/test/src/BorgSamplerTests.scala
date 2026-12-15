@@ -662,10 +662,10 @@ object BorgSamplerTests extends TestSuite {
         val near = Seq(0.01f, 0.99f); val mid = 0.5f
         for (face <- 0 until 6) {
           // Every edge and the four corners of the face.
-          val lanes = Seq(Lane(near(0), mid, face), Lane(near(1), mid, face),
-                          Lane(mid, near(0), face), Lane(mid, near(1), face))
+          val lanes = Seq(Lane(near(0), mid, face.toFloat), Lane(near(1), mid, face.toFloat),
+                          Lane(mid, near(0), face.toFloat), Lane(mid, near(1), face.toFloat))
           sample(d, s"cube face $face edges", cube, s, LodExplicit.toLong << 21, lanes, seed = 40)
-          val corners = for (u <- near; v <- near) yield Lane(u, v, face)
+          val corners = for (u <- near; v <- near) yield Lane(u, v, face.toFloat)
           sample(d, s"cube face $face corners", cube, s, LodExplicit.toLong << 21,
                  corners, seed = 40)
           // textureGather returns the corner texel itself: the average too.

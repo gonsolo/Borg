@@ -25,7 +25,7 @@ object BorgSequencerTests extends TestSuite {
   /** The config this suite builds its DUT with. The float helpers below
     * follow it rather than hardcoding a format, so these tests keep meaning
     * the same thing when the default changes -- which is exactly what broke
-    * them when BorgConfig.Default moved to FP32: uniforms and GPRs are
+    * them when BorgConfig.Nexys moved to FP32: uniforms and GPRs are
     * `cfg.totalBits` wide, and BorgDMA stages
     * `io.gpuMem.data(cfg.totalBits - 1, 0)` out of each DRAM word, so a
     * 16-bit pattern written into DRAM and a 16-bit mask on readback were

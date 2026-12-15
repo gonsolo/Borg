@@ -14,7 +14,7 @@ object QspiSocMain extends App {
   Emit.cleanTargetDir(targetDir)
   val allFiles = collection.mutable.Set[String]()
 
-  // Same config, or the Default would overwrite BorgBinner.sv with the wrong size. The SoC goes
+  // Same config, or the Nexys would overwrite BorgBinner.sv with the wrong size. The SoC goes
   // last: its files win where the two name a memory differently (Hutt's mem_16x32).
   Emit.emitAndCollect(new Peripherals(clockMhz, BorgConfig.Wafer), targetDir, allFiles)
   Emit.emitAndCollect(new QspiSocTop(clockMhz), targetDir, allFiles)

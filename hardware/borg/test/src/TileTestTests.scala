@@ -95,7 +95,7 @@ object TileTestTests extends TestSuite {
 
   val tests = Tests {
     utest.test("edges_through_pixel_centres_samples_and_the_tile_corner") {
-      simulate(new RasterUnit(BorgConfig.Default)) { dut =>
+      simulate(new RasterUnit(BorgConfig.Nexys)) { dut =>
         idle(dut)
         for (msaa <- Seq(false, true); (ox, oy) <- Seq((0, 0), (96, 100), (16380, 16380));
              off <- Seq(-0.125f, 0f, 0.125f, 0.375f, 0.5f, 0.625f, 3.375f, 3.5f, 3.625f, 3.875f,
@@ -122,7 +122,7 @@ object TileTestTests extends TestSuite {
     }
 
     utest.test("random_triangles_slivers_and_corners_behind_the_eye") {
-      simulate(new RasterUnit(BorgConfig.Default)) { dut =>
+      simulate(new RasterUnit(BorgConfig.Nexys)) { dut =>
         idle(dut)
         val rnd = new scala.util.Random(17)
         var (tiles, rejected) = (0, 0)

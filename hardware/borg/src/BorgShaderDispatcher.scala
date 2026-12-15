@@ -119,7 +119,7 @@ class SampleMaskConfig(val samples: Int) extends Bundle {
   * returns to sFrag ([[FragmentOps]]). Each quad slot has a phase; the tile states (sDst*, sZ*,
   * sTileWrite) are one engine that one slot holds at a time, and a slot waiting for it is in sDstQ
   * or sZQ; one waiting for the core's trigger port is in sFragGo. */
-class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgShaderDispatcherIO(cfg))
   private val N = cfg.fragLanes
   private val S = cfg.quadSlots

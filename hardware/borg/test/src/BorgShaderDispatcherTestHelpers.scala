@@ -12,7 +12,7 @@ object BorgShaderDispatcherTestHelpers {
   val config = FloatConfig.FP32
 
   /** The datapath every test in this file is written against: single
-    * sample, no optional tile-path hardware. Was spelled `BorgConfig.Default`
+    * sample, no optional tile-path hardware. Was spelled `BorgConfig.Nexys`
     * at each call site, which is how 13 basic dispatcher tests silently
     * became FP32 + 4x MSAA when the default moved on 2026-09-15 -- MSAA
     * changes the coverage/tile-write semantics these tests assert on, so
@@ -25,7 +25,7 @@ object BorgShaderDispatcherTestHelpers {
     * and BLEND/STENCIL/MSAA_BLEND below would stop isolating what they name
     * since BASE would already carry them. Named once, here.
     */
-  val BASE = BorgConfig.Default.copy(
+  val BASE = BorgConfig.Nexys.copy(
     samples = 1,
     hasBlend = false, hasStencil = false,
     quadSlots = 1)   // one quad's phases; several slots are the system tests'

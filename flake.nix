@@ -22,6 +22,17 @@
             pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["click"];
           });
         })
+        # mill-version 1.4.1 in build.mill; nixos-26.11 has 1.3.1.
+        (_: prev: {
+          mill = prev.mill.overrideAttrs (finalAttrs: old: {
+            version = "1.4.1";
+            src = prev.fetchurl {
+              url = "https://repo1.maven.org/maven2/com/lihaoyi/mill-dist-native-linux-amd64/"
+                + "${finalAttrs.version}/mill-dist-native-linux-amd64-${finalAttrs.version}.exe";
+              hash = "sha256-Kya1PhMeFIPhbie3e5riZxlT0r2vc2WnDCbCcmmSbW4=";
+            };
+          });
+        })
       ];
       config = {};
     };

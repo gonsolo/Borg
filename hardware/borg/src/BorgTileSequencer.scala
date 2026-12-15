@@ -58,7 +58,7 @@ class BorgTileSequencerIO(val cfg: BorgConfig) extends Bundle {
   val ctxCtl = Output(new DrawContextIO(cfg))
 }
 
-class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgTileSequencerIO(cfg))
 
   val nStates = 23

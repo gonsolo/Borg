@@ -39,7 +39,7 @@ class BorgIteratorIO(val cfg: BorgConfig) extends Bundle {
   val tileOrigin = Output(new Coord(cfg.coordWidth))
 }
 
-class BorgIterator(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgIterator(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgIteratorIO(cfg))
 
   private val qdim = 2                                  // quad edge (pixels)

@@ -82,7 +82,7 @@ class PeripheralsIO(
 /** Routes the CPU MMIO bus to GPIO, UART or Borg, one request in flight. */
 class Peripherals(
     val CLOCK_MHZ: Int,
-    val borgCfg: BorgConfig = BorgConfig.Default,
+    val borgCfg: BorgConfig = BorgConfig.Nexys,
     val borgMode: BorgMode = BorgDirect,
     val linkParams: LinkParams = LinkParams()
 ) extends Module {

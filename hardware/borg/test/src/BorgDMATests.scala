@@ -47,7 +47,7 @@ object BorgDMATests extends TestSuite {
     * bursts or without: the words snooped in order and the requests' (address, rlen). */
   def burstDma(bursts: Boolean): (Seq[BigInt], Seq[(BigInt, Int)]) = {
     var words = Seq.empty[BigInt]; var reqs = Seq.empty[(BigInt, Int)]
-    simulate(new BorgDMA(BorgConfig.Default)) { dma =>
+    simulate(new BorgDMA(BorgConfig.Nexys)) { dma =>
       val g = dma.io.gpuMem
       dma.reset.poke(true.B); dma.clock.step(1); dma.reset.poke(false.B)
       g.ready.poke(false.B); g.rvalid.poke(false.B); dma.io.uniformWritePage.poke(0.U)
@@ -87,7 +87,7 @@ object BorgDMATests extends TestSuite {
     }
 
     utest.test("uniform_dma_carries_full_32_bits_at_fp32") {
-      simulate(new BorgDMA(BorgConfig.Default)) { dma => // Default is FP32
+      simulate(new BorgDMA(BorgConfig.Nexys)) { dma => // Default is FP32
         // both halves set -- a 16-bit truncation would lose 0x89AB
         val word = BigInt("89ABCDEF", 16)
         val (en, data) = driveUniformDma(dma, word)

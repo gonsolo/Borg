@@ -93,7 +93,7 @@ object BorgCoreTestsC extends TestSuite {
     }
 
     utest.test("helper_lane_stores_are_suppressed_loads_and_spill_stores_are_not") {
-      simulate(new BorgCore(BorgConfig.Default)) { core =>
+      simulate(new BorgCore(BorgConfig.Nexys)) { core =>
         println("\n--- BorgCore: helper lanes ---")
         idleInputs(core)
         resetCore(core)

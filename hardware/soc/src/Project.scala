@@ -56,7 +56,7 @@ private[soc] object SoCDecode {
   * registers and the user peripheral region. */
 trait SoCLogic { self: RawModule =>
   def CLOCK_MHZ: Int
-  def BORG_CFG: BorgConfig = BorgConfig.Default
+  def BORG_CFG: BorgConfig = BorgConfig.Nexys
   def xlen: Int = 32   // override with def, not val
   def pipelinedCsrRead: Boolean = true
   def hasSupervisorMode: Boolean = true

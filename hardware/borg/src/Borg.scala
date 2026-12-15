@@ -41,7 +41,7 @@ class BorgIO(val cfg: BorgConfig) extends Bundle with BorgMmioIf {
 /** The Borg shader processor: wires the core, rasterizer, tile buffer, flusher, loader, DMA,
   * sequencer, binner and the RDL register block. hardware/rdl/borg.rdl is the address map.
   */
-class Borg(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgIO(cfg))
   val trace = IO(Output(new BorgTraceIO))
   dontTouch(io)

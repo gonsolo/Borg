@@ -70,7 +70,7 @@ object BorgLane {
   * FMA, the integer ALU, FRCP/FRSQ and write-back. Decode, issue and the units are shared, in
   * [[BorgCore]]; the units read the lane's operands
   * (recARaw..recCRaw) and write through memWrite. */
-class BorgLane(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgLane(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgLaneIO(cfg))
 
   private val config = cfg.fp

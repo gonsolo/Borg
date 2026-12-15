@@ -21,7 +21,7 @@ class NexysLinkTop extends RawModule with NexysBoard {
   rx.deqClock := clkGen.io.clkCore; rx.deqReset := borgReset
   tx.enqClock := clkGen.io.clkCore; tx.enqReset := borgReset
   withClockAndReset(clkGen.io.clkCore, borgReset) {
-    val b    = Module(new Borg(BorgConfig.Default))
+    val b    = Module(new Borg(BorgConfig.Nexys))
     val link = Module(new HostLink(11))
     val arb  = Module(new GpuMemArbiter(2))
     val split = Module(new HuttBusSplit(11, 10))

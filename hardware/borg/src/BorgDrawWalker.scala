@@ -91,7 +91,7 @@ class BorgDrawWalkerIO(val cfg: BorgConfig) extends Bundle {
   * The vertex shader and the setup ROM write the rest of the record themselves (SOUT).
   * The triangle index counts every primitive, culled or not, so record t is primitive t.
   */
-class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgDrawWalkerIO(cfg))
 
   private val (sIdle :: sLoadVS :: sLoadConst :: sWaitDMA :: sAssemble :: sFetchIdx :: sIdxDone ::

@@ -37,7 +37,7 @@ object BorgTilePathElabTests extends TestSuite {
   private def elaborate(cfg: BorgConfig): String =
     circt.stage.ChiselStage.emitSystemVerilog(new Borg(cfg))
 
-  // BorgConfig.Default turns hasDepthFlush on (it is part of the Vulkan
+  // BorgConfig.Nexys turns hasDepthFlush on (it is part of the Vulkan
   // feature set every target ships), so "nothing optional" has to be spelled
   // out: these tests are about the knobs themselves, not the shipped set.
   private val Bare = BorgConfig.Test.copy(

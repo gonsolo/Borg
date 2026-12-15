@@ -165,7 +165,7 @@ class BorgSequencerIO(val cfg: BorgConfig) extends Bundle {
   * [[BorgTileSequencer]] renders and flushes every tile. Pass 2 reads only what Pass 1 wrote to
   * memory; this wrapper sequences them, walks render lists and shares their DMA and uniform ports.
   */
-class BorgSequencer(val cfg: BorgConfig = BorgConfig.Default) extends Module {
+class BorgSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val io = IO(new BorgSequencerIO(cfg))
 
   private val p2 = Module(new BorgTileSequencer(cfg))
