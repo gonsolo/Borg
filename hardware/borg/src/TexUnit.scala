@@ -24,7 +24,8 @@ class TexUnit(cfg: BorgConfig) extends Module {
 
   // Samplers, each a share of the quad's lanes; all take the LOD from all four.
   private val K = 1
-  private val samplers = Seq.fill(K)(Module(new BorgSampler(cfg)))
+  private val samplers = Seq.fill(K)(
+    if (cfg.miniSampler) Module(new MiniSampler(cfg)) else Module(new BorgSampler(cfg)))
   private def owner(i: Int): Int = i * K / N
   samplers.foreach(_.io.invalidate := io.descWritten)
   io.prof := samplers.head.io.prof

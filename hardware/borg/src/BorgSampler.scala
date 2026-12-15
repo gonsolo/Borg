@@ -139,7 +139,7 @@ private[borg] object CubeEdges {
   }
 }
 
-class BorgSampler(val cfg: BorgConfig) extends Module {
+class BorgSampler(val cfg: BorgConfig) extends Module with SamplerUnit {
   import SamplerCtl._
   val io = IO(new BorgSamplerIO(cfg))
   private val N = cfg.fragLanes

@@ -28,6 +28,7 @@ package borg
   * @param hasMemCaches         The load and varying caches; without, every access goes to memory.
   * @param hasCopyEngine        The copy engine (docs/B16_copy_engine.md).
   * @param hasCommandProcessor  The command ring (docs/B17_command_processor.md).
+  * @param miniSampler          [[MiniSampler]] in place of [[BorgSampler]]: enough for cube.c.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -50,7 +51,8 @@ case class BorgConfig(
     hasRasterUnit: Boolean = true,
     hasMemCaches: Boolean = true,
     hasCopyEngine: Boolean = true,
-    hasCommandProcessor: Boolean = true
+    hasCommandProcessor: Boolean = true,
+    miniSampler: Boolean = false
 ) {
   require(fmaStages == 3 || fmaStages == 4, s"fmaStages must be 3 or 4, got $fmaStages")
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
