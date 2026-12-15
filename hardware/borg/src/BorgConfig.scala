@@ -6,25 +6,28 @@ package borg
 /** Build-time configuration for the Borg GPU: sizes, plus the features the
   * 1x1 slot leaves out to fit.
   *
-  * @param coordWidth      Pixel coordinate bits: framebuffer up to 2^coordWidth.
-  * @param maxBinTiles     4x4-pixel tiles the binner tracks: 1024 = 128x128, 4096 = 256x256.
-  * @param maxInstructions Shader I-cache words; programs run from memory through it.
-  * @param maxUniforms     Uniform words, 32 per page; pass 2's setup cache keeps a triangle per
-  *                        page.
-  * @param samples         1 or 4 (Vulkan requires 4x MSAA).
-  * @param hasDepthFlush   Tile depth written to memory: the only way a depth image exists.
-  * @param hasBlend        Colour blending, RAW formats and the tile's extension plane.
-  * @param hasStencil      Stencil plane and test.
-  * @param hasCompute      Compute dispatch and its invocation IDs in r30/r31.
-  * @param quadSlots       Quads the core keeps in flight (docs/B9_pipeline.md, step 2).
-  * @param drawContexts    Draw states quads may carry in pass 2, each with its constants in a
-  *                        uniform page (docs/07_tbr.md), so at most one per page.
-  * @param fattrCacheLog2  FATTR's varying cache, 2^n components.
-  * @param loadCacheLog2   The load cache, 2^n lines of 4 words.
-  * @param texCacheLog2    The sampler's texel cache, 2^n lines of 4 words in two ways.
-  * @param fmaStages       The FMA's pipeline stages, 3 or 4 (docs/B9_pipeline.md).
-  * @param hasRasterUnit   RAST in hardware; without it the draw raster program computes the
-  *                        planes on the core and the tile test has an FMA of its own.
+  * @param coordWidth           Pixel coordinate bits: framebuffer up to 2^coordWidth.
+  * @param maxBinTiles          4x4-pixel tiles the binner tracks: 1024 = 128x128, 4096 = 256x256.
+  * @param maxInstructions      Shader I-cache words; programs run from memory through it.
+  * @param maxUniforms          Uniform words, 32 per page; pass 2's setup cache keeps a triangle
+  *                             per page.
+  * @param samples              1 or 4 (Vulkan requires 4x MSAA).
+  * @param hasDepthFlush        Tile depth written to memory: the only way a depth image exists.
+  * @param hasBlend             Colour blending, RAW formats and the tile's extension plane.
+  * @param hasStencil           Stencil plane and test.
+  * @param hasCompute           Compute dispatch and its invocation IDs in r30/r31.
+  * @param quadSlots            Quads the core keeps in flight (docs/B9_pipeline.md, step 2).
+  * @param drawContexts         Draw states quads may carry in pass 2, each with its constants in a
+  *                             uniform page (docs/07_tbr.md), so at most one per page.
+  * @param fattrCacheLog2       FATTR's varying cache, 2^n components.
+  * @param loadCacheLog2        The load cache, 2^n lines of 4 words.
+  * @param texCacheLog2         The sampler's texel cache, 2^n lines of 4 words in two ways.
+  * @param fmaStages            The FMA's pipeline stages, 3 or 4 (docs/B9_pipeline.md).
+  * @param hasRasterUnit        RAST in hardware; without it the draw raster program computes the
+  *                             planes on the core and the tile test has an FMA of its own.
+  * @param hasMemCaches         The load and varying caches; without, every access goes to memory.
+  * @param hasCopyEngine        The copy engine (docs/B16_copy_engine.md).
+  * @param hasCommandProcessor  The command ring (docs/B17_command_processor.md).
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -44,7 +47,10 @@ case class BorgConfig(
     loadCacheLog2: Int = 6,
     texCacheLog2: Int = 4,
     fmaStages: Int = 4,
-    hasRasterUnit: Boolean = true
+    hasRasterUnit: Boolean = true,
+    hasMemCaches: Boolean = true,
+    hasCopyEngine: Boolean = true,
+    hasCommandProcessor: Boolean = true
 ) {
   require(fmaStages == 3 || fmaStages == 4, s"fmaStages must be 3 or 4, got $fmaStages")
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")

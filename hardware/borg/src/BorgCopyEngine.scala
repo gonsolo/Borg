@@ -26,7 +26,7 @@ class BorgCopyEngineIO extends Bundle {
   * bytes a cycle, in 4x4 tiles when a side is tiled, through a cache of four 64-byte source
   * blocks read in bursts and four 64-byte destination blocks written in bursts.
   */
-class BorgCopyEngine extends Module {
+class BorgCopyEngine(enabled: Boolean = true) extends Module {
   val io = IO(new BorgCopyEngineIO)
 
   private val Ways = 4
@@ -265,4 +265,6 @@ class BorgCopyEngine extends Module {
       }
     }
   }
+  // Without one: never busy, off the memory port; the logic above goes unused.
+  if (!enabled) { io.busy := false.B; io.mem.req := false.B; io.mem.wr := false.B }
 }

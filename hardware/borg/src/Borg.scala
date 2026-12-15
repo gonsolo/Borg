@@ -75,14 +75,15 @@ class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   // The MMIO registers': Vivado merges equal copies into one far flop, two stages more keep this
   // one apart. Released two cycles late; only MMIO writes these registers.
   private val mmioReset = ShiftRegister(resetCopy("regs"), 2, true.B, true.B)
-  val rdlRegs   = withReset(mmioReset)            { Module(new BorgGpuRegs()) }
-  val dma       = withReset(resetCopy("dma"))    { Module(new BorgDMA(cfg)) }
-  val sequencer = withReset(resetCopy("seq"))    { Module(new BorgSequencer(cfg)) }
-  val binner    = withReset(resetCopy("bin")) {
+  val rdlRegs   = withReset(mmioReset)          { Module(new BorgGpuRegs()) }
+  val dma       = withReset(resetCopy("dma"))   { Module(new BorgDMA(cfg)) }
+  val sequencer = withReset(resetCopy("seq"))   { Module(new BorgSequencer(cfg)) }
+  val binner    = withReset(resetCopy("bin"))   {
     Module(new BorgBinner(cfg.maxBinTiles, cfg.maxTrianglesPerTile, cfg.coordWidth)) }
-  val copier    = withReset(resetCopy("copy"))   { Module(new BorgCopyEngine) }
-  val cp        = withReset(resetCopy("cp")) { Module(new BorgCommandProcessor(cfg.hasCompute)) }
-  val compute   = Option.when(cfg.hasCompute) {
+  val copier    = withReset(resetCopy("copy"))  { Module(new BorgCopyEngine(cfg.hasCopyEngine)) }
+  val cp        = withReset(resetCopy("cp"))    {
+    Module(new BorgCommandProcessor(cfg.hasCompute, cfg.hasCommandProcessor)) }
+  val compute   = Option.when(cfg.hasCompute)   {
     withReset(resetCopy("comp")) { Module(new BorgComputeSequencer(cfg)) }
   }
   private val computeBusy = compute.map(_.io.busy).getOrElse(false.B)

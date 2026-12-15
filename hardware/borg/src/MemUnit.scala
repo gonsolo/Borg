@@ -84,7 +84,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val curIndex = opA(lane); private val curData = opB(lane); private val curCmp = opC(lane)
   private val uniform = act.uniform
 
-  private val lcLoad  = isLoad && !isAmo && rvMem && act.cacheOk
+  private val lcLoad  = isLoad && !isAmo && rvMem && act.cacheOk && cfg.hasMemCaches.B
   private val lcStore = WireDefault(false.B)   // a store or AMO: its word in the load cache changes
   private val lcKeep  = WireDefault(false.B)   // the store wrote a whole word: keep it
 
@@ -291,7 +291,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   when(state === sAttrLook) {
     val eTag   = fcRead(fcWidth - 1, 8 + 3 * W)
     val eEpoch = fcRead(8 + 3 * W - 1, 3 * W)
-    when(!fcSweeping && eEpoch === fcEpoch && eTag === fcAddr) {
+    when(cfg.hasMemCaches.B && !fcSweeping && eEpoch === fcEpoch && eTag === fcAddr) {
       attrWords := VecInit.tabulate(3)(k => fcRead((k + 1) * W - 1, k * W)); state := sAttrWB
     }.otherwise { state := sAttrMem }
   }
@@ -337,7 +337,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
   private val lcLookup = state === sReq && laneActive && (lcLoad || isStore && !isSout)
   private val lcRead  = lcMeta.read(lcLine(byteAddr), lcLookup)
   private val lcWords = lcData.read(lcLine(byteAddr), lcLookup && lcLoad)
-  private val lcHit   = !lcSweeping && lcRead(7, 0) === lcEpoch &&
+  private val lcHit   = cfg.hasMemCaches.B && !lcSweeping && lcRead(7, 0) === lcEpoch &&
     lcRead(lcTagBits + 7, 8) === lcTag(byteAddr)
   private val lcFill  = WireDefault(false.B)
   when(lcSweeping) {

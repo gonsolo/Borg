@@ -54,7 +54,7 @@ object CpState extends ChiselEnum {
 /** Walks the command ring and the streams it calls (docs/B17_command_processor.md): one command
   * at a time, each once the one before it is done and the GPU is idle.
   */
-class BorgCommandProcessor(hasCompute: Boolean = true) extends Module {
+class BorgCommandProcessor(hasCompute: Boolean = true, enabled: Boolean = true) extends Module {
   val io = IO(new BorgCommandProcessorIO)
 
   private val Depth = 4      // called levels below the ring
@@ -371,4 +371,9 @@ class BorgCommandProcessor(hasCompute: Boolean = true) extends Module {
   io.host.hit   := regs.map(_._1 === io.host.raddr).reduce(_ || _)
   io.host.rdata := Mux1H(regs.map { case (o, r) => (o === io.host.raddr) -> r.pad(32) })
   io.irq := RegNext((irqSt & irqMask).orR, false.B)
+  // Without one: no registers, no requests; the logic above goes unused.
+  if (!enabled) {
+    io.host.hit := false.B; io.reg.valid := false.B; io.mem.req := false.B; io.mem.wr := false.B
+    io.copy.valid := false.B; io.flush := false.B; io.irq := false.B
+  }
 }
