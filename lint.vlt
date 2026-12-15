@@ -50,6 +50,7 @@ lint_off -rule UNUSEDSIGNAL -file "*BorgDrawWalker.sv"
 // The sampler reads descriptor words whose reserved bits it ignores, and its
 // fixed-point shifters and format decoder keep only the bits a field needs.
 lint_off -rule UNUSEDSIGNAL -file "*BorgSampler.sv"
+lint_off -rule UNUSEDSIGNAL -file "*MiniSampler.sv"
 // The copy engine ignores a list entry's reserved bits and keeps only the lanes a shift needs;
 // its read and write blocks are async-read memories with an unused read clock.
 lint_off -rule UNUSEDSIGNAL -file "*BorgCopyEngine.sv"
