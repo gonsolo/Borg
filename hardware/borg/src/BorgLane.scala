@@ -58,6 +58,8 @@ class BorgLaneIO(val cfg: BorgConfig) extends Bundle {
   val recARaw     = Output(UInt(cfg.totalBits.W))  // operands for the shared FSMs
   val recBRaw     = Output(UInt(cfg.totalBits.W))
   val recCRaw     = Output(UInt(cfg.totalBits.W))  // TEX's rs3: the control word
+  // cfg.laneSerial: the shared datapath's result for this lane (CSRRW: its rs1).
+  val serialRes   = if (cfg.laneSerial) Some(Input(Valid(UInt(cfg.totalBits.W)))) else None
 }
 
 object BorgLane {
@@ -146,7 +148,11 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val (int_result, is_int_reg) =
     LaneIntAlu(flagsW, aW, bW, anyW, io.covMask, io.dstWord, config.totalBits)
 
-  wireWriteBack(fma_result, special_result, int_result, is_int_reg, mmioD)
+  if (cfg.laneSerial) {   // the shared datapath's result: the lane's own units above go unused
+    val r = io.serialRes.get
+    val res = Mux(r.valid, r.bits, RegEnable(r.bits, r.valid))
+    wireWriteBack(res, res, res, false.B, mmioD, res)
+  } else wireWriteBack(fma_result, special_result, int_result, is_int_reg, mmioD, aW)
 
   io.regReadData := mmioD
 
@@ -188,8 +194,10 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     val wrDataDel = RegEnable(wr.data, atDecode)
     def bypass(data: UInt, rs: UInt): UInt =
       Mux(RegEnable(wr.en && wr.addr === rs, false.B, atDecode), wrDataDel, data)
+    // Serial: held while the shared datapath takes the lanes in turn.
+    val loadEn = if (cfg.laneSerial) RegNext(atDecode, false.B) else io.advance
     def hold(data: UInt, rs: UInt, rsDel: UInt): UInt =
-      RegEnable(resolveCoordReg(bypass(data, rs), rsDel), 0.U(config.totalBits.W), io.advance)
+      RegEnable(resolveCoordReg(bypass(data, rs), rsDel), 0.U(config.totalBits.W), loadEn)
     val holdA = hold(rdA.data, rs1, rs1IdxDel)
     val holdB = hold(dataB, rs2, rs2IdxDel)
     val holdC = hold(dataC, rs3, rs3IdxDel)
@@ -228,7 +236,7 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
 
   private def wireWriteBack(
       fma_result: UInt, special_result: UInt,
-      int_result: UInt, is_int_reg: Bool, mmio_reg_data: UInt
+      int_result: UInt, is_int_reg: Bool, mmio_reg_data: UInt, csrData: UInt
   ): Unit = {
     val mmio_write = io.bus.is_writing && io.bus.address >= BorgGpuRegs.gpr_offset &&
       io.bus.address < BorgGpuRegs.imem_offset
@@ -251,7 +259,7 @@ class BorgLane(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     writeReg(w_addr, w_en, w_data)
     io.csrWrite.en   := running && at(1) && flagsW.csrw && activeW
     io.csrWrite.addr := flagsW.csr
-    io.csrWrite.data := aW
+    io.csrWrite.data := csrData
 
     // A unit's write (a load's word, TEX's texel), masked by the unit.
     when(io.memWrite.en) {

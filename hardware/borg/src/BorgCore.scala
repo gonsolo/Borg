@@ -312,7 +312,12 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   // A cache fill holds every slot: the memory port has no lock.
   private val ok = VecInit(views.map(v => !v.hazard && !v.behindBranch && !v.unitWait &&
     !v.emptyWait && !v.unitBusy && !(wbBubble && pipeWrites(v.flags)) && !fetch.io.stall))
-  canIssue := ok(issueSlot)
+  // One shared datapath (cfg.laneSerial) takes the quad's lanes in turn: a word every 4 cycles.
+  if (cfg.laneSerial) {
+    val gap = RegInit(0.U(2.W))
+    when(issuing) { gap := (cfg.fragLanes - 1).U }.elsewhen(gap =/= 0.U) { gap := gap - 1.U }
+    canIssue := ok(issueSlot) && gap === 0.U
+  } else canIssue := ok(issueSlot)
   locally {
     val (hazard, behindBranch, unitWait) = (pick(_.hazard), pick(_.behindBranch), pick(_.unitWait))
     val waiting = running && fetchReady && !canIssue && !fetch.io.stall
@@ -343,8 +348,11 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   io.csrSlot := BorgLane.later(true.B)(slotX, cfg.cOperands - 1)
   io.slotBusy := VecInit(slots.map(q => q.running || q.startPending))
 
-  val (uniformData, funct3Del) = wireUniformRead()
-  val ovs = wireRvOperands()
+  // cfg.laneSerial: kept past the operand stage for the shared datapath's turns.
+  private def keep[T <: Data](x: T): T = if (!cfg.laneSerial) x else {
+    val first = RegNext(issuing, false.B); Mux(first, x, RegEnable(x, first)) }
+  val (uniformData, funct3Del) = { val (u, f) = wireUniformRead(); (keep(u), keep(f)) }
+  val ovs = { val (a, b) = wireRvOperands(); (keep(a), keep(b)) }
 
   val lanes = Seq.fill(cfg.fragLanes)(Module(new BorgLane(cfg)))
   lanes.zipWithIndex.foreach { case (lane, i) =>
@@ -491,6 +499,20 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
       val lo = Mux(flagsX.fine, Mux(flagsX.ddy, a(yLo), a(xLo)), a(0))
       lane.io.crossA := hi
       lane.io.crossC := neg(lo)
+    }
+    if (cfg.laneSerial) {
+      val sh = Module(new SharedLaneDatapath(cfg))
+      sh.io.start   := at(cfg.cOperands)
+      sh.io.flags   := flagsX
+      sh.io.a       := a
+      sh.io.b       := VecInit(lanes.map(_.io.recBRaw))
+      sh.io.c       := VecInit(lanes.map(_.io.recCRaw))
+      sh.io.crossA  := VecInit(lanes.map(_.io.crossA))
+      sh.io.crossC  := VecInit(lanes.map(_.io.crossC))
+      sh.io.execAny := execMask.orR
+      sh.io.covMask := io.laneCoverage
+      sh.io.dstWord := io.laneDst
+      lanes.zip(sh.io.res).foreach { case (l, r) => l.io.serialRes.get := r }
     }
   }
 

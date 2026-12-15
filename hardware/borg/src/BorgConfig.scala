@@ -29,6 +29,8 @@ package borg
   * @param hasCopyEngine        The copy engine (docs/B16_copy_engine.md).
   * @param hasCommandProcessor  The command ring (docs/B17_command_processor.md).
   * @param miniSampler          [[MiniSampler]] in place of [[BorgSampler]]: enough for cube.c.
+  * @param laneSerial           One datapath for the quad's lanes ([[SharedLaneDatapath]]): a word
+  *                             issues every 4 cycles and the pipeline is 3 stages longer.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -52,7 +54,8 @@ case class BorgConfig(
     hasMemCaches: Boolean = true,
     hasCopyEngine: Boolean = true,
     hasCommandProcessor: Boolean = true,
-    miniSampler: Boolean = false
+    miniSampler: Boolean = false,
+    laneSerial: Boolean = false
 ) {
   require(fmaStages == 3 || fmaStages == 4, s"fmaStages must be 3 or 4, got $fmaStages")
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
@@ -88,7 +91,7 @@ case class BorgConfig(
 
   // Pipeline stages (BorgCore's "Pipeline" doc), counted down to write-back at 1.
   // All three operands valid; BorgCore also starts TEX/TEXA, LOAD/STORE and branches here.
-  def cOperands: Int = fmaStages + 1
+  def cOperands: Int = fmaStages + 1 + (if (laneSerial) fragLanes - 1 else 0)
   def cHoldC: Int = cOperands + 1       // issue: rs1, rs2 and rs3 read
   def cBusyLoad: Int = cHoldC
   def busyCounterWidth: Int = chisel3.util.log2Ceil(cBusyLoad + 1)
