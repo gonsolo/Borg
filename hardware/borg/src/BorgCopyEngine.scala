@@ -265,6 +265,5 @@ class BorgCopyEngine(enabled: Boolean = true) extends Module {
       }
     }
   }
-  // Without one: never busy, off the memory port; the logic above goes unused.
-  if (!enabled) { io.busy := false.B; io.mem.req := false.B; io.mem.wr := false.B }
+  if (!enabled) Idle(io)
 }

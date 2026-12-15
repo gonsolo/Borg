@@ -371,9 +371,5 @@ class BorgCommandProcessor(hasCompute: Boolean = true, enabled: Boolean = true) 
   io.host.hit   := regs.map(_._1 === io.host.raddr).reduce(_ || _)
   io.host.rdata := Mux1H(regs.map { case (o, r) => (o === io.host.raddr) -> r.pad(32) })
   io.irq := RegNext((irqSt & irqMask).orR, false.B)
-  // Without one: no registers, no requests; the logic above goes unused.
-  if (!enabled) {
-    io.host.hit := false.B; io.reg.valid := false.B; io.mem.req := false.B; io.mem.wr := false.B
-    io.copy.valid := false.B; io.flush := false.B; io.irq := false.B
-  }
+  if (!enabled) Idle(io)
 }
