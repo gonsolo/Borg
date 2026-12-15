@@ -110,7 +110,11 @@ object BorgConfig {
     quadSlots        = 1,   // its register files are flops
     fmaStages        = 3,   // 8 MHz needs no fourth
     fattrCacheLog2   = 5,
-    loadCacheLog2    = 4
+    loadCacheLog2    = 4,
+    // What cube.c needs, so the GPU fits the 1x1 slot: no Vulkan conformance.
+    samples = 1, hasBlend = false, hasStencil = false, hasCompute = false, hasDepthFlush = false,
+    hasRasterUnit = false, hasMemCaches = false, hasCopyEngine = false,
+    hasCommandProcessor = false, miniSampler = true, laneSerial = true
   )
 
   // Unit tests: the tile dirty bits dominate elaboration time.
