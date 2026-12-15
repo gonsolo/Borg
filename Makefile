@@ -41,14 +41,14 @@ help:
 
 # CLOCK_MHZ is an RTL elaboration parameter for SoC peripherals (the UART baud
 # divisor, mainly), read by the SoC emitters: the QSPI SoC (QspiSocMain, 4),
-# ULX3S (25 SoC / 125 HDMI). Override via env:
+# Nexys (SOC_MHZ). Override via env:
 # CLOCK_MHZ=50 make generate_verilog. It is NOT the wafer.space tapeout clock:
 # BorgOnlyTop has no such parameter; its clock is the signoff constraint
 # CLOCK_PERIOD in asic/wafer.space/librelane/config.yaml (125 ns = 8 MHz).
 
 HAND_CHISEL = $(shell find hardware/borg/src hardware/soc/src hardware/hutt/src hardware/riscv/src \
                         hardware/memory/src \
-                        fpga/ulx3s/soc/src asic/wafer/src \
+                        asic/wafer/src \
                         -name '*.scala' -not -path '*/generated/*' 2>/dev/null)
 
 # Stamp target: only re-runs Mill when Scala or RDL sources actually change.
@@ -95,73 +95,6 @@ generate_verilog_wafer: .verilog_wafer_stamp
 	@touch $@
 
 generate_verilog_wafer_1x1: .verilog_wafer_1x1_stamp
-
-# ULX3S (ECP5-85K) Verilog emission stub — no synthesis flow yet (Step 27).
-# ULX3S SoC clock (MHz). Single source of truth is ULX3S_MHZ in
-# fpga/ulx3s/Makefile, which passes it here as ULX3S_CLOCK_MHZ.
-ULX3S_CLOCK_MHZ ?= 25
-generate_verilog_ulx3s: rdl
-	CLOCK_MHZ=$(ULX3S_CLOCK_MHZ) $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SMain
-
-# Rung A of the wafer.space Borg-only bridge's on-hardware ladder: same full
-# SoC as generate_verilog_ulx3s, but borgMode=BorgLoopback -- Borg is reached
-# only through the real link RTL (BorgLinkMaster+BorgLinkSlave, "pins" are
-# internal wires), not directly. Separate output dir/emitter so the default
-# demo target above is completely unaffected.
-generate_verilog_ulx3s_loopback: rdl
-	CLOCK_MHZ=$(ULX3S_CLOCK_MHZ) $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SLoopbackMain
-
-# Rungs B/C of the same ladder: borgMode=BorgExternal -- the link reaches real
-# GP/GN pins (rung B: ribbon-cable loopback on this board; rung C: a second
-# ULX3S running BorgOnlyTop) instead of BorgLoopback's internal wires.
-generate_verilog_ulx3s_external: rdl
-	CLOCK_MHZ=$(ULX3S_CLOCK_MHZ) $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SExternalMain
-
-# Rung B: master + slave + Borg all on the FPGA, but the master<->slave path
-# routed out to J1/J2 pads and shorted back by a ribbon (narrow w=8 -- see
-# BorgMode's doc for why w=16 does not fit).
-generate_verilog_ulx3s_padloop: rdl
-	CLOCK_MHZ=$(ULX3S_CLOCK_MHZ) $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SPadLoopMain
-
-# Minimal ULX3S Verilog — Hutt + UART only, no Borg.  Fast-iteration target.
-generate_verilog_ulx3s_minimal:
-	CLOCK_MHZ=25 $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SMinimalMain
-
-# Minimal ULX3S Verilog, RV64 + CLINT — Hutt without Borg, for isolating
-# whether a Linux/OpenSBI boot that's silent on real hardware (despite
-# working in simulation) is a full-SoC timing-closure issue rather than a
-# logic bug.
-generate_verilog_ulx3s_minimal_linux:
-	CLOCK_MHZ=25 $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SMinimalLinuxMain
-
-generate_verilog_ulx3s_minimal_linux_borg:
-	CLOCK_MHZ=18 $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SMinimalLinuxBorgMain
-
-generate_verilog_ulx3s_minimal_linux_borg_hdmi:
-	CLOCK_MHZ=18 $(MILL) fpga.ulx3s.soc.runMain soc.ULX3SMinimalLinuxBorgHdmiMain
-
-# HDMI Test Pattern emission
-generate_hdmi_test: rdl
-	TARGET_DIR=out/ulx3s/hdmi_test $(MILL) fpga.ulx3s.soc.runMain soc.HdmiTestMain
-
-# 3-PLL-output variant (system + SDRAM@90 + HDMI), testing the divide-by-5
-# video-timing fix before it goes into the full SoC -- see HdmiTestPattern3Pll.scala.
-generate_hdmi_test_3pll: rdl
-	TARGET_DIR=out/ulx3s/hdmi_test_3pll $(MILL) fpga.ulx3s.soc.runMain soc.HdmiTest3PllMain
-
-# HDMI SDRAM Test emission
-generate_hdmi_sdram_test: rdl
-	TARGET_DIR=out/ulx3s/hdmi_sdram_test $(MILL) fpga.ulx3s.soc.runMain soc.HdmiSdramTestMain
-
-# CPU SDRAM HDMI Test emission
-generate_cpu_sdram_hdmi_test: rdl
-	TARGET_DIR=out/ulx3s/cpu_sdram_hdmi_test \
-	  $(MILL) fpga.ulx3s.soc.runMain soc.CpuSdramHdmiTestMain
-
-# Minimal CPU+SDRAM debug harness — fast iteration (~6s build)
-# Use 25 MHz to match what the full ulx3s design uses and stay within timing.
-generate_verilog_cpu_sdram: rdl
-	CLOCK_MHZ=25 $(MILL) fpga.ulx3s.soc.runMain soc.CpuSdramTestMain
 
 test-cocotb-soc-core-rtl: generate_verilog
 	$(TEST_SOC) core
@@ -308,9 +241,7 @@ linux:
 flash-linux:
 	$(MAKE) -C software flash-linux
 
-.PHONY: all compile-hardware \
-	generate_verilog generate_verilog_ulx3s generate_verilog_ulx3s_loopback \
-	generate_verilog_ulx3s_external generate_verilog_ulx3s_padloop generate_verilog_wafer \
+.PHONY: all compile-hardware generate_verilog generate_verilog_wafer \
 	generate_verilog_wafer_1x1 librelane lint-wafer help lint test-all review clean rdl \
 	isa-copy-check no-generated-check \
 	test-cocotb-soc-core-rtl test-cocotb-soc-borg-rtl \

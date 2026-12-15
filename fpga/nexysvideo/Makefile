@@ -17,7 +17,7 @@ else
 endif
 
 # All Chisel sources the designs depend on (board files, SoC, memory, CPU, Borg, scan-out)
-CHISEL_SRCS  := $(shell find soc/src $(ROOT)/hardware $(ROOT)/fpga/ulx3s/soc/src -name '*.scala')
+CHISEL_SRCS  := $(shell find soc/src $(ROOT)/hardware -name '*.scala')
 
 HDMI_VERILOG := $(ROOT)/out/nexysvideo_hdmi/verilog
 HDMI_BIT     := $(BUILD_DIR)/hdmi/HdmiTop.bit
@@ -54,8 +54,8 @@ SOC_MHZ := 25
 FIRMWARE_DIR := $(ROOT)/software/borg
 
 # Andreas's test programs (run on the minimal SoC's CPU)
-UART_HELLO_SRC := $(ROOT)/fpga/ulx3s/uart_hello.s
-SDRAM_FB_SRC   := $(ROOT)/fpga/ulx3s/sdram_fb.s
+UART_HELLO_SRC := uart_hello.s
+SDRAM_FB_SRC   := sdram_fb.s
 
 # My UART check: message + SoC ID register + DDR3 write/read-back (runs on the minimal and full SoC)
 UART_TEST_SRC  := uart_test.s

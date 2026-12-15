@@ -27,7 +27,7 @@ import _root_.circt.stage.ChiselStage
 
 class nexysvideo_top(val CLOCK_MHZ: Int = 25) extends RawModule with SoCLogic {
     // GPU configuration used by vkcube demo
-    override def BORG_CFG: BorgConfig = BorgConfig.Cube
+    override def BORG_CFG: BorgConfig = BorgConfig.Nexys
     // Experiment: 64-bit Hutt with supervisor mode (the CPU Linux needs), to measure its size
     override def xlen: Int = 64
     override def hasSupervisorMode: Boolean = true

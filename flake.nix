@@ -135,7 +135,7 @@
       paths = with pkgs.pkgsCross; [
         riscv32-embedded.buildPackages.gcc
         riscv32-embedded.buildPackages.binutils
-        riscv64-embedded.buildPackages.gcc # bare-metal test programs (fpga/ulx3s)
+        riscv64-embedded.buildPackages.gcc # bare-metal test programs
         riscv64-embedded.buildPackages.binutils
         riscv64.buildPackages.gcc # Linux userspace and borgvk for RV64 ($CROSS64)
         riscv64.buildPackages.binutils

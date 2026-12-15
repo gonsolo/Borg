@@ -4,7 +4,7 @@
 package borg
 
 /** Build-time configuration for the Borg GPU: sizes, plus the features the
-  * ULX3S leaves out to fit.
+  * 1x1 slot leaves out to fit.
   *
   * @param coordWidth      Pixel coordinate bits: framebuffer up to 2^coordWidth.
   * @param maxBinTiles     4x4-pixel tiles the binner tracks: 1024 = 128x128, 4096 = 256x256.
@@ -86,12 +86,6 @@ case class BorgConfig(
 object BorgConfig {
   // What Vulkan 1.0 needs: the simulators, and the base of every other config.
   val Nexys = BorgConfig()
-
-  // The ULX3S: what unmodified cube.c uses, since the full set does not fit the ECP5-85K.
-  // 1024 bin tiles cover its 128x128 framebuffer.
-  val Cube = Nexys.copy(maxBinTiles = 1024, samples = 1, hasBlend = false,
-                          hasStencil = false, hasCompute = false, hasDepthFlush = false,
-                          fmaStages = 3)
 
   // The ASIC (BorgOnlyTop, QspiSocTop too): Nexys sized down; cube.frag is 59 words.
   val Wafer = Nexys.copy(

@@ -13,7 +13,7 @@ object MinimalSocBorgSimMain extends App {
   val targetDir = "out/hardware/soc/verilog_borg_sim"
   Emit.cleanTargetDir(targetDir)
   val allFiles = collection.mutable.Set[String]()
-  Emit.emitAndCollect(new MinimalSocSimTop(clockMhz, Some(BorgConfig.Cube)), targetDir, allFiles)
+  Emit.emitAndCollect(new MinimalSocSimTop(clockMhz, Some(BorgConfig.Nexys)), targetDir, allFiles)
   val fw = new java.io.PrintWriter(new java.io.File(s"$targetDir/sim_files.txt"))
   allFiles.toList.sorted.foreach(fw.println)
   fw.close()
