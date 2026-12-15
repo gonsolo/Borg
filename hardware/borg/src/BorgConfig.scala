@@ -23,6 +23,8 @@ package borg
   * @param loadCacheLog2   The load cache, 2^n lines of 4 words.
   * @param texCacheLog2    The sampler's texel cache, 2^n lines of 4 words in two ways.
   * @param fmaStages       The FMA's pipeline stages, 3 or 4 (docs/B9_pipeline.md).
+  * @param hasRasterUnit   RAST in hardware; without it the draw raster program computes the
+  *                        planes on the core and the tile test has an FMA of its own.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -41,7 +43,8 @@ case class BorgConfig(
     fattrCacheLog2: Int = 7,
     loadCacheLog2: Int = 6,
     texCacheLog2: Int = 4,
-    fmaStages: Int = 4
+    fmaStages: Int = 4,
+    hasRasterUnit: Boolean = true
 ) {
   require(fmaStages == 3 || fmaStages == 4, s"fmaStages must be 3 or 4, got $fmaStages")
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")

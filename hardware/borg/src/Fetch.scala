@@ -50,13 +50,14 @@ class Fetch(cfg: BorgConfig) extends Module {
   // The ROMs are read at the registered PC, matching IMEM's one-cycle read.
   private val rasterRom     = VecInit(BorgRasterRom.instructions.map(_.U(32.W)))
   private val setupRom      = VecInit(BorgSetupRom.instructions.map(_.U(32.W)))
-  private val drawRasterRom = VecInit(BorgRasterRom.drawInstructions.map(_.U(32.W)))
+  private val (drawProgram, drawSamplePc) = BorgRasterRom.draw(cfg.hasRasterUnit)
+  private val drawRasterRom = VecInit(drawProgram.map(_.U(32.W)))
   private val nextPC = io.pc
   private val rasterRomAddrReg = RegNext(nextPC)
   private val fetchRast = io.fromRast; private val fetchSetup = io.fromSetup
   // The stops are decided at the next PC, off the word's path.
   private val rasterShort =
-    RegNext(io.drawSingle && nextPC === BorgRasterRom.drawSampleDepthPc.U, false.B)
+    RegNext(io.drawSingle && nextPC === drawSamplePc.U, false.B)
   private val rasterWord =
     Mux(io.drawMode, Mux(rasterShort, 0.U, drawRasterRom(rasterRomAddrReg)),
         rasterRom(rasterRomAddrReg))

@@ -5,7 +5,6 @@ package nexysvideo
 
 import chisel3.{Bool, Bundle, Clock, ExtModule, Flipped, IO, Input, Module, Output, UInt,
   fromBooleanToLiteral, fromIntToLiteral, fromIntToWidth, fromLongToLiteral, fromStringToLiteral}
-import chisel3.util.HasExtModulePath
 import chisel3.simulator.EphemeralSimulator._
 import borg.GpuMemIO
 import hutt.HuttBus
@@ -14,7 +13,7 @@ import utest._
 
 /** `make litedram-sim`'s core (its path in LITEDRAM_SIM_V): LiteDram.yml with LiteDRAM's DDR3 model
   * in place of the PHY. */
-class litedram_sim extends ExtModule with HasExtModulePath {
+class litedram_sim extends ExtModule {
   addPath(sys.env("LITEDRAM_SIM_V"))
   val clk        = IO(Input(Clock()))
   val sim_trace  = IO(Input(Bool()))

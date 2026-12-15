@@ -184,7 +184,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val programCounter = slot.pc
   val running = slot.running
   val uniformMem = SyncReadMem(cfg.maxUniforms, UInt(config.totalBits.W))
-  private val rasterUnit = Module(new RasterUnit(cfg))
+  private val rasterUnit = Option.when(cfg.hasRasterUnit)(Module(new RasterUnit(cfg)))
   // @doc:end
 
   // Bit k - 1: an instruction in stage k.
@@ -423,14 +423,17 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   io.issueStats.tex := texUnit.io.prof
 
   attach(Module(new ExpLogUnit(cfg)).io, _.explog)
-  private val rastSlot = attach(rasterUnit.io, _.rast, fence = true)
-  rasterUnit.io.single := io.drawSingle
-  rasterUnit.io.tileTest <> io.tileTest
-  rasterUnit.io.page := slots(rastSlot).page
-  rasterUnit.io.unifData := uniformMem.read(
-    if (cfg.maxUniforms > 32) Cat(slots(rastSlot).page, rasterUnit.io.unifIdx) else
-      rasterUnit.io.unifIdx,
-    rasterUnit.io.unifEn)
+  rasterUnit.foreach { rasterUnit =>
+    val rastSlot = attach(rasterUnit.io, _.rast, fence = true)
+    rasterUnit.io.single := io.drawSingle
+    rasterUnit.io.tileTest <> io.tileTest
+    rasterUnit.io.page := slots(rastSlot).page
+    rasterUnit.io.unifData := uniformMem.read(
+      if (cfg.maxUniforms > 32) Cat(slots(rastSlot).page, rasterUnit.io.unifIdx) else
+        rasterUnit.io.unifIdx,
+      rasterUnit.io.unifEn)
+  }
+  if (!cfg.hasRasterUnit) Module(new TileTestUnit(cfg)).io <> io.tileTest
   // The lanes' write port, when write-back leaves it free, to one unit at a time.
   locally {
     val grant = PriorityEncoderOH(wbWants.toSeq)
@@ -567,8 +570,9 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     val unifData = Mux(io.dmaUniformWrite.en, io.dmaUniformWrite.data,
                        io.bus.data_in(config.totalBits - 1, 0))
     when(unifWen) { uniformMem.write(unifAddr, unifData) }
-    rasterUnit.io.pageWritten.valid := unifWen
-    rasterUnit.io.pageWritten.bits  := (if (cfg.maxUniforms > 32) unifAddr >> 5 else 0.U)
+    rasterUnit.foreach { r =>
+      r.io.pageWritten.valid := unifWen
+      r.io.pageWritten.bits  := (if (cfg.maxUniforms > 32) unifAddr >> 5 else 0.U) }
   }
 
   /** Operands that are no register: x0, LUI's zero, AUIPC's address, immediates, CSRs. Latched

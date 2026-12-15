@@ -54,7 +54,7 @@ object Decode {
     flags.fattr  := rv.fattr
     flags.tex    := rv.texd
     flags.texs   := rv.texs
-    flags.rast   := rv.rast
+    flags.rast   := (if (cfg.hasRasterUnit) rv.rast else false.B)
     flags.smask  := rv.csrMask
     flags.tld    := rv.tld
     flags.texa   := rv.texad
