@@ -30,7 +30,7 @@ package borg
   * @param hasCommandProcessor  The command ring (docs/B17_command_processor.md).
   * @param miniSampler          [[MiniSampler]] in place of [[BorgSampler]]: enough for cube.c.
   * @param laneSerial           One datapath for the quad's lanes ([[SharedLaneDatapath]]): a word
-  *                             issues every 4 cycles and the pipeline is 3 stages longer.
+  *                             issues every 4 cycles and the pipeline is 5 stages longer.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -91,7 +91,7 @@ case class BorgConfig(
 
   // Pipeline stages (BorgCore's "Pipeline" doc), counted down to write-back at 1.
   // All three operands valid; BorgCore also starts TEX/TEXA, LOAD/STORE and branches here.
-  def cOperands: Int = fmaStages + 1 + (if (laneSerial) fragLanes - 1 else 0)
+  def cOperands: Int = fmaStages + 1 + (if (laneSerial) fragLanes + 1 else 0)
   def cHoldC: Int = cOperands + 1       // issue: rs1, rs2 and rs3 read
   def cBusyLoad: Int = cHoldC
   def busyCounterWidth: Int = chisel3.util.log2Ceil(cBusyLoad + 1)
