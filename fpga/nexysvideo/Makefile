@@ -38,8 +38,11 @@ BORG_VERILOG := $(ROOT)/out/nexysvideo/verilog
 BORG_BIT     := $(BUILD_DIR)/borg/nexysvideo_top.bit
 
 # Borg alone, the host's device over the USB FIFO (borg_ftdi)
-LINK_VERILOG := $(ROOT)/out/nexysvideo_link/verilog
-LINK_BIT     := $(BUILD_DIR)/link/NexysLinkTop.bit
+# WAFER=1: the 1x1 ASIC's Borg at 25 MHz
+LINK          := link$(if $(WAFER),_wafer)
+LINK_MAIN     := NexysLink$(if $(WAFER),Wafer,Top)Main
+LINK_VERILOG  := $(ROOT)/out/nexysvideo_$(LINK)/verilog
+LINK_BIT      := $(BUILD_DIR)/$(LINK)/NexysLinkTop.bit
 LINUX_VERILOG := $(ROOT)/out/nexysvideo_linux/verilog
 LINUX_BIT     := $(BUILD_DIR)/linux/NexysLinuxTop.bit
 
@@ -113,8 +116,8 @@ help:
 	cd $(ROOT) && mill fpga.nexysvideo.soc.runMain nexysvideo.NexysVideoTopMain
 	touch $@
 
-.verilog_stamp_link: $(CHISEL_SRCS)
-	cd $(ROOT) && mill fpga.nexysvideo.soc.runMain nexysvideo.NexysLinkTopMain
+.verilog_stamp_$(LINK): $(CHISEL_SRCS)
+	cd $(ROOT) && mill fpga.nexysvideo.soc.runMain nexysvideo.$(LINK_MAIN)
 	touch $@
 
 # Hutt running Linux with Borg, and the host link
@@ -162,12 +165,12 @@ $(BORG_BIT): .verilog_stamp_borg build.tcl NexysVideoMinimal.xdc $(wildcard $(MI
 
 link: $(LINK_BIT)
 
-$(LINK_BIT): .verilog_stamp_link build.tcl NexysLink.xdc $(LITEDRAM_XDC) $(LITEDRAM_V)
+$(LINK_BIT): .verilog_stamp_$(LINK) build.tcl NexysLink.xdc $(LITEDRAM_XDC) $(LITEDRAM_V)
 	mkdir -p $(BUILD_DIR)
-	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log link.log \
+	cd $(BUILD_DIR) && $(VIVADO) -mode batch -nojournal -log $(LINK).log \
 	    -source $(call host_path,build.tcl) \
 	    -tclargs NexysLinkTop $(call host_path,$(LINK_VERILOG)) \
-	    "$(foreach f,NexysLink.xdc $(LITEDRAM_XDC),$(call host_path,$(f)))" link "" \
+	    "$(foreach f,NexysLink.xdc $(LITEDRAM_XDC),$(call host_path,$(f)))" $(LINK) "" \
 	    $(call host_path,$(LITEDRAM_V))
 
 program-link: $(LINK_BIT)

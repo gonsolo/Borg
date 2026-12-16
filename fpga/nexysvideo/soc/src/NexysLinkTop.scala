@@ -13,15 +13,16 @@ import soc.{Emit, GpuMemArbiter, GpuMemMig, HostLink, HuttBusSplit}
   * protocol over the FT2232H's synchronous FIFO, memory on the DDR3, the presented picture on HDMI.
   * No CPU. Register offsets 0x400 and up reach LiteDRAM's calibration registers.
   */
-class NexysLinkTop extends RawModule with NexysBoard {
+class NexysLinkTop(cfg: BorgConfig = BorgConfig.Nexys, mhz: Double = 50.0)
+    extends RawModule with NexysBoard {
   override def videoMode = soc.VideoMode.Panel800
-  override def coreMHz = 50.0
+  override def coreMHz = mhz
   val borgReset = resetIn(clkGen.io.clkCore, !locked || usbLost)
 
   rx.deqClock := clkGen.io.clkCore; rx.deqReset := borgReset
   tx.enqClock := clkGen.io.clkCore; tx.enqReset := borgReset
   withClockAndReset(clkGen.io.clkCore, borgReset) {
-    val b    = Module(new Borg(BorgConfig.Nexys))
+    val b    = Module(new Borg(cfg))
     val link = Module(new HostLink(11))
     val arb  = Module(new GpuMemArbiter(2))
     val split = Module(new HuttBusSplit(11, 10))
@@ -51,12 +52,21 @@ class NexysLinkTop extends RawModule with NexysBoard {
   }
 }
 
-object NexysLinkTopMain extends App {
-  val targetDir = "out/nexysvideo_link/verilog"
-  Emit.cleanTargetDir(targetDir)
-  ChiselStage.emitSystemVerilogFile(
-    gen = new NexysLinkTop,
-    args = Array("--target-dir", targetDir),
-    firtoolOpts = Emit.firtoolOpts
-  )
+object NexysLinkTop {
+  def emit(name: String, top: => NexysLinkTop): Unit = {
+    val targetDir = s"out/nexysvideo_$name/verilog"
+    Emit.cleanTargetDir(targetDir)
+    ChiselStage.emitSystemVerilogFile(
+      gen = top,
+      args = Array("--target-dir", targetDir),
+      firtoolOpts = Emit.firtoolOpts
+    )
+  }
+}
+
+object NexysLinkTopMain extends App { NexysLinkTop.emit("link", new NexysLinkTop) }
+
+// The 1x1 ASIC's Borg, which misses 50 MHz here.
+object NexysLinkWaferMain extends App {
+  NexysLinkTop.emit("link_wafer", new NexysLinkTop(BorgConfig.Wafer, 25.0))
 }
