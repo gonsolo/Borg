@@ -187,7 +187,7 @@ class BorgCommandProcessor(hasCompute: Boolean = true, enabled: Boolean = true) 
         state := sExec
       }.elsewhen(q.io.deq.valid) {
         popWord()
-        when(nargs < 4.U) { args(nargs) := hdr; nargs := nargs + 1.U }
+        when(nargs < 4.U) { args(nargs(1, 0)) := hdr; nargs := nargs + 1.U }
         left := left - 1.U
       }
     }

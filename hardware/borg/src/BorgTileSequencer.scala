@@ -143,6 +143,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   val triIsBackFacing = RegInit(false.B)
 
   val uniformPage = RegInit(0.U(cfg.pageBits.W))
+  private val pageIdx = if (setupPages ==1) 0.U(0.W) else uniformPage
 
   // Registered tileComplete breaks the loop advance -> tileComplete ->
   // iteratePixels -> advance; a pixel takes many cycles, so the lag is harmless.
@@ -662,15 +663,15 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
         when(setupLoadIdx === (3 * k + 1).U) {
           val aNeg = planeA(k)(1); val aZero = planeA(k)(0)
           val tl = (!aNeg && !aZero) || (aZero && !neg && !zero)
-          topLeftCache(uniformPage)(k) := tl
+          topLeftCache(pageIdx)(k) := tl
           topLeftActive(k) := tl
         }
       }
       when(setupLoadIdx === BorgSetupRom.Record.Meta.U) {
         triIsBackFacing := io.dma.uniformSnoop.data(1)
         triState := io.dma.uniformSnoop.data(GpuMemIO.AddrBits - 1, 2)
-        stateCache(uniformPage) := io.dma.uniformSnoop.data(GpuMemIO.AddrBits - 1, 2)
-        backFacingReg(uniformPage) := io.dma.uniformSnoop.data(1)
+        stateCache(pageIdx) := io.dma.uniformSnoop.data(GpuMemIO.AddrBits - 1, 2)
+        backFacingReg(pageIdx) := io.dma.uniformSnoop.data(1)
         if (BorgDebug.trace) printf("[SEQ] pass2 meta triIdx=%d backFacing=%d\n",
           binEntryData, io.dma.uniformSnoop.data(1))
       }

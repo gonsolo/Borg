@@ -103,7 +103,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   private val bState = RegInit(bIdle)
   io.fsm := Cat(bState, state)
   private val ctxs = if (cfg.maxUniforms > 32 && cfg.quadSlots >= 2) 2 else 1
-  private val fc = RegInit(0.U(1.W))            // the front's context: its slot and uniform page
+  private val fc = RegInit(0.U(log2Ceil(ctxs).W)) // the front's context: its slot and uniform page
   private val cPage = RegInit(0.U(1.W))         // the page the constants load into
   private val constLoad = RegInit(false.B)
   private val resumeTo = RegInit(sIdle)         // where the front goes on after a full bin
@@ -133,7 +133,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   private val ePlane = Reg(Vec(ctxs, Vec(9, UInt(32.W))))   // setup_tile0..8
   // setup_clipped: the box bounds a triangle with W <= 0
   private val eClipped = Reg(Vec(ctxs, Bool()))
-  private val head   = RegInit(0.U(1.W))  // the context the back finishes next: triangle order
+  private val head   = RegInit(0.U(log2Ceil(ctxs).W))  // context the back finishes next, in order
   private val bTri   = eTri(head)
   private val isBack = RegInit(false.B)
   private val stageIdx = RegInit(0.U(5.W))

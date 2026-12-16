@@ -666,7 +666,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     val held = Reg(Vec(depth, new UnitHeld(cfg.slotBits)))
     when(u.finish) { (1 until depth).foreach(i => held(i - 1) := held(i)) }
     when(issue) {
-      val h = held(if (depth == 1) 0.U else PopCount(full) - u.finish.asUInt)
+      val at = PopCount(full) - u.finish.asUInt
+      val h = held(if (depth == 1) 0.U(0.W) else at(log2Ceil(depth) - 1, 0))
       h.slot := issueSlot; h.rd := regs.rd; h.n := dest(opFlags, regs)._2; h.tex := opFlags.tex
       h.memWr := VecInit(views.map(_.memWr))(issueSlot)
     }

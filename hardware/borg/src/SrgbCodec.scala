@@ -44,7 +44,7 @@ object SrgbCodec {
     val (est, h1e) = (stage16((v +& (((n - v) * h1(5, 0)) >> 6))(15, 0)), stage16(h1))
     val guess = ColorQuantize.quantize8(Mux(h1e(14, 10) >= 16.U, "h3C00".U(16.W), est))
     val bound = VecInit(boundary.map(_.U(16.W)))
-    val (lo, hi) = (stage(bound(guess)), stage(bound(guess +& 1.U)))
+    val (lo, hi) = (stage(bound(guess.pad(9))), stage(bound(guess +& 1.U)))
     val (g, h2)  = (stage(guess), stage(h1e))
     val mag = h2(14, 0)
     val code = Mux(mag < lo, g - 1.U, Mux(mag >= hi, g + 1.U, g))

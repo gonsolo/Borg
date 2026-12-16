@@ -196,7 +196,7 @@ class BorgCopyEngine(enabled: Boolean = true) extends Module {
       when(io.start.valid) { listPtr := io.start.bits; got := 0.U; state := sDesc }
     }
     is(sDesc) {
-      burst(listPtr, DescWords)(i => desc(i) := io.mem.data)(state := sSetup)
+      burst(listPtr, DescWords)(i => desc(i(3, 0)) := io.mem.data)(state := sSetup)
     }
     is(sSetup) {
       for ((s, t) <- sides.zip(terms)) {

@@ -68,7 +68,7 @@ case class BorgConfig(
   require(Integer.bitCount(drawContexts) == 1, s"drawContexts must be a power of two")
   require(texCacheLog2 >= 2, s"texCacheLog2 must be at least 2, got $texCacheLog2")
   def contexts: Int = math.min(drawContexts, uniformPages)
-  def ctxBits: Int = math.max(1, chisel3.util.log2Ceil(contexts))
+  def ctxBits: Int = chisel3.util.log2Ceil(contexts)
   def pageBits: Int = math.max(1, chisel3.util.log2Ceil(uniformPages))
   def unifAddrBits: Int = 5 + pageBits
   def slotBits: Int = chisel3.util.log2Ceil(quadSlots)
