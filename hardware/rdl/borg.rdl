@@ -1262,12 +1262,12 @@ addrmap borg_gpu {
     // ---- Instruction Memory: 0x080 – 0x19C (72 entries × 4 bytes) ----
     imem_reg_t imem[72] @ 0x080 += 0x4;
 
-    // ---- Pixel Iterator Position / Advance: 0x1A4 ----
-    iter_reg_t iter @ 0x1A4;
-
     // ---- Read only: the bin table's tiles (BorgConfig.maxBinTiles): 0x1A0 ----
     draw_word_reg_t bin_tiles @ 0x1A0;
     bin_tiles->nogen = true;
+
+    // ---- Pixel Iterator Position / Advance: 0x1A4 ----
+    iter_reg_t iter @ 0x1A4;
 
     // ---- Control (write only): 0x1A8 ----
     control_reg_t control;

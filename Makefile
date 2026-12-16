@@ -46,6 +46,10 @@ help:
 # BorgOnlyTop has no such parameter; its clock is the signoff constraint
 # CLOCK_PERIOD in asic/wafer.space/librelane/config.yaml (125 ns = 8 MHz).
 
+# Before the stamp rules: make expands their prerequisites as it reads them.
+RDL_DIR := hardware/rdl
+RDL_SRC := $(wildcard $(RDL_DIR)/*.rdl)
+
 HAND_CHISEL = $(shell find hardware/borg/src hardware/soc/src hardware/hutt/src hardware/riscv/src \
                         hardware/memory/src \
                         asic/wafer/src \
@@ -174,8 +178,6 @@ book:
 # systemrdl-compiler and peakrdl-cheader are provided by Nix (flake.nix).
 # PeakRDL-chisel is a git submodule at repo root.
 RDL_CHISEL   := $(CURDIR)/PeakRDL-chisel/src
-RDL_DIR      := hardware/rdl
-RDL_SRC      := $(wildcard $(RDL_DIR)/*.rdl)
 RDL_SCALA_OUT:= hardware/borg/src/generated
 export RDL_C_OUT := $(CURDIR)/out/hardware/borg/rdl
 # python3-borg-rdl: pythonEnv's python3 (systemrdl-compiler etc.), shimmed
