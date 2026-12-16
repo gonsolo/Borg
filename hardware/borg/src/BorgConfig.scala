@@ -31,6 +31,7 @@ package borg
   * @param miniSampler          [[MiniSampler]] in place of [[BorgSampler]]: enough for cube.c.
   * @param laneSerial           One datapath for the quad's lanes ([[SharedLaneDatapath]]): a word
   *                             issues every 4 cycles and the pipeline is 5 stages longer.
+  * @param memCapture           Each unit takes memory answers from its own register, a cycle late.
   * The fixed-function features are gated at run time by their enable bits too,
   * so a build with them behaves like one without until the driver turns them on.
   */
@@ -55,7 +56,8 @@ case class BorgConfig(
     hasCopyEngine: Boolean = true,
     hasCommandProcessor: Boolean = true,
     miniSampler: Boolean = false,
-    laneSerial: Boolean = false
+    laneSerial: Boolean = false,
+    memCapture: Boolean = false
 ) {
   require(fmaStages == 3 || fmaStages == 4, s"fmaStages must be 3 or 4, got $fmaStages")
   require(samples == 1 || samples == 4, s"samples must be 1 or 4, got $samples")
@@ -114,7 +116,8 @@ object BorgConfig {
     // What cube.c needs, so the GPU fits the 1x1 slot: no Vulkan conformance.
     samples = 1, hasBlend = false, hasStencil = false, hasCompute = false, hasDepthFlush = false,
     hasRasterUnit = false, hasMemCaches = false, hasCopyEngine = false,
-    hasCommandProcessor = false, miniSampler = true, laneSerial = true
+    hasCommandProcessor = false, miniSampler = true, laneSerial = true,
+    memCapture = true
   )
 
   // Unit tests: the tile dirty bits dominate elaboration time.

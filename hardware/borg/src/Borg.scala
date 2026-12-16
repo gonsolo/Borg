@@ -123,6 +123,12 @@ class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   private val copyPending = WireDefault(false.B)
   // The units' memory port, behind the command processor's (wireCp).
   private val mem = Wire(new GpuMemIO)
+  // cfg.memCapture: each unit takes its answer a cycle late from its own register, near it; the
+  // port then rests a cycle so a unit still holding its answered request does not ask again.
+  private val memQuiet = if (cfg.memCapture) RegNext(mem.ready, false.B) else false.B
+  private def late(x: Bool): Bool = if (cfg.memCapture) RegNext(x, false.B) else x
+  private def word(on: Bool): UInt =
+    if (cfg.memCapture) RegEnable(mem.data, (mem.ready || mem.rvalid) && on) else mem.data
   private def b = binner
 
   // Declared before the wire* calls: Scala initializes vals in declaration order.
@@ -467,13 +473,13 @@ class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
                        Mux(wideWr, splitData, wordData))
     locally {
       val g = core.io.gpuMem
-      g.data    := mem.data
       val coreOn = !dOn && !tileOn && !geoOn && coreMem
-      g.ready   := mem.ready && coreOn
+      g.data    := word(coreOn)
+      g.ready   := late(mem.ready && coreOn)
       g.waccept := mem.waccept && coreOn
-      g.rvalid  := mem.rvalid && coreOn
+      g.rvalid  := late(mem.rvalid && coreOn)
       def hold(r: Bool, on: Bool): Unit =
-        when(mem.ready) { r := false.B }.elsewhen(on) { r := true.B }
+        when(mem.ready) { r := false.B }.elsewhen(on && !memQuiet) { r := true.B }
       hold(coreHolds, coreOn && (g.req || g.wr))
       hold(geoHolds, geoOn && (geoReq || geoWr))
       hold(fHolds, fOn)
@@ -489,21 +495,22 @@ class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
       mem.req := c.req; mem.addr := c.addr; mem.wr := c.wr
       mem.wdata := c.wdata; mem.wlen := c.wlen; mem.rlen := c.rlen
     }
-    c.data    := mem.data
-    c.ready   := mem.ready && copier.io.busy
+    when(memQuiet) { mem.req := false.B; mem.wr := false.B }
+    c.data    := word(copier.io.busy)
+    c.ready   := late(mem.ready && copier.io.busy)
     c.waccept := mem.waccept && copier.io.busy
-    c.rvalid  := mem.rvalid && copier.io.busy
+    c.rvalid  := late(mem.rvalid && copier.io.busy)
     f.io.gpuMem.data  := mem.data
-    f.io.gpuMem.ready := mem.ready && fOn
+    f.io.gpuMem.ready := late(mem.ready && fOn)
     // fOn rests on the flusher's state alone, so this guard makes no loop through io_read_en.
     f.io.gpuMem.waccept := mem.waccept && fOn
     f.io.gpuMem.rvalid  := false.B
-    d.io.gpuMem.data  := mem.data
-    d.io.gpuMem.ready := mem.ready && dOn
+    d.io.gpuMem.data  := word(dOn)
+    d.io.gpuMem.ready := late(mem.ready && dOn)
     d.io.gpuMem.waccept := false.B
-    d.io.gpuMem.rvalid  := mem.rvalid && dOn
-    ld.io.gpuMem.data  := mem.data
-    ld.io.gpuMem.ready := mem.ready && ldOn
+    d.io.gpuMem.rvalid  := late(mem.rvalid && dOn)
+    ld.io.gpuMem.data  := word(ldOn)
+    ld.io.gpuMem.ready := late(mem.ready && ldOn)
     ld.io.gpuMem.waccept := false.B
     ld.io.gpuMem.rvalid  := false.B
 
@@ -1149,12 +1156,11 @@ class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     s.io.binner.countReadData := b.io.countReadData
     s.io.binner.full := b.io.full
 
-    b.io.gpuMem.data  := mem.data
-    b.io.gpuMem.ready := mem.ready && b.io.busy && memGeoOn
+    b.io.gpuMem.data  := word(b.io.busy && memGeoOn)
+    b.io.gpuMem.ready := late(mem.ready && b.io.busy && memGeoOn)
     b.io.gpuMem.waccept := false.B   // binner writes single words, never bursts
     b.io.gpuMem.rvalid  := false.B
 
-    s.io.store.ready := mem.ready && s.io.store.active &&
-                        !b.io.busy && memGeoOn
+    s.io.store.ready := late(mem.ready && s.io.store.active && !b.io.busy && memGeoOn)
   }
 }
