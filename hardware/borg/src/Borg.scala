@@ -813,11 +813,12 @@ class Borg(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
       (read_addr_del === BorgGpuRegs.tile_bz_offset) -> Cat(tile.io.read.data(0).b,
                                                             depthToFp16(tile.io.read.data(0).z)),
       // The write-only SEQ_TRIGGER reads back seqDoneSticky.
-      (read_addr_del === BorgGpuRegs.seq_trigger_offset) -> seqDoneSticky,
-      (read_addr_del === BorgGpuRegs.occ_count_offset)   -> occCount,
-      (read_addr_del === BorgGpuRegs.occ_ctrl_offset)    -> occEnable.asUInt,
-      (read_addr_del === BorgGpuRegs.occ_tri_range_offset) -> Cat(occLast, occFirst),
-      (read_addr_del === BorgGpuRegs.perf_issue_offset)  -> perfIssueRead
+      (read_addr_del === BorgGpuRegs.seq_trigger_offset)    -> seqDoneSticky,
+      (read_addr_del === BorgGpuRegs.occ_count_offset)      -> occCount,
+      (read_addr_del === BorgGpuRegs.occ_ctrl_offset)       -> occEnable.asUInt,
+      (read_addr_del === BorgGpuRegs.occ_tri_range_offset)  -> Cat(occLast, occFirst),
+      (read_addr_del === BorgGpuRegs.perf_issue_offset)     -> perfIssueRead,
+      (read_addr_del === BorgGpuRegs.bin_tiles_offset)      -> cfg.maxBinTiles.U
     ) ++ computeDoneSticky.map { done =>
       // Without compute this nogen register reads 0, so `present` is clear.
       (read_addr_del === BorgGpuRegs.compute_ctrl_offset) ->

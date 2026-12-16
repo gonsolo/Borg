@@ -1265,6 +1265,10 @@ addrmap borg_gpu {
     // ---- Pixel Iterator Position / Advance: 0x1A4 ----
     iter_reg_t iter @ 0x1A4;
 
+    // ---- Read only: the bin table's tiles (BorgConfig.maxBinTiles): 0x1A0 ----
+    draw_word_reg_t bin_tiles @ 0x1A0;
+    bin_tiles->nogen = true;
+
     // ---- Control (write only): 0x1A8 ----
     control_reg_t control;
 
