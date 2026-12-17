@@ -58,7 +58,7 @@ module chip_link_tb;
     endgenerate
 
 `ifdef USE_POWER_PINS
-    logic VDD, VSS, DVDD, DVSS;
+    wire VDD, VSS;
 `endif
 
     initial begin
@@ -73,8 +73,6 @@ module chip_link_tb;
 `ifdef USE_POWER_PINS
         .VDD   (VDD),
         .VSS   (VSS),
-        .DVDD  (DVDD),
-        .DVSS  (DVSS),
 `endif
         .clk_PAD   (clk_PAD),
         .rst_n_PAD (rst_n_PAD),

@@ -59,8 +59,6 @@ async def start_up(dut, link_fast=0, link_narrow=0, dbg_sel=0):
     if powered:
         dut.VDD.value = 1
         dut.VSS.value = 0
-        dut.DVDD.value = 1
-        dut.DVSS.value = 0
 
     strap_bits = borg_link.straps(link_fast, link_narrow, dbg_sel)
     dut.input_drv.value = strap_bits
