@@ -38,6 +38,7 @@ help:
 	Image)."
 	@echo -e "  linux:\t\t\tBuild Linux kernel for Borg (requires ext/linux)."
 	@echo -e "  flash-linux:\t\t\tWrap + flash OpenSBI+Linux payload to SPI flash @ 0x400000."
+	@echo -e "  test-cts-regress:\t\tRun all regressions."
 
 # CLOCK_MHZ is an RTL elaboration parameter for SoC peripherals (the UART baud
 # divisor, mainly), read by the SoC emitters: the QSPI SoC (QspiSocMain, 4),
@@ -229,6 +230,13 @@ clean-gh-runs:
 	gh run list --limit 200 --json databaseId --jq '.[8:] | .[].databaseId' | \
 	  xargs -I {} gh run delete {}
 
+test-cts-regress: rdl mesa/build-borg/build.ninja
+	ninja -C mesa/build-borg
+	$(MAKE) -C simulation/direct
+	CASELIST=scripts/cts_regress.txt OUT=/tmp/borg-cts-regress scripts/cts_par.sh regress
+	! grep -vE '^(Pass|NotSupported|QualityWarning|CompatibilityWarning) ' \
+	/tmp/borg-cts-regress/results.txt
+
 # ---------------------------------------------------------------------------
 # Linux-on-Borg targets — delegate to software/Makefile.
 # Upstream source trees are expected at ext/opensbi and ext/linux.
@@ -243,11 +251,8 @@ linux:
 flash-linux:
 	$(MAKE) -C software flash-linux
 
-.PHONY: all compile-hardware generate_verilog generate_verilog_wafer \
-	generate_verilog_wafer_1x1 librelane lint-wafer help lint test-all review clean rdl \
-	isa-copy-check no-generated-check \
-	test-cocotb-soc-core-rtl test-cocotb-soc-borg-rtl \
-	test-chisel-borg test-chisel-core test-borgvk rust-project \
-	book clean-gh-runs scripts/test_summary.sh build-vkcube \
-	opensbi linux flash-linux
-
+.PHONY: all book build-vkcube clean clean-gh-runs compile-hardware flash-linux generate_verilog \
+	generate_verilog_wafer generate_verilog_wafer_1x1 help isa-copy-check librelane lint \
+	lint-wafer linux no-generated-check opensbi rdl review rust-project \
+	scripts/test_summary.sh test-all test-borgvk test-chisel-borg test-chisel-core \
+	test-cocotb-soc-borg-rtl test-cocotb-soc-core-rtl test-cts-regress
