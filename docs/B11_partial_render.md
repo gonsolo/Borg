@@ -60,7 +60,7 @@ Every part flushes as a full render does: colour always; depth and stencil whene
 is set. The firmware sets those bases whenever the pass has the attachment, whatever its store
 op, to its own fixed regions (`BORG_ZB_SPI`, `BORG_SB_SPI`), so the next part can always load
 them. A 4× pass keeps its samples when it is stored per sample (`ATTACH_MS`, chosen by
-`per_sample` in borgvk's `sim.rs`: up to 65,536 pixels and no extension plane).
+`per_sample` in borgvk's `host.rs`: up to 65,536 pixels and no extension plane).
 
 ## Limits
 

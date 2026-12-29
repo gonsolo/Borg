@@ -19,7 +19,7 @@ addresses, record command lists into that memory, and keep descriptor sets there
 none of the three:
 
 - **Memory:** buffers and images live in host memory. Every pass copies its attachments into the
-  simulator's fixed framebuffer, depth and stencil planes and back (`sim.rs`, `copy_in`,
+  simulator's fixed framebuffer, depth and stencil planes and back (`host.rs`, `copy_in`,
   `copy_out`); draws copy vertex data into the draw heap; compute copies every binding into a
   2 MB window, decoding images to RGBA32.
 - **Submission:** a command buffer records borgvk's own byte stream, replayed at submit in a
