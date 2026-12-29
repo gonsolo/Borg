@@ -176,7 +176,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module with SamplerUnit {
     VecInit((0 to 64).map(i => math.round(math.log(1 + i / 64.0) / math.log(2) * 4096).U(13.W)))
   private def fpLog2(x: UInt): SInt = {
     val i = x(22, 17); val f = x(16, 9)
-    val lo = log2Rom(i); val hi = log2Rom(i +& 1.U)
+    val lo = log2Rom(i.pad(7)); val hi = log2Rom(i +& 1.U)
     val frac = (lo +& (((hi - lo) * f) >> 8) +& 8.U) >> 4
     Mux(x(30, 23) === 0.U, (-(1 << 20)).S(24.W),          // 0 -> "minus infinity"
       ((x(30, 23).zext - 127.S) << 8) + frac.zext)
@@ -948,7 +948,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module with SamplerUnit {
         def across(e: UInt, k: SInt): Unit = {
           val tbl = VecInit(CubeEdges.table.map(
               row => VecInit(row.map(r => (r.face * 16 + r.iSel * 4 + r.jSel).U(7.W)))))
-          val r = tbl(tj.layerN(2, 0))(e)
+          val r = tbl(tj.layerN(2, 0))(e.pad(2))
           def pos(sel: UInt) =
             MuxLookup(sel, 0.S)(Seq(1.U -> (n - 1.S), 2.U -> k, 3.U -> (n - 1.S - k)))
           tLayer := r(6, 4); tx := pos(r(3, 2)); ty := pos(r(1, 0))

@@ -160,7 +160,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
 
   private val bRecordBase = (io.mmio.setupBase +& (bTri << d.recordShift))(GpuMemIO.AddrBits - 1, 0)
   private val slotWasBusy = RegNext(io.slotBusy, VecInit(Seq.fill(cfg.quadSlots)(false.B)))
-  private def finished(s: UInt): Bool = slotWasBusy(s) && !io.slotBusy(s)
+  private def finished(s: UInt): Bool = slotWasBusy(s.pad(2)) && !io.slotBusy(s.pad(2))
   private def slotFree(c: UInt): Bool = !eValid(c) || eDone(c)
   // The front's DMAs and the back's bins and store never overlap
   // (a snoop read beside them returns 0).

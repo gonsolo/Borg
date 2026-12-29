@@ -88,7 +88,7 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
     val coverage: Vec[Vec[Bool]] = VecInit((0 until N).map(i =>
       VecInit((0 until cfg.samples).map { s =>
         val k = if (cfg.samples == 1) 0.U(0.W) else Mux(sampleCfg.single, 0.U, s.U)
-        geom(i)(k) && sampleCfg.mask(k)
+        geom(i)(k.pad(2)) && sampleCfg.mask(k.pad(2))
       })))
     /** gl_SampleMaskIn: one bit per rasterization sample. */
     val laneMask: Vec[UInt] =
