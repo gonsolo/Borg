@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -116,14 +116,14 @@ object BorgCopyEngineTests extends TestSuite {
     Side(base, (w + 3) / 4 * 16 << lbs, slice, tiled = true, x0, y0)
 
   val tests = Tests {
-    utest.test("linear_rows_in_bursts") {
+    test("linear_rows_in_bursts") {
       val n = check(Seq(Copy(2, Side(0x104, 160, 0), Side(0x2010, 128, 0), w = 29, h = 5)))
       println(s"linear 29x5 words: $n cycles")
     }
-    utest.test("single_word_memory") {
+    test("single_word_memory") {
       check(Seq(Copy(2, Side(0x104, 160, 0), Side(0x2010, 128, 0), w = 29, h = 5)), burst = false)
     }
-    utest.test("buffer_to_tiled_and_back") {
+    test("buffer_to_tiled_and_back") {
       for (lbs <- 0 to 4; (x0, y0) <- Seq((0, 0), (3, 1), (1, 2))) {
         val bs = 1 << lbs
         val img = tiled(0x4000, 16, lbs, x0, y0, slice = 0x1000)
@@ -132,23 +132,23 @@ object BorgCopyEngineTests extends TestSuite {
         check(Seq(Copy(lbs, img, buf, w = 11, h = 7, d = 2)), lat = 0, seed = lbs + 5 * y0)
       }
     }
-    utest.test("tiled_to_tiled_phases") {
+    test("tiled_to_tiled_phases") {
       for (lbs <- Seq(0, 2, 4)) {
         check(Seq(Copy(lbs, tiled(0x4000, 16, lbs, 2, 1), tiled(0x8000, 16, lbs, 1, 3),
           w = 9, h = 6)), seed = lbs)
       }
     }
-    utest.test("odd_bytes_merge") {
+    test("odd_bytes_merge") {
       check(Seq(Copy(0, Side(0x101, 37, 0), Side(0x2003, 41, 0), w = 23, h = 3),
         Copy(0, Side(0x401, 0, 0), Side(0x3045, 0, 0), w = 1, h = 1)))
     }
-    utest.test("fills") {
+    test("fills") {
       check(Seq(Copy(2, Side(0, 0, 0), Side(0x1004, 400, 0), w = 97, h = 1,
           fill = Some(Seq(1, 2, 3, 4) ++ Seq.fill(12)(0))),
         Copy(4, Side(0, 0, 0), tiled(0x4000, 8, 4, 1, 1), w = 6, h = 5,
           fill = Some((0 until 16).map(_ * 17)))))
     }
-    utest.test("one_texel_columns") {
+    test("one_texel_columns") {
       // Query results: one texel a row, pitches of 8 and 16 bytes, and 0 (every row the same).
       for (lbs <- Seq(1, 2, 3); burst <- Seq(true, false); lat <- Seq(0, 3)) {
         val bs = 1 << lbs
@@ -160,7 +160,7 @@ object BorgCopyEngineTests extends TestSuite {
           burst = burst, lat = lat, seed = lbs + 7 * lat)
       }
     }
-    utest.test("list_in_order") {
+    test("list_in_order") {
       // The second copy reads what the first wrote.
       check(Seq(Copy(2, Side(0x100, 64, 0), Side(0x1000, 64, 0), w = 16, h = 4),
         Copy(2, Side(0x1000, 64, 0), tiled(0x4000, 16, 2), w = 16, h = 4),

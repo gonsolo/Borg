@@ -4,14 +4,14 @@
 package borg.bounds
 
 import borg.BorgBlendTests._
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
 /** BlendPipe against the spec model of BorgBlendTests, random states and colours. */
 object BlendPipeTests extends TestSuite {
   val tests = Tests {
-    utest.test("matches_the_reference_three_cycles_later") {
+    test("matches_the_reference_three_cycles_later") {
       simulate(new BlendPipe) { d =>
         val rnd = new scala.util.Random(7)
         def c() = C(rnd.nextInt(256), rnd.nextInt(256), rnd.nextInt(256), rnd.nextInt(256))

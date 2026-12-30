@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -13,7 +13,7 @@ object FrcpFp32RangeTests extends TestSuite {
   import BorgCoreTestHelpers._
 
   val tests = Tests {
-    utest.test("frcp_and_frsq_cover_the_fp32_exponent_range") {
+    test("frcp_and_frsq_cover_the_fp32_exponent_range") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: FRCP/FRSQ over FP32's range ---")
         idleInputs(core)

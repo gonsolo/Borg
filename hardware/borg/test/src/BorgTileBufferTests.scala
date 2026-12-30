@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -92,7 +92,7 @@ object BorgTileBufferTests extends TestSuite {
   val tests = Tests {
 
     // Two banks: one clears and the flusher reads it while the other takes writes and reads.
-    utest.test("two_banks_work_side_by_side") {
+    test("two_banks_work_side_by_side") {
       simulate(new BorgTileBuffer(16, 1, banks = 2)) { tb =>
         resetModule(tb)
         writePixel(tb, idx = 3, r = 0x1111, g = 0x2222, b = 0x3333, z = 0x1000)
@@ -135,7 +135,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("write_read_roundtrip") {
+    test("write_read_roundtrip") {
       simulate(new BorgTileBuffer()) { tb =>
         println("\n--- BorgTileBuffer: write_read_roundtrip ---")
         resetModule(tb)
@@ -154,7 +154,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("multi_entry_independence") {
+    test("multi_entry_independence") {
       simulate(new BorgTileBuffer()) { tb =>
         println("\n--- BorgTileBuffer: multi_entry_independence ---")
         resetModule(tb)
@@ -180,7 +180,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("clear_resets_all") {
+    test("clear_resets_all") {
       simulate(new BorgTileBuffer()) { tb =>
         println("\n--- BorgTileBuffer: clear_resets_all ---")
         resetModule(tb)
@@ -224,7 +224,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("z_peek_bram") {
+    test("z_peek_bram") {
       simulate(new BorgTileBuffer()) { tb =>
         println("\n--- BorgTileBuffer: z_peek_bram ---")
         resetModule(tb)
@@ -253,7 +253,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("initial_z_values") {
+    test("initial_z_values") {
       simulate(new BorgTileBuffer()) { tb =>
         println("\n--- BorgTileBuffer: initial_z_values ---")
         resetModule(tb)
@@ -275,7 +275,7 @@ object BorgTileBufferTests extends TestSuite {
     // thing that distinguishes real MSAA storage from 4 redundant copies, so
     // that is what these test.
 
-    utest.test("msaa_partial_coverage_write") {
+    test("msaa_partial_coverage_write") {
       simulate(new BorgTileBuffer(16, 4)) { tb =>
         println("\n--- BorgTileBuffer: msaa_partial_coverage_write ---")
         resetModule(tb)
@@ -320,7 +320,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("msaa_clear_writes_all_samples") {
+    test("msaa_clear_writes_all_samples") {
       simulate(new BorgTileBuffer(16, 4)) { tb =>
         println("\n--- BorgTileBuffer: msaa_clear_writes_all_samples ---")
         resetModule(tb)
@@ -352,7 +352,7 @@ object BorgTileBufferTests extends TestSuite {
     // is genuinely independent of the colour write.
     // =========================================================================
 
-    utest.test("stencil_plane_clears_stores_and_reads_back") {
+    test("stencil_plane_clears_stores_and_reads_back") {
       simulate(new BorgTileBuffer(16, 1, hasStencil = true)) { tb =>
         println("\n--- BorgTileBuffer: stencil plane ---")
 
@@ -410,7 +410,7 @@ object BorgTileBufferTests extends TestSuite {
       }
     }
 
-    utest.test("alpha_plane_defaults_opaque_and_follows_the_colour_write") {
+    test("alpha_plane_defaults_opaque_and_follows_the_colour_write") {
       simulate(new BorgTileBuffer(16, 1, hasAlpha = true)) { tb =>
         println("\n--- BorgTileBuffer: destination-alpha plane ---")
 

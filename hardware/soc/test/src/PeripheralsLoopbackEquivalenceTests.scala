@@ -3,7 +3,7 @@
 
 package soc
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.EphemeralSimulator._
 import utest._
 import borg.{BorgConfig, BorgGpuRegs}
@@ -158,7 +158,7 @@ object PeripheralsLoopbackEquivalenceTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("borg_direct_and_borg_loopback_framebuffers_are_bit_identical") {
+    test("borg_direct_and_borg_loopback_framebuffers_are_bit_identical") {
       var direct: (Int, Seq[Long]) = null
       var loopback: (Int, Seq[Long]) = null
 

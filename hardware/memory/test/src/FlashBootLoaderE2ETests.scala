@@ -18,7 +18,7 @@ import utest._
 object FlashBootLoaderE2ETests extends TestSuite {
   val tests: Tests = Tests {
 
-    utest.test("D3_full_boot_copy") {
+    test("D3_full_boot_copy") {
       // The DUT samples MISO on every rising edge, including while sending
       // bytes whose MISO replies are ignored.  Pad 6 don't-care bytes so the
       // real size header aligns to offset 6 (clocked in during sReadSize):

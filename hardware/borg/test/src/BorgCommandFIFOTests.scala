@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -11,7 +11,7 @@ object BorgCommandFIFOTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("enqueue_and_dequeue_properly") {
+    test("enqueue_and_dequeue_properly") {
       simulate(new BorgCommandFIFO(entries = 2)) { dut =>
         dut.reset.poke(true.B)
         dut.clock.step(2)
@@ -41,7 +41,7 @@ object BorgCommandFIFOTests extends TestSuite {
       }
     }
 
-    utest.test("handle_backpressure") {
+    test("handle_backpressure") {
       simulate(new BorgCommandFIFO(entries = 2)) { dut =>
         dut.reset.poke(true.B)
         dut.clock.step(2)

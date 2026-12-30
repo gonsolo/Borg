@@ -9,7 +9,7 @@
 
 package memory
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.EphemeralSimulator._
 import utest._
 
@@ -17,7 +17,7 @@ object GpuMemRoundTripTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("GPU 16-bit write then 32-bit read round-trip") {
+    test("GPU 16-bit write then 32-bit read round-trip") {
       simulate(new GpuMemTestHarness) { dut =>
 
         val TIMEOUT = 200000
@@ -129,7 +129,7 @@ object GpuMemRoundTripTests extends TestSuite {
       }
     }
 
-    utest.test("GPU burst write (64 words in one transaction) then read back") {
+    test("GPU burst write (64 words in one transaction) then read back") {
       simulate(new GpuMemTestHarness) { dut =>
         val TIMEOUT = 200000
         var cycle = 0

@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -108,7 +108,7 @@ object BorgTileBufferMmioTests extends TestSuite {
     // Test 1: MMIO write → read round-trip
     // Verifies the full CPU sw/lw path through Borg.scala wiring.
     // -----------------------------------------------------------------
-    utest.test("mmio_tile_write_read_roundtrip") {
+    test("mmio_tile_write_read_roundtrip") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n--- Step 25.3a: MMIO tile buffer write/read round-trip ---")
@@ -142,7 +142,7 @@ object BorgTileBufferMmioTests extends TestSuite {
     // Write different values to indices 0, 7, 15 and verify each reads
     // back correctly — ensures BRAM addressing works through MMIO.
     // -----------------------------------------------------------------
-    utest.test("mmio_tile_multi_index_independence") {
+    test("mmio_tile_multi_index_independence") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n--- Step 25.3a: MMIO tile multi-index independence ---")
@@ -175,7 +175,7 @@ object BorgTileBufferMmioTests extends TestSuite {
     // After writing pixels, assert TILE_CTRL.clear and verify all
     // entries read back as (0, 0, 0, 0x7BFF).
     // -----------------------------------------------------------------
-    utest.test("mmio_tile_clear") {
+    test("mmio_tile_clear") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n--- Step 25.3a: MMIO tile clear ---")
@@ -211,7 +211,7 @@ object BorgTileBufferMmioTests extends TestSuite {
     // Test 4: Back-to-back reads of the same index
     // Ensures the hold registers don't corrupt on repeated reads.
     // -----------------------------------------------------------------
-    utest.test("mmio_tile_repeated_read") {
+    test("mmio_tile_repeated_read") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n--- Step 25.3a: MMIO tile repeated read ---")
@@ -235,7 +235,7 @@ object BorgTileBufferMmioTests extends TestSuite {
     // Write all 16 entries, then read them in reverse order to verify
     // the BRAM read path handles index switching correctly.
     // -----------------------------------------------------------------
-    utest.test("mmio_tile_full_readback") {
+    test("mmio_tile_full_readback") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n--- Step 25.3a: MMIO tile full 16-entry readback ---")

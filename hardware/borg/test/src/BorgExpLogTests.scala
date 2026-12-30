@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -33,7 +33,7 @@ object BorgExpLogTests extends TestSuite {
   val rnd = new scala.util.Random(7)
 
   val tests = Tests {
-    utest.test("flog2_meets_vulkan_precision") {
+    test("flog2_meets_vulkan_precision") {
       val xs = Seq(1f, 2f, 0.5f, 4f, 1024f, 3f, 0.75f, 1.0000001f, 0.99999994f, Float.MaxValue,
                    java.lang.Float.MIN_NORMAL) ++
         Seq.fill(4000)(math.pow(2, rnd.nextDouble() * 250 - 125).toFloat) ++
@@ -53,7 +53,7 @@ object BorgExpLogTests extends TestSuite {
       utest.assert(got(0) == 0f && got(1) == 1f && got(2) == -1f && got(4) == 10f)
     }
 
-    utest.test("fexp2_meets_vulkan_precision") {
+    test("fexp2_meets_vulkan_precision") {
       val xs = Seq(0f, 1f, -1f, 10f, 0.5f, -0.5f, 127f, -126f, 1e-8f, -1e-8f) ++
         Seq.fill(4000)((rnd.nextDouble() * 252 - 126).toFloat) ++
         Seq.fill(4000)((rnd.nextDouble() * 2 - 1).toFloat)
@@ -71,7 +71,7 @@ object BorgExpLogTests extends TestSuite {
       utest.assert(got(0) == 1f && got(1) == 2f && got(2) == 0.5f && got(3) == 1024f)
     }
 
-    utest.test("special_values") {
+    test("special_values") {
       val (inf, ninf, nan) = (Float.PositiveInfinity, Float.NegativeInfinity, Float.NaN)
       val l = run(log = true, Seq(0f, -0f, -1f, inf, ninf, nan, 1e-40f))
       utest.assert(l(0) == ninf && l(1) == ninf && l(2).isNaN && l(3) == inf && l(4).isNaN &&

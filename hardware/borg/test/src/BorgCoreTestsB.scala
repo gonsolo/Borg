@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgCoreTestsB extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("write_back_reaches_the_register_file") {
+    test("write_back_reaches_the_register_file") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: write_back_reaches_the_register_file ---")
         idleInputs(core)
@@ -34,7 +34,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("coordLut_injection") {
+    test("coordLut_injection") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: coordLut_injection ---")
         idleInputs(core)
@@ -57,7 +57,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("multi_instruction_program") {
+    test("multi_instruction_program") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: multi_instruction_program ---")
         idleInputs(core)
@@ -83,7 +83,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("dual_page_uniform_buffer") {
+    test("dual_page_uniform_buffer") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: dual_page_uniform_buffer ---")
         idleInputs(core)
@@ -127,7 +127,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("frcp_fp16") {
+    test("frcp_fp16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: frcp_fp16 ---")
         idleInputs(core)
@@ -158,7 +158,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("frsq_fp16") {
+    test("frsq_fp16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: frsq_fp16 ---")
         idleInputs(core)
@@ -190,7 +190,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("ddx_ddy_quad") {
+    test("ddx_ddy_quad") {
       // 4-lane SIMT cross-lane quad derivatives. Zero existing coverage for the
       // This harness drives the 2×2 quad and checks ddx/ddy of both
       // the per-lane coordinate registers and a computed GPR.
@@ -229,7 +229,7 @@ object BorgCoreTestsB extends TestSuite {
       }
     }
 
-    utest.test("ddx_ddy_fine") {
+    test("ddx_ddy_fine") {
       // v = x*y is not linear across the quad: (20.25, 24.75, 24.75, 30.25).
       // Coarse derivatives are the top row / left column everywhere; fine
       // ones each lane's own row (x) or column (y) -- read back through a

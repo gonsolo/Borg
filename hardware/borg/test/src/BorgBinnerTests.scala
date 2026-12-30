@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -57,7 +57,7 @@ object BorgBinnerTests extends TestSuite {
   val tests = Tests {
 
     // Test: idle state outputs
-    utest.test("idle_outputs") {
+    test("idle_outputs") {
       simulate(new BorgBinner(TestMaxTiles)) { d =>
         println("\n--- BorgBinner: idle_outputs ---")
         resetDut(d)
@@ -72,7 +72,7 @@ object BorgBinnerTests extends TestSuite {
     }
 
     // Test: single-tile bbox — one DRAM write
-    utest.test("single_tile") {
+    test("single_tile") {
       simulate(new BorgBinner(TestMaxTiles)) { d =>
         println("\n--- BorgBinner: single_tile ---")
         resetDut(d)
@@ -132,7 +132,7 @@ object BorgBinnerTests extends TestSuite {
     }
 
     // A 512-pixel-tall window: the walk ends after the last tile row instead of wrapping to row 0.
-    utest.test("last_row_of_a_512_pixel_window") {
+    test("last_row_of_a_512_pixel_window") {
       simulate(new BorgBinner(128)) { d =>
         resetDut(d)
         d.io.clearCounts.poke(true.B); d.clock.step(1); d.io.clearCounts.poke(false.B)
@@ -157,7 +157,7 @@ object BorgBinnerTests extends TestSuite {
     }
 
     // Test: 2×2 tile bbox — four DRAM writes
-    utest.test("two_by_two_bbox") {
+    test("two_by_two_bbox") {
       simulate(new BorgBinner(TestMaxTiles)) { d =>
         println("\n--- BorgBinner: two_by_two_bbox ---")
         resetDut(d)
@@ -221,7 +221,7 @@ object BorgBinnerTests extends TestSuite {
     }
 
     // Test: two triangles — count increments correctly
-    utest.test("count_increment") {
+    test("count_increment") {
       simulate(new BorgBinner(TestMaxTiles)) { d =>
         println("\n--- BorgBinner: count_increment ---")
         resetDut(d)
@@ -285,7 +285,7 @@ object BorgBinnerTests extends TestSuite {
     }
 
     // Test: clearCounts resets all per-tile counters
-    utest.test("clear_counts") {
+    test("clear_counts") {
       simulate(new BorgBinner(TestMaxTiles)) { d =>
         println("\n--- BorgBinner: clear_counts ---")
         resetDut(d)

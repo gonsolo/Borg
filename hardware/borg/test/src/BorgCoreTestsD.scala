@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgCoreTestsD extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("backward_branch_runs_a_real_loop") {
+    test("backward_branch_runs_a_real_loop") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: counted loop ---")
         idleInputs(core)
@@ -44,7 +44,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("brnz_polarity_is_the_inverse_of_brz") {
+    test("brnz_polarity_is_the_inverse_of_brz") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: BRNZ polarity ---")
         idleInputs(core)
@@ -70,7 +70,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("negative_zero_counts_as_non_zero") {
+    test("negative_zero_counts_as_non_zero") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: FP16 -0.0 is non-zero to a branch ---")
         idleInputs(core)
@@ -94,7 +94,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("scalar_build_never_reports_branch_divergence") {
+    test("scalar_build_never_reports_branch_divergence") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: divergence flag at fragLanes=1 ---")
         idleInputs(core)
@@ -112,7 +112,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("expush_masks_lanes_whose_condition_is_false") {
+    test("expush_masks_lanes_whose_condition_is_false") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: EXPUSH masks a lane ---")
         idleInputs(core)
@@ -139,7 +139,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("expop_restores_every_lane") {
+    test("expop_restores_every_lane") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: EXPOP restores ---")
         idleInputs(core)
@@ -166,7 +166,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("exelse_runs_exactly_the_complementary_lanes") {
+    test("exelse_runs_exactly_the_complementary_lanes") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: EXELSE ---")
         idleInputs(core)
@@ -200,7 +200,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("nested_expush_only_narrows_never_widens") {
+    test("nested_expush_only_narrows_never_widens") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: nested EXPUSH ---")
         idleInputs(core)
@@ -232,7 +232,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("unbalanced_mask_stack_raises_a_fault_instead_of_going_quiet") {
+    test("unbalanced_mask_stack_raises_a_fault_instead_of_going_quiet") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: EXPOP underflow ---")
         idleInputs(core)
@@ -252,7 +252,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("exany_implements_a_genuinely_divergent_loop") {
+    test("exany_implements_a_genuinely_divergent_loop") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: EXANY -- divergent while loop ---")
         idleInputs(core)
@@ -317,7 +317,7 @@ object BorgCoreTestsD extends TestSuite {
       }
     }
 
-    utest.test("a_shader_using_no_mask_ops_runs_fully_unmasked") {
+    test("a_shader_using_no_mask_ops_runs_fully_unmasked") {
       simulate(new BorgCore(SIMT)) { core =>
         println("\n--- BorgCore: no mask ops -> nothing changes ---")
         idleInputs(core)

@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -44,7 +44,7 @@ object ScissorConfigTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("disabled_passes_everything_including_outside_the_rectangle") {
+    test("disabled_passes_everything_including_outside_the_rectangle") {
       simulate(new ScissorProbe) { d =>
         println("\n--- ScissorConfig: disabled ---")
         // The rectangle is deliberately set to something that would reject
@@ -58,7 +58,7 @@ object ScissorConfigTests extends TestSuite {
       }
     }
 
-    utest.test("bounds_are_half_open_x0_inclusive_x1_exclusive") {
+    test("bounds_are_half_open_x0_inclusive_x1_exclusive") {
       simulate(new ScissorProbe) { d =>
         println("\n--- ScissorConfig: half-open bounds ---")
         // VkRect2D offset (10,20) extent (5,5) -> x in [10,15), y in [20,25).
@@ -83,7 +83,7 @@ object ScissorConfigTests extends TestSuite {
       }
     }
 
-    utest.test("an_empty_rectangle_rejects_everything") {
+    test("an_empty_rectangle_rejects_everything") {
       simulate(new ScissorProbe) { d =>
         println("\n--- ScissorConfig: empty rectangle ---")
         // x0 == x1 is a legal VkRect2D (extent.width == 0) and must discard
@@ -96,7 +96,7 @@ object ScissorConfigTests extends TestSuite {
       }
     }
 
-    utest.test("a_full_screen_rectangle_passes_everything") {
+    test("a_full_screen_rectangle_passes_everything") {
       simulate(new ScissorProbe) { d =>
         println("\n--- ScissorConfig: full-screen rectangle ---")
         // The common case: enabled but covering the whole framebuffer. Must

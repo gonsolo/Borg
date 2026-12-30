@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -122,7 +122,7 @@ object BorgBlendTests extends TestSuite {
     // The multiply-by-a-normalized-factor primitive
     // =========================================================================
 
-    utest.test("mul255_matches_exact_rounding_over_a_wide_sweep") {
+    test("mul255_matches_exact_rounding_over_a_wide_sweep") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: mul255 exactness ---")
         // out.r = mul255(src.r, const.r): CONSTANT_COLOR scales the source,
@@ -151,7 +151,7 @@ object BorgBlendTests extends TestSuite {
     // The factor table
     // =========================================================================
 
-    utest.test("all_15_blend_factors_match_the_spec_table") {
+    test("all_15_blend_factors_match_the_spec_table") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: all 15 VkBlendFactor values ---")
         // Deliberately all-distinct components so a factor that picks the
@@ -172,7 +172,7 @@ object BorgBlendTests extends TestSuite {
       }
     }
 
-    utest.test("src_alpha_saturate_alpha_factor_is_one_not_the_rgb_saturate") {
+    test("src_alpha_saturate_alpha_factor_is_one_not_the_rgb_saturate") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: SRC_ALPHA_SATURATE channel asymmetry ---")
         // As = 100, Ad = 200 -> RGB factor min(100, 55) = 55, alpha factor 255.
@@ -193,7 +193,7 @@ object BorgBlendTests extends TestSuite {
     // The operation table
     // =========================================================================
 
-    utest.test("all_five_blend_ops_match_the_spec") {
+    test("all_five_blend_ops_match_the_spec") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: all 5 VkBlendOp values ---")
         val src = C(200, 100, 50, 180)
@@ -208,7 +208,7 @@ object BorgBlendTests extends TestSuite {
       }
     }
 
-    utest.test("min_and_max_ignore_the_blend_factors") {
+    test("min_and_max_ignore_the_blend_factors") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: MIN/MAX use unfactored operands ---")
         // The trap: applying the factors before min/max is the intuitive
@@ -230,7 +230,7 @@ object BorgBlendTests extends TestSuite {
       }
     }
 
-    utest.test("add_and_subtract_saturate_rather_than_wrap") {
+    test("add_and_subtract_saturate_rather_than_wrap") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: saturation ---")
         val src = C(200, 200, 200, 200)
@@ -252,7 +252,7 @@ object BorgBlendTests extends TestSuite {
     // The case every application actually uses, and the disabled path
     // =========================================================================
 
-    utest.test("src_over_dst_alpha_compositing") {
+    test("src_over_dst_alpha_compositing") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: SRC_ALPHA / ONE_MINUS_SRC_ALPHA (src-over) ---")
         // Half-transparent red over opaque blue: the canonical case, and the
@@ -271,7 +271,7 @@ object BorgBlendTests extends TestSuite {
       }
     }
 
-    utest.test("disabled_blend_passes_source_through_untouched") {
+    test("disabled_blend_passes_source_through_untouched") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: enable=0 is the identity ---")
         val src = C(200, 100, 50, 180)
@@ -291,7 +291,7 @@ object BorgBlendTests extends TestSuite {
     // Cross-product sweep: every factor pair against every op
     // =========================================================================
 
-    utest.test("factor_x_factor_x_op_cross_product_matches_reference") {
+    test("factor_x_factor_x_op_cross_product_matches_reference") {
       simulate(new BorgBlendUnit) { d =>
         println("\n--- BorgBlend: 15 x 15 x 5 cross product ---")
         val src   = C(200, 100, 50, 180)

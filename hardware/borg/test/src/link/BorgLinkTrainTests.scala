@@ -3,7 +3,7 @@
 
 package borg.link
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.EphemeralSimulator._
 import utest._
 
@@ -51,7 +51,7 @@ object BorgLinkTrainTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("locks_from_either_starting_phase") {
+    test("locks_from_either_starting_phase") {
       // Both parities of initial offset must converge; on silicon we do not get to
       // choose which one reset happens to produce.
       for (offset <- Seq(0, 1, 2, 3)) {
@@ -64,7 +64,7 @@ object BorgLinkTrainTests extends TestSuite {
       }
     }
 
-    utest.test("locks_mid_eye_not_on_the_edge") {
+    test("locks_mid_eye_not_on_the_edge") {
       // At N=2 a correctly trained slave beats on the opposite core cycle from the
       // master. Equal phase would mean sampling right at the pin transition.
       for (offset <- Seq(0, 1)) {
@@ -83,7 +83,7 @@ object BorgLinkTrainTests extends TestSuite {
       }
     }
 
-    utest.test("stays_locked") {
+    test("stays_locked") {
       val p = LinkParams(divLog2 = 1, trainBeats = 8)
       simulate(new LinkTrainHarness(p)) { dut =>
         init(dut, 1)
@@ -95,7 +95,7 @@ object BorgLinkTrainTests extends TestSuite {
       }
     }
 
-    utest.test("div4_locks_to_a_stable_phase") {
+    test("div4_locks_to_a_stable_phase") {
       // Note the slave's beat is NOT required to differ from the master's here.
       // The eye that matters is on the slave's captured `inD`, two flops
       // downstream of the pins, so the correct mid-eye placement at N=4 happens to
@@ -124,7 +124,7 @@ object BorgLinkTrainTests extends TestSuite {
       }
     }
 
-    utest.test("link_fast_strap_makes_training_a_no_op") {
+    test("link_fast_strap_makes_training_a_no_op") {
       // N=1: every cycle is a beat, there is no phase to recover, and link_up must
       // still come up so the strap is actually usable post-silicon.
       val p = LinkParams(divLog2 = 1, trainBeats = 8)

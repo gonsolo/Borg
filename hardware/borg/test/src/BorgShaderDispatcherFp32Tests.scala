@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -57,7 +57,7 @@ object BorgShaderDispatcherFp32Tests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("FP32 fragment colour is ROUNDED to FP16, not truncated") {
+    test("FP32 fragment colour is ROUNDED to FP16, not truncated") {
       // Each value is chosen so round-to-nearest and truncate-toward-zero
       // give DIFFERENT FP16 results: the bits below the FP16 mantissa are
       // above the halfway point, so rounding carries into the last kept bit
@@ -97,7 +97,7 @@ object BorgShaderDispatcherFp32Tests extends TestSuite {
       }
     }
 
-    utest.test("FP32 build still drives the tile write at all") {
+    test("FP32 build still drives the tile write at all") {
       // A blunt smoke check that an FP32 dispatcher reaches sTileWrite with
       // the fragment enabled -- the elaboration suites prove it builds, this
       // proves it runs a pixel end to end.

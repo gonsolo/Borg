@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -26,7 +26,7 @@ class SrgbCodecDut extends Module {
 object SrgbCodecTests extends TestSuite {
   def srgb(l: Double) = if (l <= 0.0031308) 12.92 * l else 1.055 * math.pow(l, 1 / 2.4) - 0.055
   val tests = Tests {
-    utest.test("encode_is_exact_and_decode_round_trips") {
+    test("encode_is_exact_and_decode_round_trips") {
       simulate(new SrgbCodecDut) { dut =>
         var bad = 0
         for (h <- 0 until 0x7C00) {
@@ -46,7 +46,7 @@ object SrgbCodecTests extends TestSuite {
         utest.assert(bad == 0)
       }
     }
-    utest.test("piped_codec_matches_three_and_one_cycles_later") {
+    test("piped_codec_matches_three_and_one_cycles_later") {
       simulate(new SrgbCodecDut) { dut =>
         var bad = 0
         val lat = SrgbCodec.encodeLatency

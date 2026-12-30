@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -105,13 +105,13 @@ object BorgAttachmentMsTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("resolve_on_store_with_resident_samples") {
+    test("resolve_on_store_with_resident_samples") {
       simulate(new BorgTestWrapper(suiteCfg)) { borg => resolve(borg, "resident") }
     }
-    utest.test("per_sample_attachments_round_trip_with_resident_samples") {
+    test("per_sample_attachments_round_trip_with_resident_samples") {
       simulate(new BorgTestWrapper(suiteCfg)) { borg => roundTrip(borg, "resident") }
     }
-    utest.test("msaa_coverage_is_per_sample_with_resident_samples") {
+    test("msaa_coverage_is_per_sample_with_resident_samples") {
       simulate(new BorgTestWrapper(suiteCfg)) { borg => coverage(borg, "resident") }
     }
   }

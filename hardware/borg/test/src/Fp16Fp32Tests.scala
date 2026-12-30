@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -109,7 +109,7 @@ object Fp16Fp32Tests extends TestSuite {
     // 1. Round-trip: normal/zero/inf reproduce exactly; subnormal inputs
     // deliberately flush to a signed zero (the documented FTZ behaviour),
     // checked explicitly rather than skipped.
-    utest.test("widen_narrow_roundtrip_sweep") {
+    test("widen_narrow_roundtrip_sweep") {
       val allBits = (0 until 0x10000).filterNot(isNaN16)
       val outputs = scala.collection.mutable.ArrayBuffer.empty[Int]
       simulate(new RoundTrip) { d =>
@@ -128,7 +128,7 @@ object Fp16Fp32Tests extends TestSuite {
     }
 
     // 2a. Widen spot checks against the oracle.
-    utest.test("widen_spot_checks") {
+    test("widen_spot_checks") {
       val vecs = Seq(
         0x0000, 0x8000,           // +-0
         0x3c00, 0xbc00,           // +-1.0
@@ -155,7 +155,7 @@ object Fp16Fp32Tests extends TestSuite {
 
     // 2b. Narrow spot checks: round-to-nearest-even in range, overflow to
     // Inf, underflow (incl. the fp16 subnormal band) flushed to zero.
-    utest.test("narrow_spot_checks") {
+    test("narrow_spot_checks") {
       val cases = Seq(
         (0.0f, "zero"), (-0.0f, "neg zero"), (1.0f, "exact"),
         (1.0f + math.ulp(1.0f) * 4096, "needs rounding, round-down side"),

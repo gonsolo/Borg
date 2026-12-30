@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 import ujson._
@@ -265,7 +265,7 @@ object BorgTests extends TestSuite {
     val pairs = data("pairs").arr.map(p => (p(0).num.toFloat, p(1).num.toFloat)).toSeq
 
     // All FP32 tests share one simulate() call — one Chisel compile
-    utest.test("fp32_tests") {
+    test("fp32_tests") {
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         runBatch(borg, FloatConfig.FP32, ADD, pairs)
         runBatch(borg, FloatConfig.FP32, MUL, pairs)
@@ -290,7 +290,7 @@ object BorgTests extends TestSuite {
     }
 
     // All FP16 tests share one simulate() call — one Chisel compile
-    utest.test("fp16_tests") {
+    test("fp16_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         runBatch(borg, config, ADD, pairs)
@@ -388,7 +388,7 @@ object BorgTests extends TestSuite {
     // NEW TEST GROUP 1: Individual instruction isolation (FP16)
     // Quick, targeted verification of each op with known inputs.
     // =====================================================================
-    utest.test("individual_instruction_fp16_tests") {
+    test("individual_instruction_fp16_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== Individual Instruction FP16 Tests ===")
@@ -425,7 +425,7 @@ object BorgTests extends TestSuite {
     // NEW TEST GROUP 2: Edge-case inputs (FP16)
     // Tests boundary values: zero, near-overflow, very small, neg-zero.
     // =====================================================================
-    utest.test("edge_case_tests") {
+    test("edge_case_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== Edge Case Tests ===")
@@ -473,7 +473,7 @@ object BorgTests extends TestSuite {
     // NEW TEST GROUP 3: MMIO register read/write round-trip (FP16)
     // Verifies the memory-mapped interface for register file and control.
     // =====================================================================
-    utest.test("mmio_register_tests") {
+    test("mmio_register_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== MMIO Register Tests ===")
@@ -530,7 +530,7 @@ object BorgTests extends TestSuite {
     // NEW TEST GROUP 4: Pipeline / multi-instruction programs (FP16)
     // Tests data-dependency chains and full IMEM capacity.
     // =====================================================================
-    utest.test("pipeline_tests") {
+    test("pipeline_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== Pipeline Tests ===")
@@ -632,7 +632,7 @@ object BorgTests extends TestSuite {
     // FRCP tests moved to BorgCoreTests.frcp_fp16 (needs rcpLut BRAM init
     // via coordWriteIsRcp, which is only accessible at BorgCore level).
     // =====================================================================
-    utest.test("frcp_tests") {
+    test("frcp_tests") {
       // Stub — actual FRCP tests are in BorgCoreTests.frcp_fp16
       println("FRCP tests moved to BorgCoreTests.frcp_fp16")
     }
@@ -641,7 +641,7 @@ object BorgTests extends TestSuite {
     // NEW TEST GROUP 6: Edge-case / Inside Flag test (FP16)
     // Verifies that BORG_ITER_INSIDE behaves correctly over r0, r1, r2 updates
     // =====================================================================
-    utest.test("inside_flag_tests") {
+    test("inside_flag_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== Inside Flag Snoop Tests ===")
@@ -722,7 +722,7 @@ object BorgTests extends TestSuite {
     // Verifies that writing to BORG_ITER auto-triggers the shader at PC=0
     // and that data_ready stalls until the shader completes.
     // =====================================================================
-    utest.test("auto_run_tests") {
+    test("auto_run_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== Auto-Run Tests ===")
@@ -813,7 +813,7 @@ object BorgTests extends TestSuite {
     // (where the BRAM write port is accessible for initialization).
     // This test only verifies the MMIO read path for r30/r31 works
     // without asserting specific values (BRAM is uninitialized in simulation).
-    utest.test("coordlut_tests") {
+    test("coordlut_tests") {
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         borg.reset.poke(true.B)
         borg.clock.step(5)
@@ -871,7 +871,7 @@ object BorgTests extends TestSuite {
     // Verifies write/read through the BORG_TILE_CTRL/RG/BZ MMIO interface.
     // Two-step write protocol: write BZ (shadows B/Z), then write RG (fires).
     // =====================================================================
-    utest.test("tile_buffer_mmio_tests") {
+    test("tile_buffer_mmio_tests") {
       val config = FloatConfig.FP32
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>
         println("\n=== Tile Buffer MMIO Tests ===")
@@ -998,7 +998,7 @@ object BorgTests extends TestSuite {
     // This is a pure Chisel/simulation test — no hardware required.
     // BorgConfig.Nexys has hasFlusher=true and hasDMA=true by default.
     // =====================================================================
-    utest.test("hw_flusher_autonomous") {
+    test("hw_flusher_autonomous") {
       val config = FloatConfig.FP32
       // Borg(config) uses BorgConfig.Nexys which has hasFlusher=true
       simulate(new BorgTestWrapper(BorgConfig.Test)) { borg =>

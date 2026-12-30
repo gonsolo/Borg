@@ -3,7 +3,7 @@
 
 package borg.link
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.EphemeralSimulator._
 import utest._
 
@@ -179,7 +179,7 @@ object BorgLinkPhyTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("single_flit_round_trip") {
+    test("single_flit_round_trip") {
       val p = LinkParams()
       simulate(new LinkPhyHarness(p, isDn = true)) { dut =>
         init(dut)
@@ -191,7 +191,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("multi_flit_round_trip") {
+    test("multi_flit_round_trip") {
       val p = LinkParams()
       simulate(new LinkPhyHarness(p, isDn = true)) { dut =>
         init(dut)
@@ -206,7 +206,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("burst_write_length_from_header") {
+    test("burst_write_length_from_header") {
       // The whole point of the log2 burst encoding: a 19-flit packet whose
       // length the receiver knows from flit 0 alone.
       val p = LinkParams()
@@ -221,7 +221,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("back_to_back_packets") {
+    test("back_to_back_packets") {
       val p = LinkParams()
       simulate(new LinkPhyHarness(p, isDn = true)) { dut =>
         init(dut)
@@ -232,7 +232,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("arbitration_d_beats_a") {
+    test("arbitration_d_beats_a") {
       // Fixed priority D over A, non-preemptible. With both valid from the same
       // cycle, D's packet must come out first and intact.
       val p = LinkParams()
@@ -248,7 +248,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("parity_error_detected") {
+    test("parity_error_detected") {
       val p = LinkParams()
       simulate(new LinkPhyHarness(p, isDn = true)) { dut =>
         init(dut)
@@ -261,7 +261,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("framing_error_detected") {
+    test("framing_error_detected") {
       // The corrupted beat must land while the receiver is in sPayload, so use a
       // long burst.  (The pins are registered and the Rx has capture flops, so a
       // beat index is two stages ahead of what the Rx is acting on -- dropping
@@ -279,7 +279,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("resynchronizes_after_error") {
+    test("resynchronizes_after_error") {
       // The self-resynchronizing property: after corruption the receiver may emit
       // garbage for the rest of that packet, but the inter-packet gap must restore
       // alignment so a later packet arrives intact.
@@ -297,7 +297,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("idle_line_is_not_an_error") {
+    test("idle_line_is_not_an_error") {
       // A genuine idle line carries d=0, v=0 and *odd* parity p=1, and must be
       // silent -- otherwise link_err would be meaningless between packets.
       val p = LinkParams()
@@ -313,7 +313,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("dead_cable_fails_parity_every_beat") {
+    test("dead_cable_fails_parity_every_beat") {
       // An unplugged cable reads all-zero, which is *even* parity, so it must
       // fail continuously rather than looking like a quiet idle line.  This is
       // the mechanism that keeps link_up from ever asserting on a dead link.
@@ -333,7 +333,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("div2_beat_rate") {
+    test("div2_beat_rate") {
       // N=2 -- the reset default, 12.5 MHz beats from the 25 MHz core clock.
       val p = LinkParams(divLog2 = 1)
       simulate(new LinkPhyHarness(p, isDn = true)) { dut =>
@@ -345,7 +345,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("div4_beat_rate") {
+    test("div4_beat_rate") {
       val p = LinkParams(divLog2 = 2)
       simulate(new LinkPhyHarness(p, isDn = true)) { dut =>
         init(dut)
@@ -356,7 +356,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("narrow_w8_round_trip") {
+    test("narrow_w8_round_trip") {
       // link_narrow: half the pins, two beats per flit, identical flit format.
       val p = LinkParams(w = 8)
       utest.assert(p.beatsPerFlit == 2)
@@ -369,7 +369,7 @@ object BorgLinkPhyTests extends TestSuite {
       }
     }
 
-    utest.test("narrow_w8_burst") {
+    test("narrow_w8_burst") {
       val p = LinkParams(w = 8)
       simulate(new LinkPhyHarness(p, isDn = false)) { dut =>
         init(dut)

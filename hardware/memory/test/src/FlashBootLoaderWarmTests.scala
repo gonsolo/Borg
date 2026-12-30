@@ -22,7 +22,7 @@ import utest._
 object FlashBootLoaderWarmTests extends TestSuite {
   val tests: Tests = Tests {
 
-    utest.test("warm_reload_scratch_copy") {
+    test("warm_reload_scratch_copy") {
       // Use small parameters so the test is fast: scratch at word 0x10, copy a
       // 6-byte image (3 words).  Header = size(LE u32) at scratch[0..1].
       val SCRATCH = 0x10

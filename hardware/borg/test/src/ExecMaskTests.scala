@@ -3,14 +3,14 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
 /** The counters give the masks a stack of enclosing masks would, at any depth. */
 object ExecMaskTests extends TestSuite {
   val tests = Tests {
-    utest.test("counters_match_a_mask_stack_40_deep") {
+    test("counters_match_a_mask_stack_40_deep") {
       simulate(new ExecMask(4, 2)) { m =>
         val rnd = new scala.util.Random(7)
         val all = 15
@@ -52,7 +52,7 @@ object ExecMaskTests extends TestSuite {
         utest.assert(m.io.fault.peek().litToBoolean)
       }
     }
-    utest.test("a_barrier_resume_starts_inside_its_levels") {
+    test("a_barrier_resume_starts_inside_its_levels") {
       simulate(new ExecMask(4, 2)) { m =>
         m.io.push.poke(false.B); m.io.els.poke(false.B); m.io.pop.poke(false.B);
         m.io.slot.poke(0.U); m.io.startSlot.poke(0.U)

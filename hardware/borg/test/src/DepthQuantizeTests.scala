@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -41,7 +41,7 @@ object DepthQuantizeTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("dequantize16_sampled_values") {
+    test("dequantize16_sampled_values") {
       // Exhaustive 65536 pokes is expensive in simulation; sample across the
       // range instead (fine steps near zero, where the flush-to-zero-below-4
       // guard and the exponent boundary both live, plus coarser coverage
@@ -66,7 +66,7 @@ object DepthQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("dequantize16_zero_and_max") {
+    test("dequantize16_zero_and_max") {
       simulate(new DepthQuantizeHarness) { dut =>
         dut.u16In.poke(0.U)
         utest.assert(dut.fp16Out.peek().litValue == 0)
@@ -76,7 +76,7 @@ object DepthQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("quantize16_matches_round_reference") {
+    test("quantize16_matches_round_reference") {
       simulate(new DepthQuantizeHarness) { dut =>
         val samples = (0 to 1000).map(_ / 1000.0f) ++
           Seq(0.0f, 1.0f, 1.0f / 65535, 65534.5f / 65535, 0.5f / 65535, 0.9999f, 0.0001f)
@@ -100,7 +100,7 @@ object DepthQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("quantize16_clamps_out_of_range") {
+    test("quantize16_clamps_out_of_range") {
       simulate(new DepthQuantizeHarness) { dut =>
         // Exactly 1.0 (exp=15,mant=0) and anything >1.0 must clamp to 65535.
         dut.fp16In.poke(floatToBits(1.0f, FloatConfig.FP16).U(16.W))
@@ -116,7 +116,7 @@ object DepthQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("quantize16_boundary_exp9_no_discontinuity") {
+    test("quantize16_boundary_exp9_no_discontinuity") {
       // exp==9 is the left/right-shift boundary in quantize16's derivation
       // -- exercise it directly (value = 2^(9-15) = 1/64) plus its
       // immediate neighbours, since a boundary sign error would show up as
@@ -130,7 +130,7 @@ object DepthQuantizeTests extends TestSuite {
         utest.assert(math.abs(got - want) <= 1)
       }
     }
-    utest.test("fp32_depth_round_trips_every_d16_value") {
+    test("fp32_depth_round_trips_every_d16_value") {
       // Every one of the 65,536 D16 values must survive load (u -> FP32) and
       // store (FP32 -> u) unchanged, and the FP32 must be u/65535 to within
       // FP32's own precision. FP16 tile depth failed this for most of them.
@@ -147,7 +147,7 @@ object DepthQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("quantize16_fp32_is_round_of_value_times_65535") {
+    test("quantize16_fp32_is_round_of_value_times_65535") {
       simulate(new DepthQuantizeFp32Harness) { d =>
         val rnd = new scala.util.Random(7)
         val samples = Seq(0.0f, 1.0f, 0.5f, 1e-6f, 0.99999f, 1.5f, -0.25f) ++

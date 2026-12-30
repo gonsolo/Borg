@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSimFast.{simulate,
   toTestableClock, toTestableSInt, toTestableUInt, toTestableBool,
   toTestableReset, toTestableEnum, toTestableRecord, toTestableVec, toTestableData
@@ -240,14 +240,14 @@ object BorgGpuMemWordTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("fp32_store_load_direct") {
+    test("fp32_store_load_direct") {
       simulate(new BorgTestWrapper(cfg), additionalResetCycles = 4) { d => storeLoadScenario(d) }
     }
 
-    utest.test("two_simultaneous_bindings_dont_alias") {
+    test("two_simultaneous_bindings_dont_alias") {
       simulate(new BorgTestWrapper(cfg), additionalResetCycles = 4) { d => multiBindingScenario(d) }
     }
-    utest.test("fp32_store_load_over_link") {
+    test("fp32_store_load_over_link") {
       // Used to fail intermittently: a one-cycle reset releases the link
       // slave while Borg's registered reset copies still lag, so a unit's
       // undefined pre-reset state could glitch a gpuMem request high for a

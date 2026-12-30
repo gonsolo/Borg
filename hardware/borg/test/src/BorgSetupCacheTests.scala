@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -71,22 +71,22 @@ object BorgSetupCacheTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("interleaved_triangles_keep_their_setup_with_two_uniform_pages") {
+    test("interleaved_triangles_keep_their_setup_with_two_uniform_pages") {
       simulate(new BorgTestWrapper(suiteCfg.copy(maxUniforms = 64))) { borg =>
         interleaved(borg, "64 uniforms")
       }
     }
-    utest.test("a_fan_keeps_its_setups_with_eight_uniform_pages") {
+    test("a_fan_keeps_its_setups_with_eight_uniform_pages") {
       simulate(new BorgTestWrapper(suiteCfg.copy(maxUniforms = 256))) { borg =>
         fan(borg, "256 uniforms")
       }
     }
-    utest.test("a_fan_keeps_its_setups_with_two_uniform_pages") {
+    test("a_fan_keeps_its_setups_with_two_uniform_pages") {
       simulate(new BorgTestWrapper(suiteCfg.copy(maxUniforms = 64))) { borg =>
         fan(borg, "64 uniforms")
       }
     }
-    utest.test("interleaved_triangles_keep_their_setup_with_one_uniform_page") {
+    test("interleaved_triangles_keep_their_setup_with_one_uniform_page") {
       simulate(new BorgTestWrapper(suiteCfg.copy(maxUniforms = 32))) { borg =>
         interleaved(borg, "32 uniforms")
       }

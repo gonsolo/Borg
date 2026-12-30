@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("src_over_blends_against_the_stored_tile_colour") {
+    test("src_over_blends_against_the_stored_tile_colour") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: src-over against the tile buffer ---")
         pokeIdle(d)
@@ -43,7 +43,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("alpha_defaults_to_opaque_when_the_shader_never_writes_r24") {
+    test("alpha_defaults_to_opaque_when_the_shader_never_writes_r24") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: r24 defaults to 1.0 ---")
         pokeIdle(d)
@@ -70,7 +70,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("r24_alpha_reaches_the_blend_unit_and_changes_the_result") {
+    test("r24_alpha_reaches_the_blend_unit_and_changes_the_result") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: r24 alpha sweep ---")
         pokeIdle(d)
@@ -100,7 +100,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("blending_does_not_bypass_the_depth_test") {
+    test("blending_does_not_bypass_the_depth_test") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: blend + failing depth test ---")
         pokeIdle(d)
@@ -124,7 +124,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("stencil_disabled_leaves_the_plane_untouched") {
+    test("stencil_disabled_leaves_the_plane_untouched") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- BorgShaderDispatcher: stencil disabled ---")
         pokeIdle(d)
@@ -143,7 +143,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("failing_stencil_kills_the_fragment_but_still_writes_the_plane") {
+    test("failing_stencil_kills_the_fragment_but_still_writes_the_plane") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- BorgShaderDispatcher: stencil fail arm ---")
         pokeIdle(d)
@@ -166,7 +166,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("depth_fail_arm_runs_depthFailOp_not_passOp") {
+    test("depth_fail_arm_runs_depthFailOp_not_passOp") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- BorgShaderDispatcher: depthFail arm ---")
         pokeIdle(d)
@@ -187,7 +187,7 @@ object BorgShaderDispatcherTestsC extends TestSuite {
       }
     }
 
-    utest.test("both_pass_arm_writes_the_fragment_and_runs_passOp") {
+    test("both_pass_arm_writes_the_fragment_and_runs_passOp") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- BorgShaderDispatcher: pass arm ---")
         pokeIdle(d)

@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -24,7 +24,7 @@ import utest._
   */
 object BorgStencilTests extends TestSuite {
 
-  import BorgStencil._
+  import BorgStencil.{test => _, _}
 
   // --- Reference model ------------------------------------------------------
 
@@ -104,7 +104,7 @@ object BorgStencilTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("disabled_stencil_is_the_pre_stencil_behaviour") {
+    test("disabled_stencil_is_the_pre_stencil_behaviour") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: enable=0 ---")
         // Configured with state that would visibly change things if the gate
@@ -120,7 +120,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("all_8_compare_ops_against_the_stored_value") {
+    test("all_8_compare_ops_against_the_stored_value") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: all 8 VkCompareOp values ---")
         // reference = 0x40 against stored 0x30 / 0x40 / 0x50, i.e. ref >, ==,
@@ -143,7 +143,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("all_8_stencil_ops_including_the_clamp_wrap_boundaries") {
+    test("all_8_stencil_ops_including_the_clamp_wrap_boundaries") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: all 8 VkStencilOp values at 0, mid, 255 ---")
         for ((name, op) <- ALL_STENCIL_OPS) {
@@ -168,7 +168,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("the_buffer_is_written_on_all_three_outcomes") {
+    test("the_buffer_is_written_on_all_three_outcomes") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: three-way branch selects the right op ---")
         // Three distinguishable ops so the arm taken is unambiguous from the
@@ -197,7 +197,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("compare_mask_masks_the_reference_too") {
+    test("compare_mask_masks_the_reference_too") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: compareMask applies to both operands ---")
         // reference 0xF5, stored 0x05, mask 0x0F. Masking only the stored
@@ -211,7 +211,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("write_mask_gates_the_write_not_the_operation") {
+    test("write_mask_gates_the_write_not_the_operation") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: writeMask is a bit-level merge ---")
         // INVERT of 0x0F is 0xF0; with writeMask 0x3C only those bits move:
@@ -231,7 +231,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("front_and_back_faces_use_separate_state") {
+    test("front_and_back_faces_use_separate_state") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: face selection ---")
         // Vulkan always has independent front/back state -- no feature bit
@@ -253,7 +253,7 @@ object BorgStencilTests extends TestSuite {
       }
     }
 
-    utest.test("compare_x_op_x_depth_cross_product_matches_reference") {
+    test("compare_x_op_x_depth_cross_product_matches_reference") {
       simulate(new BorgStencilUnit) { d =>
         println("\n--- BorgStencil: cross product against the reference model ---")
         var n = 0

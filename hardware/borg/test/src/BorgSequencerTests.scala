@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSimFast.{simulate,
   toTestableClock, toTestableSInt, toTestableUInt, toTestableBool,
   toTestableReset, toTestableEnum, toTestableRecord, toTestableVec, toTestableData
@@ -168,7 +168,7 @@ object BorgSequencerTests extends TestSuite {
     // takes far longer than the few seconds each scenario simulates. Every
     // scenario resets the DUT as its first act, and a failure still names the
     // scenario it came from.
-    utest.test("sequencer scenarios (one shared BorgTestWrapper build)") {
+    test("sequencer scenarios (one shared BorgTestWrapper build)") {
       BorgDrawSim.run(suiteCfg) { (borg, mirror) =>
         val failures = scala.collection.mutable.ArrayBuffer[(String, Throwable)]()
         var scenarios = 0

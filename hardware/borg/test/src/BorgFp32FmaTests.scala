@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -68,7 +68,7 @@ object BorgFp32FmaTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("fp32_fma_is_correctly_rounded") {
+    test("fp32_fma_is_correctly_rounded") {
       for (cfg <- Seq(BorgConfig.Test)) {
         val vectors = randomTriples(6000, 1) ++
           (for (a <- edges; b <- edges; c <- edges) yield (a, b, c))

@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -86,7 +86,7 @@ object BorgRasterizerTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("tile_origin_init") {
+    test("tile_origin_init") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: tile_origin_init ---")
         pokeIdle(rast)
@@ -106,7 +106,7 @@ object BorgRasterizerTests extends TestSuite {
       }
     }
 
-    utest.test("tile_walk_4x4") {
+    test("tile_walk_4x4") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: tile_walk_4x4 ---")
         pokeIdle(rast)
@@ -140,7 +140,7 @@ object BorgRasterizerTests extends TestSuite {
       }
     }
 
-    utest.test("inside_flag_snooping") {
+    test("inside_flag_snooping") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: inside_flag_snooping ---")
         pokeIdle(rast)
@@ -209,7 +209,7 @@ object BorgRasterizerTests extends TestSuite {
       }
     }
 
-    utest.test("trigger_and_stall") {
+    test("trigger_and_stall") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: trigger_and_stall ---")
         pokeIdle(rast)
@@ -257,7 +257,7 @@ object BorgRasterizerTests extends TestSuite {
 
     // --- Step 10.6.2: Shader chaining tests ---
 
-    utest.test("chain_outside_pixel_no_frag") {
+    test("chain_outside_pixel_no_frag") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: chain_outside_pixel_no_frag ---")
         pokeIdle(rast)
@@ -302,7 +302,7 @@ object BorgRasterizerTests extends TestSuite {
       }
     }
 
-    utest.test("chain_inside_pixel_triggers_frag") {
+    test("chain_inside_pixel_triggers_frag") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: chain_inside_pixel_triggers_frag ---")
         pokeIdle(rast)
@@ -360,7 +360,7 @@ object BorgRasterizerTests extends TestSuite {
       }
     }
 
-    utest.test("chain_disabled_when_frag_pc_zero") {
+    test("chain_disabled_when_frag_pc_zero") {
       simulate(new BorgRasterizer(config)) { rast =>
         println("\n--- BorgRasterizer: chain_disabled_when_frag_pc_zero ---")
         pokeIdle(rast)

@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("pixel_ready_triggers_rast_shader") {
+    test("pixel_ready_triggers_rast_shader") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: pixel_ready_triggers_rast_shader ---")
         pokeIdle(d)
@@ -40,7 +40,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("outside_pixel_releases_stall_without_frag") {
+    test("outside_pixel_releases_stall_without_frag") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: outside_pixel_releases_stall_without_frag ---")
         pokeIdle(d)
@@ -68,7 +68,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("inside_pixel_chains_to_frag_then_tile_write") {
+    test("inside_pixel_chains_to_frag_then_tile_write") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: inside_pixel_chains_to_frag_then_tile_write ---")
         pokeIdle(d)
@@ -144,7 +144,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("stall_held_across_all_phases") {
+    test("stall_held_across_all_phases") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: stall_held_across_all_phases ---")
         pokeIdle(d)
@@ -177,7 +177,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("frag_pc_zero_disables_chain") {
+    test("frag_pc_zero_disables_chain") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: frag_pc_zero_disables_chain ---")
         pokeIdle(d)
@@ -201,7 +201,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("negative_zero_fp16_is_inside") {
+    test("negative_zero_fp16_is_inside") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: negative_zero_fp16_is_inside ---")
         println("  ⚠ FP16 -0.0 (0x8000): sign_bit=1, magnitude=0 → NOT outside → inside")
@@ -226,7 +226,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("tile_index_uses_shader_tile_index") {
+    test("tile_index_uses_shader_tile_index") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: tile_index_uses_shader_tile_index ---")
         pokeIdle(d)
@@ -249,7 +249,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("phase_observable_at_every_step") {
+    test("phase_observable_at_every_step") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: phase_observable_at_every_step ---")
         pokeIdle(d)
@@ -288,7 +288,7 @@ object BorgShaderDispatcherTestsA extends TestSuite {
       }
     }
 
-    utest.test("inside_flag_guard_blocks_tile_write") {
+    test("inside_flag_guard_blocks_tile_write") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: inside_flag_guard_blocks_tile_write ---")
         pokeIdle(d)

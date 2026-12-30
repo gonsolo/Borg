@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -1307,76 +1307,76 @@ object BorgDrawTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("copies_are_ordered_with_passes") {
+    test("copies_are_ordered_with_passes") {
       run("copies around passes", suiteCfg)(copiesAroundPasses)
     }
-    utest.test("several_colour_attachments") {
+    test("several_colour_attachments") {
       run("colour attachments", suiteCfg)(attachments)
     }
-    utest.test("render_windows_and_non_square_framebuffers") {
+    test("render_windows_and_non_square_framebuffers") {
       run("render windows", suiteCfg)(windows)
     }
-    utest.test("the_box_cache_skips_triangles_outside_the_window") {
+    test("the_box_cache_skips_triangles_outside_the_window") {
       run("box cache", suiteCfg)(boxCache)
     }
-    utest.test("box_slices_fill_the_cache_without_binning") {
+    test("box_slices_fill_the_cache_without_binning") {
       run("box slices", suiteCfg)(boxSlices)
     }
-    utest.test("depth_is_tested_per_sample") {
+    test("depth_is_tested_per_sample") {
       run("per-sample depth", suiteCfg)(perSampleDepth)
     }
-    utest.test("sample_mask_alpha_to_coverage_and_smask") {
+    test("sample_mask_alpha_to_coverage_and_smask") {
       run("sample masks", suiteCfg)(masks)
     }
-    utest.test("shared_edges_are_covered_exactly_once") {
+    test("shared_edges_are_covered_exactly_once") {
       run("watertight shared edges", suiteCfg)(watertight)
     }
-    utest.test("varyings_are_perspective_correct") {
+    test("varyings_are_perspective_correct") {
       run("perspective-correct varyings", suiteCfg)(perspective)
     }
-    utest.test("near_plane_and_corners_behind_the_eye_clip_without_clipping") {
+    test("near_plane_and_corners_behind_the_eye_clip_without_clipping") {
       run("near plane, w <= 0", suiteCfg)(nearPlane)
     }
-    utest.test("single_sample_rasterization") {
+    test("single_sample_rasterization") {
       run("one sample", suiteCfg)(singleSample)
     }
-    utest.test("depth_bias_constant_and_slope") {
+    test("depth_bias_constant_and_slope") {
       run("depth bias", suiteCfg)(depthBias)
     }
-    utest.test("far_and_near_plane_primitives_are_inside") {
+    test("far_and_near_plane_primitives_are_inside") {
       run("far plane", suiteCfg)(farPlane)
     }
-    utest.test("flat_shading_uses_the_provoking_vertex") {
+    test("flat_shading_uses_the_provoking_vertex") {
       run("flat strip", suiteCfg)(flatStrip)
     }
-    utest.test("non_finite_positions_cover_nothing") {
+    test("non_finite_positions_cover_nothing") {
       run("non-finite", suiteCfg)(nonFinite)
     }
-    utest.test("an_empty_render_list_clears_every_tile") {
+    test("an_empty_render_list_clears_every_tile") {
       run("empty list", suiteCfg)(emptyListClears)
     }
-    utest.test("render_list_of_draws_with_two_states") {
+    test("render_list_of_draws_with_two_states") {
       run("render list", suiteCfg)(renderList)
     }
-    utest.test("a_full_bin_renders_in_parts") {
+    test("a_full_bin_renders_in_parts") {
       run("partial render", suiteCfg)(partialRender)
     }
-    utest.test("a_render_list_renders_in_parts") {
+    test("a_render_list_renders_in_parts") {
       run("render list in parts", suiteCfg)(renderListParts)
     }
-    utest.test("render_list_states_with_one_fragment_shader") {
+    test("render_list_states_with_one_fragment_shader") {
       run("render list, one shader", suiteCfg)(renderListOneShader)
     }
-    utest.test("strips_fans_indices_restart_and_instances") {
+    test("strips_fans_indices_restart_and_instances") {
       run("topologies", suiteCfg)(topologies)
     }
-    utest.test("branches_of_quads_in_flight_keep_their_offsets") {
+    test("branches_of_quads_in_flight_keep_their_offsets") {
       run("branches per slot", suiteCfg)(branchesPerSlot)
     }
-    utest.test("vertex_bound_draw_cycles") {
+    test("vertex_bound_draw_cycles") {
       run("vertex-bound draw", suiteCfg)(vertexBound)
     }
-    utest.test("setup_stores_once_and_vertex_loads_hit_the_cache") {
+    test("setup_stores_once_and_vertex_loads_hit_the_cache") {
       run("record and vertex traffic", suiteCfg)(recordAndVertexTraffic)
     }
   }
@@ -1388,25 +1388,25 @@ object BorgDrawTests extends TestSuite {
 object BorgDrawQuadTests extends TestSuite {
   import BorgDrawTests._
   val tests = Tests {
-    utest.test("render_to_texture_and_sample_it") {
+    test("render_to_texture_and_sample_it") {
       run("render to texture, 4 lanes", quadCfg)(renderToTexture)
     }
-    utest.test("raw_colour_formats_and_tld") {
+    test("raw_colour_formats_and_tld") {
       run("RAW colour formats, 4 lanes", quadCfg)(rawFormats)
     }
-    utest.test("srgb_attachment_in_the_tile_path") {
+    test("srgb_attachment_in_the_tile_path") {
       run("sRGB attachment, 4 lanes", quadCfg)(srgbAttachment(_))
     }
-    utest.test("fragment_outputs_through_csrs") {
+    test("fragment_outputs_through_csrs") {
       run("CSR outputs, 4 lanes", quadCfg)(csrOutputs)
     }
-    utest.test("d16_depth_is_invariant_across_store_and_reload") {
+    test("d16_depth_is_invariant_across_store_and_reload") {
       run("D16 invariance, 4 lanes", quadCfg)(depthInvariance)
     }
-    utest.test("render_list_of_draws_with_two_states") {
+    test("render_list_of_draws_with_two_states") {
       run("render list, 4 lanes", quadCfg)(renderList)
     }
-    utest.test("simt_corners_one_per_lane") {
+    test("simt_corners_one_per_lane") {
       run("4 lanes, 4 lanes", quadCfg){ rig => perspective(rig); nearPlane(rig); topologies(rig) }
     }
   }
@@ -1416,8 +1416,8 @@ object BorgDrawQuadTests extends TestSuite {
 object BorgDrawContextTests extends TestSuite {
   import BorgDrawTests._
   val tests = Tests {
-    utest.test("interleaved_draws_switch_without_a_drain") { contextsMatchOne(msaa = false) }
-    utest.test("interleaved_draws_switch_without_a_drain_at_msaa") { contextsMatchOne(msaa = true) }
+    test("interleaved_draws_switch_without_a_drain") { contextsMatchOne(msaa = false) }
+    test("interleaved_draws_switch_without_a_drain_at_msaa") { contextsMatchOne(msaa = true) }
   }
 }
 
@@ -1425,25 +1425,25 @@ object BorgDrawContextTests extends TestSuite {
 object BorgDrawWaferTests extends TestSuite {
   import BorgDrawTests._
   val tests = Tests {
-    utest.test("single_sample_rasterization") {
+    test("single_sample_rasterization") {
       run("one sample, Wafer sizing", waferCfg)(singleSample)
     }
-    utest.test("raw_colour_formats_and_tld") {
+    test("raw_colour_formats_and_tld") {
       run("RAW colour formats, Wafer sizing", waferCfg)(rawFormats)
     }
-    utest.test("srgb_attachment_in_the_tile_path") {
+    test("srgb_attachment_in_the_tile_path") {
       run("sRGB attachment, Wafer sizing", waferCfg)(srgbAttachment(_))
     }
-    utest.test("d16_depth_is_invariant_across_store_and_reload") {
+    test("d16_depth_is_invariant_across_store_and_reload") {
       run("D16 invariance, Wafer sizing", waferCfg)(depthInvariance)
     }
-    utest.test("far_and_near_plane_primitives_are_inside") {
+    test("far_and_near_plane_primitives_are_inside") {
       run("far plane, Wafer sizing", waferCfg)(farPlane)
     }
-    utest.test("render_list_of_draws_with_two_states") {
+    test("render_list_of_draws_with_two_states") {
       run("render list, Wafer sizing", waferCfg)(renderList)
     }
-    utest.test("wafer_sizing") {
+    test("wafer_sizing") {
       run("Wafer sizing, Wafer sizing", waferCfg){
         rig => perspective(rig); nearPlane(rig); topologies(rig) }
     }

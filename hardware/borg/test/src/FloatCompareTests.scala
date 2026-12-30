@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -35,7 +35,7 @@ object FloatCompareTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("ieee_compares") {
+    test("ieee_compares") {
       val ops = Seq[(Int, (Int, Int) => Long)](
         RvInt.Flt -> ((a, b) => bit(f(a) < f(b))), RvInt.Fle -> ((a, b) => bit(f(a) <= f(b))),
         RvInt.Feq -> ((a, b) => bit(f(a) == f(b))), RvInt.Fmin -> ((a, b) => minMax(a, b, false)),

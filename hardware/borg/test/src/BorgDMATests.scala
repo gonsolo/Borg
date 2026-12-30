@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -74,19 +74,19 @@ object BorgDMATests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("reads_in_bursts_of_16") {
+    test("reads_in_bursts_of_16") {
       val (words, reqs) = burstDma(bursts = true)
       utest.assert(words == (0 until 20).map(i => BigInt(0x100 + 4 * i)))
       utest.assert(reqs == Seq((BigInt(0x100), 16), (BigInt(0x140), 4)))
     }
 
-    utest.test("reads_a_word_a_request_without_bursts") {
+    test("reads_a_word_a_request_without_bursts") {
       val (words, reqs) = burstDma(bursts = false)
       utest.assert(words == (0 until 20).map(i => BigInt(0x100 + 4 * i)))
       utest.assert(reqs.length == 20)
     }
 
-    utest.test("uniform_dma_carries_full_32_bits_at_fp32") {
+    test("uniform_dma_carries_full_32_bits_at_fp32") {
       simulate(new BorgDMA(BorgConfig.Nexys)) { dma => // Default is FP32
         // both halves set -- a 16-bit truncation would lose 0x89AB
         val word = BigInt("89ABCDEF", 16)

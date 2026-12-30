@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -45,7 +45,7 @@ object BorgCoreRvTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("op_matches_riscv") {
+    test("op_matches_riscv") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         val ops = Seq[(String, (Int, Int, Int) => BigInt)](
@@ -64,7 +64,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("op_imm_matches_riscv") {
+    test("op_imm_matches_riscv") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         val rd = run(core, Seq(
@@ -78,7 +78,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("lui_addi_and_auipc") {
+    test("lui_addi_and_auipc") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         // 0x12345678 = LUI 0x12345 + 0x678; 0xdeadbeef needs LUI 0xdeadc + (-0x111).
@@ -90,7 +90,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("csrrw_drives_the_csr_port_of_active_lanes") {
+    test("csrrw_drives_the_csr_port_of_active_lanes") {
       simulate(new BorgCore(BorgConfig.Nexys)) { core =>
         idleInputs(core)
         pokeQuad(core)
@@ -118,7 +118,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("loads_stores_and_csr_root") {
+    test("loads_stores_and_csr_root") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         resetCore(core)
@@ -139,7 +139,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("branches_and_jal") {
+    test("branches_and_jal") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         val skip = 8   // bytes: over one instruction
@@ -156,7 +156,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("zmmul_zicond_zbb_match_riscv") {
+    test("zmmul_zicond_zbb_match_riscv") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         def sx(x: BigInt) = BigInt(s(x)); def p(x: BigInt) = x & M
@@ -206,7 +206,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("zfinx_and_zhinxmin_match_riscv") {
+    test("zfinx_and_zhinxmin_match_riscv") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         def f(x: Float) = BigInt(java.lang.Float.floatToRawIntBits(x)) & M
@@ -249,7 +249,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("system_value_csrs") {
+    test("system_value_csrs") {
       simulate(new BorgCore(BorgConfig.Nexys)) { core =>
         idleInputs(core)
         pokeQuad(core)
@@ -269,7 +269,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("custom_forms") {
+    test("custom_forms") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         // FRCP of 2; a masked-off EXPUSH skips the then arm; DDX of a uniform value.
@@ -282,7 +282,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("fexp2_and_flog2_write_their_lanes") {
+    test("fexp2_and_flog2_write_their_lanes") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         val rd = run(core, Seq(FLOG2(2, 1), FEXP2(3, 2), FLOG2(4, 3), ADDI(5, 4, 0)),
@@ -293,7 +293,7 @@ object BorgCoreRvTests extends TestSuite {
       }
     }
 
-    utest.test("x0_reads_zero_and_drops_writes") {
+    test("x0_reads_zero_and_drops_writes") {
       simulate(new BorgCore(config)) { core =>
         idleInputs(core)
         // r0 holds 5: a read sees 0 and a write is dropped.

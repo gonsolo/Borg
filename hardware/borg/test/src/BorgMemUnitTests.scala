@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 import BorgCoreTestHelpers._
@@ -46,7 +46,7 @@ object BorgMemUnitTests extends TestSuite {
     scala.collection.mutable.Map((0 until n).map(i => BigInt(a + 4 * i) -> BigInt(7)): _*)
 
   val tests = Tests {
-    utest.test("a_line_of_stores_is_one_burst_the_cache_keeps") {
+    test("a_line_of_stores_is_one_burst_the_cache_keeps") {
       val mem = seeded(0x100, 4)
       val (p, r) = run(0x100, Seq(Opcodes.LW(11, 9, 0), Opcodes.SW(0, 9, 10),
         Opcodes.LW(12, 9, 0)), mem, readBack = Seq(11, 12))
@@ -55,7 +55,7 @@ object BorgMemUnitTests extends TestSuite {
       utest.assert(p.writes == 1 && p.wrBursts == 1 && p.reads == 1)
       utest.assert(r == Seq(BigInt(7), BigInt(40)))
     }
-    utest.test("a_run_stops_at_the_line_end") {
+    test("a_run_stops_at_the_line_end") {
       val mem = seeded(0x104, 4)
       val (p, r) = run(0x104, Seq(Opcodes.LW(11, 9, 0), Opcodes.SW(0, 9, 10),
         Opcodes.LW(12, 9, 0)), mem, readBack = Seq(12))
@@ -63,20 +63,20 @@ object BorgMemUnitTests extends TestSuite {
       utest.assert(words(mem, 0x104, 4) == (40 to 43).map(BigInt(_)))
       utest.assert(p.writes == 3 && p.wrBursts == 1 && p.reads == 2 && r == Seq(BigInt(40)))
     }
-    utest.test("stores_to_one_word_keep_lane_order") {
+    test("stores_to_one_word_keep_lane_order") {
       val mem = seeded(0x200, 1)
       val (p, _) = run(0x200, Seq(Opcodes.SW(0, 1, 10), Opcodes.LW(12, 1, 0), Opcodes.SW(4, 1, 12)),
         mem)
       utest.assert(p.writes == 8 && words(mem, 0x200, 2) == Seq(BigInt(43), BigInt(43)))
     }
-    utest.test("a_helper_lane_splits_the_run") {
+    test("a_helper_lane_splits_the_run") {
       val mem = seeded(0x300, 4)
       val (p, _) = run(0x300, Seq(Opcodes.SW(0, 9, 10)), mem,
         helpers = Seq(false, false, true, false))
       utest.assert(words(mem, 0x300, 4) == Seq(40, 41, 7, 43).map(BigInt(_)))
       utest.assert(p.writes == 2 && p.wrBursts == 1)
     }
-    utest.test("a_second_access_waits_in_the_unit") {
+    test("a_second_access_waits_in_the_unit") {
       // Six loads of one cached word, each into its own register: the next issues while the last
       // is in the unit; a dependent ADD still waits for its load.
       val mem = seeded(0x500, 1)
@@ -85,7 +85,7 @@ object BorgMemUnitTests extends TestSuite {
       println(s"  reads ${p.reads}, r17 $r")
       utest.assert(r == Seq(BigInt(14)) && p.reads == 1)
     }
-    utest.test("amo_after_a_burst_reads_the_stored_words") {
+    test("amo_after_a_burst_reads_the_stored_words") {
       val mem = seeded(0x400, 4)
       val (p, r) = run(0x400, Seq(Opcodes.SW(0, 9, 10), Opcodes.AMOADD_W(11, 9, 10),
         Opcodes.LW(12, 9, 0)), mem, readBack = Seq(11, 12))

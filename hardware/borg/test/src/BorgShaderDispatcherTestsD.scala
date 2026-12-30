@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("a_discarded_fragment_performs_no_stencil_operation") {
+    test("a_discarded_fragment_performs_no_stencil_operation") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- BorgShaderDispatcher: discard suppresses the stencil write ---")
         pokeIdle(d)
@@ -57,7 +57,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("color_write_mask_keeps_the_destination_on_masked_channels") {
+    test("color_write_mask_keeps_the_destination_on_masked_channels") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: colorWriteMask ---")
         pokeIdle(d)
@@ -87,7 +87,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("scissor_reject_kills_the_fragment_and_its_stencil_op") {
+    test("scissor_reject_kills_the_fragment_and_its_stencil_op") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- BorgShaderDispatcher: scissor verdict ---")
         pokeIdle(d)
@@ -120,7 +120,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("dst_alpha_factors_read_the_alpha_plane_not_a_hardcoded_one") {
+    test("dst_alpha_factors_read_the_alpha_plane_not_a_hardcoded_one") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: DST_ALPHA reads the plane ---")
         pokeIdle(d)
@@ -148,7 +148,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("blended_alpha_is_stored_back_and_gated_by_the_mask_A_bit") {
+    test("blended_alpha_is_stored_back_and_gated_by_the_mask_A_bit") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: alpha write-back ---")
         pokeIdle(d)
@@ -183,7 +183,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("alpha_passes_through_unblended_when_blending_is_off") {
+    test("alpha_passes_through_unblended_when_blending_is_off") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: alpha with blending off ---")
         pokeIdle(d)
@@ -201,7 +201,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("msaa_serialized_writes_use_each_samples_own_destination") {
+    test("msaa_serialized_writes_use_each_samples_own_destination") {
       simulate(new BorgShaderDispatcher(MSAA_BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: per-sample MSAA writes ---")
         pokeIdle(d)
@@ -277,7 +277,7 @@ object BorgShaderDispatcherTestsD extends TestSuite {
       }
     }
 
-    utest.test("msaa_partial_coverage_only_writes_the_covered_samples") {
+    test("msaa_partial_coverage_only_writes_the_covered_samples") {
       simulate(new BorgShaderDispatcher(MSAA_BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: partial coverage, serialized ---")
         pokeIdle(d)

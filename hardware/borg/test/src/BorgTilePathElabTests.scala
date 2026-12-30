@@ -47,7 +47,7 @@ object BorgTilePathElabTests extends TestSuite {
 
     // --- Each feature elaborates on its own ---------------------------------
 
-    utest.test("Borg elaborates with hasDepthFlush enabled") {
+    test("Borg elaborates with hasDepthFlush enabled") {
       // The integration path: BorgConfig knob -> BorgTileFlusher constructor
       // -> depthBase/depthEn ports -> Borg.scala's FLUSH_ZB_BASE decode.
       // Any unconnected/mismatched port in that chain fails right here.
@@ -56,7 +56,7 @@ object BorgTilePathElabTests extends TestSuite {
       println("  Borg(hasDepthFlush=true) elaborated cleanly")
     }
 
-    utest.test("Borg elaborates with hasBlend enabled") {
+    test("Borg elaborates with hasBlend enabled") {
       // BorgConfig.hasBlend -> BorgRasterizer.blendCfg ->
       // BorgShaderDispatcher.blendCfg -> Borg.scala's BLEND_CFG/BLEND_CONST
       // decode.
@@ -65,7 +65,7 @@ object BorgTilePathElabTests extends TestSuite {
       println("  Borg(hasBlend=true) elaborated cleanly")
     }
 
-    utest.test("Borg elaborates with hasStencil enabled") {
+    test("Borg elaborates with hasStencil enabled") {
       // Adds a memory as well as ports: BorgTileBuffer's stencil plane plus
       // the read/write/clear paths muxed alongside the colour plane.
       val chirrtl = elaborate(BorgConfig.Test.copy(hasStencil = true))
@@ -73,7 +73,7 @@ object BorgTilePathElabTests extends TestSuite {
       println("  Borg(hasStencil=true) elaborated cleanly")
     }
 
-    utest.test("Borg elaborates with every optional feature disabled") {
+    test("Borg elaborates with every optional feature disabled") {
       val chirrtl = elaborate(Bare)
       utest.assert(chirrtl.nonEmpty)
       println("  Borg(bare) elaborated cleanly")
@@ -81,7 +81,7 @@ object BorgTilePathElabTests extends TestSuite {
 
     // --- A disabled build really carries no hardware ------------------------
 
-    utest.test("disabled build instantiates no optional tile-path hardware") {
+    test("disabled build instantiates no optional tile-path hardware") {
       // The claim each knob's doc comment makes -- bit-identical, not merely
       // equivalent -- checked structurally against the emitted CHIRRTL rather
       // than taken on trust. `depthBase`/`blendCfg`/`stencilRead` are port
@@ -108,7 +108,7 @@ object BorgTilePathElabTests extends TestSuite {
 
     // --- MSAA depth resolves to sample zero, not an average -----------------
 
-    utest.test("hasDepthFlush elaborates at MSAA, resolving to sample zero") {
+    test("hasDepthFlush elaborates at MSAA, resolving to sample zero") {
       // This combination was a build error until 2026-09-15, on the grounds
       // that "which sample's depth wins" was an unmade decision. It isn't:
       // VK_KHR_depth_stencil_resolve defines SAMPLE_ZERO/AVERAGE/MIN/MAX,
@@ -122,7 +122,7 @@ object BorgTilePathElabTests extends TestSuite {
       println("  hasDepthFlush + samples=4 elaborates (sample-zero resolve)")
     }
 
-    utest.test("blend and stencil elaborate at 4x MSAA") {
+    test("blend and stencil elaborate at 4x MSAA") {
       // These used to be a build error: TileWriteIO broadcasts one `data` to
       // every covered sample, so blending against sample 0's destination and
       // sharing one stencil write was wrong on any partially covered edge
@@ -138,7 +138,7 @@ object BorgTilePathElabTests extends TestSuite {
       println("  hasBlend / hasStencil / both at samples=4 all elaborate")
     }
 
-    utest.test("the serialized write path exists only where it is needed") {
+    test("the serialized write path exists only where it is needed") {
       // needPerSample is samples>1 AND (hasBlend || hasStencil). Isolate the
       // knob against Bare (no optional tile-path hardware) rather than
       // BorgConfig.Test: Test IS Default's shape, and Default has had
@@ -162,7 +162,7 @@ object BorgTilePathElabTests extends TestSuite {
 
     // --- And they coexist ---------------------------------------------------
 
-    utest.test("all three optional tile-path features coexist") {
+    test("all three optional tile-path features coexist") {
       // They touch the same modules; enabling one must not have quietly
       // claimed something another needs.
       val chirrtl = elaborate(BorgConfig.Test.copy(

@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 import BorgCoreTestHelpers._
@@ -67,7 +67,7 @@ object BorgPipelineTests extends TestSuite {
   private val ints = Seq(1 -> BigInt(5), 2 -> BigInt(3))
 
   val tests = Tests {
-    utest.test("independent_instructions_issue_every_cycle") {
+    test("independent_instructions_issue_every_cycle") {
       val prog = (3 to 10).map(rd => Opcodes.ADD(rd, 1, 2))
       for (cfg <- shapes) {
         val (cp, r) = check(s"8 independent IADDs, ${label(cfg)}", ints, prog, 3 to 10, cfg)
@@ -77,7 +77,7 @@ object BorgPipelineTests extends TestSuite {
       }
     }
 
-    utest.test("dependent_instruction_issues_at_write_back") {
+    test("dependent_instruction_issues_at_write_back") {
       val prog = (3 to 10).map(rd => Opcodes.ADD(rd, rd - 1, 2))
       for (cfg <- shapes) {
         val (cp, r) =
@@ -88,7 +88,7 @@ object BorgPipelineTests extends TestSuite {
       }
     }
 
-    utest.test("immediate_is_no_hazard") {
+    test("immediate_is_no_hazard") {
       // Each ADDI's immediate (the rs2 field) equals the rd of the IADD before it.
       val prog =
         (3 to 9 by 2).flatMap(rd => Seq(Opcodes.ADD(rd, 1, 2), Opcodes.ADDI(rd + 1, 1, rd)))
@@ -99,7 +99,7 @@ object BorgPipelineTests extends TestSuite {
       }
     }
 
-    utest.test("branch_redirects_the_fetch") {
+    test("branch_redirects_the_fetch") {
       // r5 counts the iterations of a loop over r1 = 5 .. 1.
       val minusOne = (BigInt(1) << 32) - 1
       val prog = Seq(
@@ -111,7 +111,7 @@ object BorgPipelineTests extends TestSuite {
       utest.assert(r == Seq(BigInt(0), BigInt(5)))
     }
 
-    utest.test("write_after_write_keeps_program_order") {
+    test("write_after_write_keeps_program_order") {
       // An FP result and an integer one to the same register, both orders.
       val prog = Seq(Opcodes.FADD_S(3, 7, 7), Opcodes.ADD(3, 1, 2),
                      Opcodes.ADD(4, 1, 2), Opcodes.FADD_S(4, 7, 7))
@@ -120,14 +120,14 @@ object BorgPipelineTests extends TestSuite {
       utest.assert(r == Seq(BigInt(8), floatToBits(2.0f)))
     }
 
-    utest.test("taken_branch_right_after_an_independent_instruction") {
+    test("taken_branch_right_after_an_independent_instruction") {
       val prog = Seq(Opcodes.ADDI(3, 0, 7), Opcodes.BEQ(8, 0, 0), Opcodes.ADDI(4, 0, 99),
                      Opcodes.ADDI(5, 0, 5))
       val (_, r) = check("ADDI, taken BEQ", Seq(4 -> BigInt(0), 5 -> BigInt(0)), prog, Seq(3, 4, 5))
       utest.assert(r == Seq(BigInt(7), BigInt(0), BigInt(5)))
     }
 
-    utest.test("load_feeds_the_next_instruction") {
+    test("load_feeds_the_next_instruction") {
       val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.LW(2, 1, 0), Opcodes.ADD(3, 2, 2),
                      Opcodes.SW(4, 1, 3), Opcodes.ADDI(5, 0, 1))
       val mem = scala.collection.mutable.Map(BigInt(0x100) -> BigInt(21))
@@ -137,7 +137,7 @@ object BorgPipelineTests extends TestSuite {
                    mem.get(0x104) == Some(BigInt(42)))
     }
 
-    utest.test("unit_result_waits_for_write_back") {
+    test("unit_result_waits_for_write_back") {
       // FEXP2 issues right behind IADDs still in flight; its result needs a free write-back cycle.
       val prog = Seq(Opcodes.ADD(3, 1, 2), Opcodes.ADD(4, 1, 2), Opcodes.ADD(5, 1, 2),
                      Opcodes.FEXP2(7, 9), Opcodes.ADD(6, 1, 2))
@@ -145,7 +145,7 @@ object BorgPipelineTests extends TestSuite {
       utest.assert(r == Seq.fill(4)(BigInt(8)) :+ floatToBits(8.0f))
     }
 
-    utest.test("independent_instructions_run_past_a_unit") {
+    test("independent_instructions_run_past_a_unit") {
       val ops = ints :+ (9 -> floatToBits(3.0f))
       for (cfg <- shapes) {
         val (alone, _) = run(cfg, ops, Seq(Opcodes.FEXP2(7, 9)), Seq(7))
@@ -159,7 +159,7 @@ object BorgPipelineTests extends TestSuite {
       }
     }
 
-    utest.test("unit_destination_orders_reads_and_writes") {
+    test("unit_destination_orders_reads_and_writes") {
       // RAW on r7, WAW on r10, WAR on r9: the unit reads its operand before the ADDI writes it.
       val prog = Seq(Opcodes.FEXP2(7, 9), Opcodes.FADD_S(8, 7, 7), Opcodes.FEXP2(10, 9),
                      Opcodes.ADDI(10, 0, 5), Opcodes.ADDI(9, 0, 0))
@@ -169,7 +169,7 @@ object BorgPipelineTests extends TestSuite {
       }
     }
 
-    utest.test("load_destination_written_after_the_load") {
+    test("load_destination_written_after_the_load") {
       val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.LW(2, 1, 0), Opcodes.ADDI(2, 0, 9),
                      Opcodes.LW(3, 1, 0), Opcodes.ADDI(1, 0, 0), Opcodes.ADD(4, 3, 3))
       val mem = scala.collection.mutable.Map(BigInt(0x100) -> BigInt(21))
@@ -177,7 +177,7 @@ object BorgPipelineTests extends TestSuite {
         withMem(piped, prog, Seq(2, 3, 4), mem) == Seq(BigInt(9), BigInt(21), BigInt(42)))
     }
 
-    utest.test("store_then_load_of_the_same_word") {
+    test("store_then_load_of_the_same_word") {
       val prog = Seq(Opcodes.ADDI(1, 0, 0x100), Opcodes.ADDI(3, 0, 77), Opcodes.SW(0, 1, 3),
                      Opcodes.LW(4, 1, 0))
       val mem = scala.collection.mutable.Map(BigInt(0x100) -> BigInt(5))
@@ -185,7 +185,7 @@ object BorgPipelineTests extends TestSuite {
       utest.assert(r == Seq(BigInt(77)) && mem.get(0x100) == Some(BigInt(77)))
     }
 
-    utest.test("expush_leaves_the_instruction_before_it_unmasked") {
+    test("expush_leaves_the_instruction_before_it_unmasked") {
       // r5 = 0, 1, 0, 1 across the quad: EXPUSH masks lane 0, the only one readable. r8's ADD is
       // still in flight when EXPUSH changes the mask; r6's issues after it.
       val prog = Seq(Opcodes.FCVT_W_S(5, 30, 1)) ++ (10 to 14).map(Opcodes.FADD_S(_, 7, 7)) ++

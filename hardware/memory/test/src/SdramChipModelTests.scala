@@ -5,7 +5,7 @@
 // the cycle alignment that matches how the controller samples DQ.
 package memory
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.util._
 import chisel3.simulator.EphemeralSimulator._
 import utest._
@@ -49,7 +49,7 @@ class SdramRTHarness(clockMhz: Int = 25, readLatency: Int = 2) extends Module {
 
 object SdramChipModelTests extends TestSuite {
   val tests = Tests {
-    utest.test("SdramChipModel round-trips through the real SdramBackend") {
+    test("SdramChipModel round-trips through the real SdramBackend") {
       def rt(readLatency: Int): Boolean = {
         var ok = false
         simulate(new SdramRTHarness(clockMhz = 25, readLatency = readLatency)) { dut =>

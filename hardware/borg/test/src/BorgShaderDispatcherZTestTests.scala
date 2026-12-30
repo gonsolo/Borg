@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -100,7 +100,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("passing_fragment_writes_depth_early_and_colour_late_without_retesting") {
+    test("passing_fragment_writes_depth_early_and_colour_late_without_retesting") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- ZTEST: pass ---")
         pokeIdle(d)
@@ -124,7 +124,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
       }
     }
 
-    utest.test("failing_fragment_becomes_a_helper_and_writes_nothing") {
+    test("failing_fragment_becomes_a_helper_and_writes_nothing") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- ZTEST: fail ---")
         pokeIdle(d)
@@ -140,7 +140,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
       }
     }
 
-    utest.test("discard_after_ztest_keeps_depth_and_drops_colour") {
+    test("discard_after_ztest_keeps_depth_and_drops_colour") {
       // With early tests the depth write has already happened; a later
       // discard only drops the colour (and makes the lane a helper).
       simulate(new BorgShaderDispatcher(BASE)) { d =>
@@ -158,7 +158,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
       }
     }
 
-    utest.test("stencil_is_updated_once_at_ztest_not_again_at_the_end") {
+    test("stencil_is_updated_once_at_ztest_not_again_at_the_end") {
       simulate(new BorgShaderDispatcher(STENCIL)) { d =>
         println("\n--- ZTEST: stencil ---")
         pokeIdle(d)
@@ -178,7 +178,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
       }
     }
 
-    utest.test("ztest_outside_a_fragment_completes_at_once") {
+    test("ztest_outside_a_fragment_completes_at_once") {
       // An MMIO- or compute-run shader has no fragment to test: ZTEST must
       // not wedge the core, and must not start a tile access.
       simulate(new BorgShaderDispatcher(BASE)) { d =>
@@ -195,7 +195,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
       }
     }
 
-    utest.test("uncovered_lane_is_a_helper_even_without_ztest") {
+    test("uncovered_lane_is_a_helper_even_without_ztest") {
       // Helper invocations (lanes of the quad with no covered sample) run for
       // derivatives only; Vulkan forbids their stores from having any effect.
       simulate(new BorgShaderDispatcher(BASE)) { d =>
@@ -223,7 +223,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
         println("  PASSED")
       }
     }
-    utest.test("per_sample_path_tests_every_sample_early_and_colours_them_late") {
+    test("per_sample_path_tests_every_sample_early_and_colours_them_late") {
       // The serialized per-sample write path (samples > 1 with blend or
       // stencil) -- what Wafer and the ULX3S build use. The early sub-phase
       // must walk all four samples of the lane before returning to the
@@ -297,7 +297,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
         println("  PASSED")
       }
     }
-    utest.test("late_test_counts_each_passing_sample_once") {
+    test("late_test_counts_each_passing_sample_once") {
       // Without ZTEST the tests run at the end of the shader, and that is
       // where samples are counted: 1 for a passing fragment, 0 for a failing
       // one, and 0 on every cycle that is not the test.
@@ -333,7 +333,7 @@ object BorgShaderDispatcherZTestTests extends TestSuite {
         println("  PASSED")
       }
     }
-    utest.test("fp32_depth_separates_neighbouring_d16_values") {
+    test("fp32_depth_separates_neighbouring_d16_values") {
       // The depth test compares against the value in the attachment's own
       // format. Two adjacent D16 values near 1.0 are one FP16 value (FP16 has
       // 11 significant bits), so FP16 tile depth answered "equal" and LESS

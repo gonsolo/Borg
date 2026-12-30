@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 import scala.collection.mutable.ArrayBuffer
@@ -61,7 +61,7 @@ object BorgTileFlusherTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("depth flush streams a second UNORM16 burst to depthBase") {
+    test("depth flush streams a second UNORM16 burst to depthBase") {
       // Step 50 item 14: with hasDepthFlush, the flusher emits the colour
       // burst exactly as before and then a SECOND 16-word burst carrying the
       // tile's Z plane, quantized FP16 -> UNORM16, to a separate base
@@ -153,7 +153,7 @@ object BorgTileFlusherTests extends TestSuite {
       }
     }
 
-    utest.test("MSAA depth flush resolves to sample zero, not an average") {
+    test("MSAA depth flush resolves to sample zero, not an average") {
       // The depth resolve mode, pinned by construction rather than by
       // reading the RTL: each of the four samples gets a DIFFERENT z, chosen
       // so that every plausible resolve mode produces a distinguishable
@@ -254,7 +254,7 @@ object BorgTileFlusherTests extends TestSuite {
       }
     }
 
-    utest.test("depthEn=false skips the depth burst entirely") {
+    test("depthEn=false skips the depth burst entirely") {
       // The runtime gate: a draw with no depth attachment bound must behave
       // exactly like the historical colour-only flush -- one burst, then idle.
       simulate(new BorgTileFlusher(16, 1, hasDepthFlush = true)) { dut =>
@@ -320,7 +320,7 @@ object BorgTileFlusherTests extends TestSuite {
       }
     }
 
-    utest.test("colorOff skips the colour burst, depth is still stored") {
+    test("colorOff skips the colour burst, depth is still stored") {
       simulate(new BorgTileFlusher(16, 1, hasDepthFlush = true)) { dut =>
         var cycle = 0
         var pipe0: Option[Int] = None
@@ -379,7 +379,7 @@ object BorgTileFlusherTests extends TestSuite {
       }
     }
 
-    utest.test("flusher streams 16 RGB565 words in one burst, correct order") {
+    test("flusher streams 16 RGB565 words in one burst, correct order") {
       simulate(new BorgTileFlusher) { dut =>
         var cycle = 0
 
@@ -478,7 +478,7 @@ object BorgTileFlusherTests extends TestSuite {
     // their average.  Identical samples would pass trivially even if resolve
     // were a no-op that just read sample 0, so differing samples are the only
     // thing that actually proves the averaging path.
-    utest.test("msaa 4x resolve averages the four samples") {
+    test("msaa 4x resolve averages the four samples") {
       simulate(new BorgTileFlusher(16, 4)) { dut =>
         var cycle = 0
 
@@ -627,7 +627,7 @@ object BorgTileFlusherTests extends TestSuite {
       }
       fillCycles
     }
-    utest.test("msaa 4x: equal samples stream, mixed pixels resolve exactly") {
+    test("msaa 4x: equal samples stream, mixed pixels resolve exactly") {
       val fast  = mixedResolve(_ => false)
       val mixed = mixedResolve(e => e % 3 == 0)
       val slow  = mixedResolve(_ => true)
@@ -722,22 +722,22 @@ object BorgTileFlusherTests extends TestSuite {
       }
     }
 
-    utest.test("rgba8 flush: two 8-pixel bursts, Vulkan byte order, then depth") {
+    test("rgba8 flush: two 8-pixel bursts, Vulkan byte order, then depth") {
       wideFlush(1, FlushFormat.RGBA8)
     }
-    utest.test("bgra8 flush swaps R and B only") {
+    test("bgra8 flush swaps R and B only") {
       wideFlush(1, FlushFormat.BGRA8)
     }
-    utest.test("srgb rgba8 flush encodes every channel") {
+    test("srgb rgba8 flush encodes every channel") {
       wideFlush(1, FlushFormat.RGBA8, srgb = true)
     }
-    utest.test("msaa 4x rgba8 flush averages alpha across samples") {
+    test("msaa 4x rgba8 flush averages alpha across samples") {
       wideFlush(4, FlushFormat.RGBA8)
     }
-    utest.test("msaa 4x srgb rgba8 flush encodes the resolved channels") {
+    test("msaa 4x srgb rgba8 flush encodes the resolved channels") {
       wideFlush(4, FlushFormat.RGBA8, srgb = true)
     }
-    utest.test("stencil flush follows depth as eight S8 halfword pairs") {
+    test("stencil flush follows depth as eight S8 halfword pairs") {
       // A stencil attachment used to be impossible: the plane never left the
       // chip. It now goes out after the depth burst, 16 bytes per tile, two
       // entries per halfword beat (entry 2k in the low byte). MSAA stores
@@ -803,7 +803,7 @@ object BorgTileFlusherTests extends TestSuite {
         }
       }
     }
-    utest.test("fp32 depth stores as D16_UNORM or D32_SFLOAT") {
+    test("fp32 depth stores as D16_UNORM or D32_SFLOAT") {
       // With FP32 tile depth the flusher converts per beat: D16 is exactly
       // round(z * 65535); D32 is the FP32 itself, 64 bytes per tile as two
       // 32-byte bursts, low halfword first.
@@ -969,14 +969,14 @@ object BorgTileFlusherTests extends TestSuite {
         }
       }
     }
-    utest.test("per-sample store writes every sample to its own region") { perSample() }
-    utest.test("per-sample store, then the tile resolved at the resolve address") {
+    test("per-sample store writes every sample to its own region") { perSample() }
+    test("per-sample store, then the tile resolved at the resolve address") {
       perSample(0xC000)
     }
-    utest.test("resolve only: depth and stencil per sample, colour only resolved") {
+    test("resolve only: depth and stencil per sample, colour only resolved") {
       perSample(0xC000, only = true)
     }
-    utest.test("a 10:10:10:2 attachment resolves its fields averaged") {
+    test("a 10:10:10:2 attachment resolves its fields averaged") {
       // RAW32 holding A2B10G10R10: field 0 spans byte 0 and two bits of byte 1. Samples differ
       // there, so a byte-wise average would carry wrongly between the fields.
       simulate(new BorgTileFlusher(16, 4, hasAlpha = true)) { dut =>
@@ -1032,7 +1032,7 @@ object BorgTileFlusherTests extends TestSuite {
         }
       }
     }
-    utest.test("a RAW attachment resolves its bytes averaged, or to sample 0") {
+    test("a RAW attachment resolves its bytes averaged, or to sample 0") {
       perSample(0xC000, format = FlushFormat.RAW8)
       perSample(0xC001, format = FlushFormat.RAW8)
     }

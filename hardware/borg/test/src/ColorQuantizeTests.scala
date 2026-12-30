@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -27,7 +27,7 @@ object ColorQuantizeTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("dequantize8_exhaustive_256_values") {
+    test("dequantize8_exhaustive_256_values") {
       simulate(new ColorQuantizeHarness) { dut =>
         for (u <- 0 until 256) {
           dut.u8In.poke(u.U)
@@ -43,7 +43,7 @@ object ColorQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("dequantize8_zero_and_max_exact") {
+    test("dequantize8_zero_and_max_exact") {
       simulate(new ColorQuantizeHarness) { dut =>
         dut.u8In.poke(0.U)
         utest.assert(dut.fp16Out.peek().litValue == 0)
@@ -53,7 +53,7 @@ object ColorQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("quantize8_matches_round_reference") {
+    test("quantize8_matches_round_reference") {
       simulate(new ColorQuantizeHarness) { dut =>
         val samples = (0 to 1000).map(_ / 1000.0f) ++
           Seq(0.0f, 1.0f, 1.0f / 255, 254.5f / 255, 0.5f / 255, 0.9999f, 0.0001f)
@@ -71,7 +71,7 @@ object ColorQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("quantize8_clamps_out_of_range") {
+    test("quantize8_clamps_out_of_range") {
       simulate(new ColorQuantizeHarness) { dut =>
         // Exactly 1.0 (exp=15,mant=0) and anything >1.0 must clamp to 255.
         dut.fp16In.poke(floatToBits(1.0f, FloatConfig.FP16).U(16.W))
@@ -87,7 +87,7 @@ object ColorQuantizeTests extends TestSuite {
       }
     }
 
-    utest.test("round_trip_quantize_dequantize_stable") {
+    test("round_trip_quantize_dequantize_stable") {
       // The property that actually matters for MSAA resolve: once a color has
       // been through the narrow store once, reading it back and writing it
       // again (e.g. a later triangle updating the same tile slot) must not

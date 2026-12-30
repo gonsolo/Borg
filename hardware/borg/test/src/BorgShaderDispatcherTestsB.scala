@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("discard_kill_flag_blocks_tile_write") {
+    test("discard_kill_flag_blocks_tile_write") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: discard_kill_flag_blocks_tile_write ---")
         pokeIdle(d)
@@ -91,7 +91,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("discard_zero_write_to_r25_does_not_kill") {
+    test("discard_zero_write_to_r25_does_not_kill") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: discard_zero_write_to_r25_does_not_kill ---")
         pokeIdle(d)
@@ -127,7 +127,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("msaa_partial_coverage_on_edge") {
+    test("msaa_partial_coverage_on_edge") {
       simulate(new BorgShaderDispatcher(MSAA)) { d =>
         println("\n--- BorgShaderDispatcher: msaa_partial_coverage_on_edge ---")
         pokeIdle(d)
@@ -161,7 +161,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("msaa_fully_outside_covers_nothing") {
+    test("msaa_fully_outside_covers_nothing") {
       simulate(new BorgShaderDispatcher(MSAA)) { d =>
         println("\n--- BorgShaderDispatcher: msaa_fully_outside_covers_nothing ---")
         pokeIdle(d)
@@ -184,7 +184,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("msaa_fully_inside_covers_all_samples") {
+    test("msaa_fully_inside_covers_all_samples") {
       simulate(new BorgShaderDispatcher(MSAA)) { d =>
         println("\n--- BorgShaderDispatcher: msaa_fully_inside_covers_all_samples ---")
         pokeIdle(d)
@@ -209,7 +209,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("all_eight_compare_ops_against_less_equal_greater") {
+    test("all_eight_compare_ops_against_less_equal_greater") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: all_eight_compare_ops ---")
         pokeIdle(d)
@@ -248,7 +248,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("depth_write_enable_gates_z_but_not_the_test") {
+    test("depth_write_enable_gates_z_but_not_the_test") {
       simulate(new BorgShaderDispatcher(BASE)) { d =>
         println("\n--- BorgShaderDispatcher: depth_write_enable ---")
         pokeIdle(d)
@@ -282,7 +282,7 @@ object BorgShaderDispatcherTestsB extends TestSuite {
       }
     }
 
-    utest.test("blend_disabled_writes_the_fragment_colour_bit_exactly") {
+    test("blend_disabled_writes_the_fragment_colour_bit_exactly") {
       simulate(new BorgShaderDispatcher(BLEND)) { d =>
         println("\n--- BorgShaderDispatcher: blend disabled is bit-exact ---")
         pokeIdle(d)

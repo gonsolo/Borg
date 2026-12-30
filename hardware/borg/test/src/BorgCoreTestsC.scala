@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgCoreTestsC extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("load_reads_dram_into_a_register") {
+    test("load_reads_dram_into_a_register") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: LW ---")
         idleInputs(core)
@@ -33,7 +33,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("store_writes_a_register_to_dram") {
+    test("store_writes_a_register_to_dram") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: SW ---")
         idleInputs(core)
@@ -58,7 +58,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("ztest_stalls_until_done_and_writes_no_register") {
+    test("ztest_stalls_until_done_and_writes_no_register") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: ZTEST stall ---")
         idleInputs(core)
@@ -92,7 +92,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("helper_lane_stores_are_suppressed_loads_and_spill_stores_are_not") {
+    test("helper_lane_stores_are_suppressed_loads_and_spill_stores_are_not") {
       simulate(new BorgCore(BorgConfig.Nexys)) { core =>
         println("\n--- BorgCore: helper lanes ---")
         idleInputs(core)
@@ -167,7 +167,7 @@ object BorgCoreTestsC extends TestSuite {
       writeReg(core, 1, 0); writeReg(core, 2, 1); writeReg(core, 3, 10); writeReg(core, 4, 100)
     }
 
-    utest.test("icache_runs_a_program_longer_than_imem") {
+    test("icache_runs_a_program_longer_than_imem") {
       // 72, 64 and 512 words (line state in a RAM)
       for (cfg <- Seq(small, BorgConfig.Wafer, config)) {
         simulate(new BorgCore(cfg)) { core =>
@@ -209,7 +209,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("programs_past_1024_words_relative_jmp_and_branches") {
+    test("programs_past_1024_words_relative_jmp_and_branches") {
       // Targets are relative to the branch: JMP by 18 bits, BRZ/BRNZ by 10.
       // 0: JMP 2100. 2100: ten r1 += 10, BRNZ r2 to 2200, skipping
       // r1 += 100 poison. 2200: five r1 += 1, JMP 1500. 1500: three
@@ -238,7 +238,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("icache_short_preload_fetches_everything_it_did_not_cover") {
+    test("icache_short_preload_fetches_everything_it_did_not_cover") {
       // A preload that stops short of IMEM (the MMIO DMA's length field
       // cannot even reach 72 words) must not run whatever the previous
       // program left in the lines it did not write.
@@ -256,7 +256,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("icache_epoch_wrap_invalidates_every_line") {
+    test("icache_epoch_wrap_invalidates_every_line") {
       // Lines in a RAM are valid by epoch; 256 flushes bring the epoch back
       // to the one an old program's lines were written in.
       simulate(new BorgCore(config)) { core =>
@@ -276,7 +276,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("icache_program_that_fits_never_touches_memory") {
+    test("icache_program_that_fits_never_touches_memory") {
       simulate(new BorgCore(small)) { core =>
         idleInputs(core)
         val prog = countingProgram(small.maxInstructions - 1)   // exactly fills IMEM
@@ -289,7 +289,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("icache_loop_past_imem_hits_after_the_first_iteration") {
+    test("icache_loop_past_imem_hits_after_the_first_iteration") {
       simulate(new BorgCore(small)) { core =>
         idleInputs(core)
         // Words 0..89 straight-line padding (r1 += r2), then a 4-word loop at
@@ -311,7 +311,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("icache_slots_whose_words_share_lines_all_finish") {
+    test("icache_slots_whose_words_share_lines_all_finish") {
       // Slots run code 512 words apart, which shares lines: each fill evicts another's words.
       for (lat <- Seq(0, 30); offs <- Seq(Seq(0, 512), Seq(0, 512, 520, 8), Seq(0, 512, 516, 4),
           Seq(8, 520, 512, 0), Seq(0, 512, 1024, 1536)))
@@ -353,7 +353,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("store_then_load_round_trips_through_memory") {
+    test("store_then_load_round_trips_through_memory") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: SW then LW ---")
         idleInputs(core)
@@ -377,7 +377,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("effective_address_is_rs1_plus_the_immediate") {
+    test("effective_address_is_rs1_plus_the_immediate") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: effective address ---")
         idleInputs(core)
@@ -406,7 +406,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("a_stalled_load_does_not_advance_until_memory_answers") {
+    test("a_stalled_load_does_not_advance_until_memory_answers") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: LW stalls the pipeline ---")
         idleInputs(core)
@@ -455,7 +455,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("brz_taken_skips_instructions") {
+    test("brz_taken_skips_instructions") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: BRZ taken ---")
         idleInputs(core)
@@ -479,7 +479,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("brz_not_taken_falls_through") {
+    test("brz_not_taken_falls_through") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: BRZ not taken ---")
         idleInputs(core)
@@ -500,7 +500,7 @@ object BorgCoreTestsC extends TestSuite {
       }
     }
 
-    utest.test("branch_does_not_write_the_register_its_target_names") {
+    test("branch_does_not_write_the_register_its_target_names") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: branch has no destination ---")
         idleInputs(core)

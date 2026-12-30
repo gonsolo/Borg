@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSimFast.{simulate,
   toTestableClock, toTestableSInt, toTestableUInt, toTestableBool,
   toTestableReset, toTestableEnum, toTestableRecord, toTestableVec, toTestableData
@@ -105,11 +105,11 @@ object BorgComputeTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("dispatch_quad_masks_a_partial_last_quad") {
+    test("dispatch_quad_masks_a_partial_last_quad") {
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d => flatIdsScenario(d) }
     }
 
-    utest.test("dispatch_quad_3d_local_ids") {
+    test("dispatch_quad_3d_local_ids") {
       // LocalSize (2, 3, 2) = 12 invocations = three full quads; two
       // workgroups along z. Store r31 at wgZ * 12 + LocalInvocationIndex.
       val prog = words(
@@ -128,7 +128,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("the_quads_of_a_workgroup_fill_every_slot") {
+    test("the_quads_of_a_workgroup_fill_every_slot") {
       // 2 workgroups of 32 invocations, 8 quads each over the 4 slots: every slot
       // reads the presets (r11, r12) and its own quad's ids.
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
@@ -140,7 +140,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("independent_workgroups_overlap_in_their_own_uniform_pages") {
+    test("independent_workgroups_overlap_in_their_own_uniform_pages") {
       // 12 workgroups of 3 invocations, one quad each, several in flight: each reads its own
       // WorkgroupID and the presets.
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
@@ -152,7 +152,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("dispatch_of_zero_groups_completes_without_running") {
+    test("dispatch_of_zero_groups_completes_without_running") {
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d =>
         val dram = dispatch(d, flatIdsProgram, Map(10 -> 0, 11 -> 3, 12 -> 5), (0, 2, 1), (5, 1, 1))
         utest.assert(wordsWritten(dram) == 0)
@@ -192,13 +192,13 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("barrier_synchronizes_across_quads") {
+    test("barrier_synchronizes_across_quads") {
       // count=8, fragLanes=4: two quads. i=0..3 (quad 0) reads shared[104..107],
       // written by quad 1 -- the case that can only pass with a real barrier.
       simulate(new BorgTestWrapper(quad), additionalResetCycles = 4) { d => barrierScenario(d, 8) }
     }
 
-    utest.test("divergent_barrier_sets_fault_but_still_completes") {
+    test("divergent_barrier_sets_fault_but_still_completes") {
       // quadIdx = LocalInvocationIndex >> 2 is uniform WITHIN a quad (all 4
       // lanes of one quad share it) but differs BETWEEN quads -- a valid,
       // non-branch-divergent condition to build an invalid (non-uniform
@@ -220,7 +220,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("masked_barrier_steps_over") {
+    test("masked_barrier_steps_over") {
       // Every lane masked off at the BARRIER (an `if` the workgroup skipped): no quad stops
       // there, so none resumes past it unmasked and runs the skipped branch.
       val prog = words(
@@ -252,7 +252,7 @@ object BorgComputeTests extends TestSuite {
     // "some assertion fails somewhere" -- the same discipline used to verify
     // the barrier tests themselves above.
 
-    utest.test("atomic_add_via_per_lane_expush_is_race_free") {
+    test("atomic_add_via_per_lane_expush_is_race_free") {
       // atomicAdd(counter, 1) once per invocation, all 4 lanes of one quad
       // sharing one address: EXPUSH(LocalInvocationIndex == i) around each
       // lane's own LOAD/IADD/STORE serializes them into the program stream --
@@ -287,7 +287,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("atomic_add_without_expush_loses_updates") {
+    test("atomic_add_without_expush_loses_updates") {
       // Same four lanes, same shared counter, but all issue LOAD/IADD/STORE
       // unconditionally: every lane's LOAD reads the SAME pre-increment value
       // (no lane's STORE has landed yet, since all four LOADs happen in the
@@ -309,7 +309,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("live_register_survives_barrier_only_if_spilled_to_dram") {
+    test("live_register_survives_barrier_only_if_spilled_to_dram") {
       // Every invocation computes a private "live value" (i*100+7), spills it
       // to a per-invocation DRAM slot, BARRIERs, recomputes the slot address
       // (r30 is safe to reuse across a barrier -- re-derived fresh from
@@ -339,7 +339,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("live_register_without_spill_reads_its_slot_after_barrier") {
+    test("live_register_without_spill_reads_its_slot_after_barrier") {
       // Same shape, but reuses r1 directly after the barrier instead of
       // spilling/reloading through DRAM. A register after a BARRIER holds what
       // the quad's slot last wrote: here each of the two quads gets a slot of its
@@ -362,7 +362,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("tex_takes_the_descriptor_address_of_the_lowest_active_lane") {
+    test("tex_takes_the_descriptor_address_of_the_lowest_active_lane") {
       // Lane 0 is masked off while lanes 1-3 load texture 1's descriptor address and sample;
       // lane 0's register still holds texture 0's. Texture 0 is red 0, texture 1 red 255.
       val (tex, desc, samp) = (0x2000, 0x3000, 0x3100)
@@ -398,7 +398,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("flog2_and_fexp2_per_lane") {
+    test("flog2_and_fexp2_per_lane") {
       import Opcodes._
       // Lane i: r2 = log2(i + 1), r3 = exp2(r2) = i + 1, each lane its own value.
       val prog = words(ADDI(1, 30, 1), FCVT_S_W(1, 1), FLOG2(2, 1), FEXP2(3, 2), st(30, 2),
@@ -413,7 +413,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("uniform_and_per_lane_loads_reach_every_active_lane") {
+    test("uniform_and_per_lane_loads_reach_every_active_lane") {
       import Opcodes._
       // Three invocations, lane 3 masked: r6 = word 20 (one access), r8 = word 24 + lane.
       val prog = words(ADDI(5, 0, 20), ld(5, 6), ADDI(7, 30, 24), ld(7, 8), st(30, 6),
@@ -431,7 +431,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("amoadd_and_amocas_serialize_the_lanes") {
+    test("amoadd_and_amocas_serialize_the_lanes") {
       import Opcodes._
       // r14 counter (0x2000, starts 0), r19 a second word (0x2010, starts 100); old
       // values to 0x3000 / 0x3010 + 4 * lane.
@@ -452,7 +452,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("tex_by_descriptor_address_and_texs") {
+    test("tex_by_descriptor_address_and_texs") {
       import Opcodes._
       // Lanes 2-3 sample the texture at 0x3040 (red 255), lanes 0-1 the one at 0x3000 (red 0);
       // TEXS gives the sampler at 0x3100 and the control word (explicit LOD 0).
@@ -484,7 +484,7 @@ object BorgComputeTests extends TestSuite {
       }
     }
 
-    utest.test("a_build_without_compute_reports_it_absent") {
+    test("a_build_without_compute_reports_it_absent") {
       simulate(new BorgTestWrapper(quad.copy(hasCompute = false)), additionalResetCycles = 4) { d =>
         val dram = new HalfwordDram
         d.io.data_write_n.poke(3.U)

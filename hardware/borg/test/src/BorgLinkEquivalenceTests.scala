@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 import borg.link.{BorgLinkTestWrapper, LinkParams}
@@ -344,7 +344,7 @@ object BorgLinkEquivalenceTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("direct_and_linked_framebuffers_are_bit_identical") {
+    test("direct_and_linked_framebuffers_are_bit_identical") {
       var direct: (Int, Seq[Long]) = null
       var linked: (Int, Seq[Long]) = null
 
@@ -371,7 +371,7 @@ object BorgLinkEquivalenceTests extends TestSuite {
       utest.assert(direct._2 == expected)
     }
 
-    utest.test("direct_and_linked_load_framebuffers_are_bit_identical") {
+    test("direct_and_linked_load_framebuffers_are_bit_identical") {
       var direct: (Int, Seq[Long], Int) = null
       var linked: (Int, Seq[Long], Int) = null
 

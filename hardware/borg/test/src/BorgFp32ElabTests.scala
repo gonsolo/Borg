@@ -29,7 +29,7 @@ object BorgFp32ElabTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("Borg elaborates at FP32") {
+    test("Borg elaborates at FP32") {
       val chirrtl = elaborate(Fp32)
       utest.assert(chirrtl.nonEmpty)
       println("  Borg(FP32) elaborated cleanly")
@@ -40,7 +40,7 @@ object BorgFp32ElabTests extends TestSuite {
     // samples>1 is what makes BorgSequencer actually instantiate and read
     // it (see covDeltaOut's `if (cfg.samples > 1)` guard) -- elaborating
     // each alone does not exercise the same wiring this does together.
-    utest.test("Borg elaborates at FP32 with samples=4 (covDelta width path)") {
+    test("Borg elaborates at FP32 with samples=4 (covDelta width path)") {
       val chirrtl = elaborate(Fp32.copy(samples = 4))
       utest.assert(chirrtl.nonEmpty)
       println("  Borg(FP32, samples=4) elaborated cleanly")
@@ -49,7 +49,7 @@ object BorgFp32ElabTests extends TestSuite {
     // FP32 combined with the other Step 50 fixed-function features this
     // session landed, all at once -- the realistic "everything on" build
     // this branch is working toward, not just FP32 in isolation.
-    utest.test("Borg elaborates at FP32 with blend+stencil+depthFlush") {
+    test("Borg elaborates at FP32 with blend+stencil+depthFlush") {
       val chirrtl = elaborate(Fp32.copy(
         hasBlend = true, hasStencil = true, hasDepthFlush = true))
       utest.assert(chirrtl.nonEmpty)

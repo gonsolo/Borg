@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -419,7 +419,7 @@ object BorgSamplerTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("every_format_decodes") {
+    test("every_format_decodes") {
       withSampler { d =>
         for (fm <- TexFormat.all) {
           val t = Tex(fm, 4, 4)
@@ -432,7 +432,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("address_modes_borders_and_npot_sizes") {
+    test("address_modes_borders_and_npot_sizes") {
       withSampler { d =>
         val fm = TexFormat.byName("R8G8B8A8_UNORM")
         var n = 0
@@ -474,7 +474,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("partial_quads_answer_their_lanes") {
+    test("partial_quads_answer_their_lanes") {
       withSampler { d =>
         // Implicit LOD from all four lanes, answers from the active ones; none active still ends.
         val t = Tex(TexFormat.byName("R8G8B8A8_UNORM"), 16, 8, levels = 4)
@@ -492,7 +492,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("mipmaps_explicit_implicit_and_trilinear") {
+    test("mipmaps_explicit_implicit_and_trilinear") {
       withSampler { d =>
         val fm = TexFormat.byName("R8G8B8A8_UNORM")
         val t = Tex(fm, 16, 8, levels = 5)                  // 16x8 .. 1x1, non-square chain
@@ -526,7 +526,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("size_query") {
+    test("size_query") {
       withSampler { d =>
         val fm = TexFormat.byName("R8G8B8A8_UNORM")
         val textures = Seq(Tex(fm, 13, 7, levels = 4),
@@ -553,7 +553,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("lod_query") {
+    test("lod_query") {
       withSampler { d =>
         val t = Tex(TexFormat.byName("R8G8B8A8_UNORM"), 16, 8, levels = 5)
         val (u0, v0) = (0.3f, 0.6f)
@@ -581,7 +581,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("3d_arrays_linear_layout_and_float_formats") {
+    test("3d_arrays_linear_layout_and_float_formats") {
       withSampler { d =>
         val lin = Samp(magLin = true, minLin = true, mode = (Repeat, ClampEdge, Mirror))
         val lanes3 = Seq(Lane(0.2f, 0.7f, 0.45f), Lane(0.9f, 0.1f, 0.05f),
@@ -604,7 +604,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("addresses_use_all_32_bits") {
+    test("addresses_use_all_32_bits") {
       // Descriptors and texels at 3 GiB: a truncated address reads the empty
       // low memory (zeros) instead, so the reference only matches if every
       // one of the 32 bits reaches the memory port.
@@ -626,7 +626,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("texture_descriptor_cache_keeps_several_indices") {
+    test("texture_descriptor_cache_keeps_several_indices") {
       withSampler { d =>
         var descReads = 0
         val mem = new Mem {
@@ -654,7 +654,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("seamless_cube_edges_and_corners") {
+    test("seamless_cube_edges_and_corners") {
       withSampler { d =>
         val cube = Tex(TexFormat.byName("R8G8B8A8_UNORM"), 8, 8, d = 6, ttype = TCube)
         val cubeU = Tex(TexFormat.byName("R8G8B8A8_UINT"), 8, 8, d = 6, ttype = TCube)
@@ -680,7 +680,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("swizzle_borders_dref_3d_offsets_bias_clamp_1d_lod") {
+    test("swizzle_borders_dref_3d_offsets_bias_clamp_1d_lod") {
       // The spec audit's texture items, each against the reference.
       withSampler { d =>
         val lanesA = Seq(Lane(0.1f, 0.2f), Lane(0.6f, 0.3f), Lane(0.35f, 0.8f), Lane(0.9f, 0.9f))
@@ -739,7 +739,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("compare_gather_fetch_and_offsets") {
+    test("compare_gather_fetch_and_offsets") {
       withSampler { d =>
         val depth = Tex(TexFormat.byName("D16_UNORM"), 8, 8)
         for (op <- Seq(3, 1, 6); lin <- Seq(false, true)) {
@@ -770,7 +770,7 @@ object BorgSamplerTests extends TestSuite {
       }
     }
 
-    utest.test("texel_fetch_wide_formats_arrays_and_3d") {
+    test("texel_fetch_wide_formats_arrays_and_3d") {
       withSampler { d =>
         val lanes = Seq(Lane(0, fetch = (1, 2, 1, 0)), Lane(0, fetch = (3, 3, 2, 1)),
                         Lane(0, fetch = (0, 1, 0, 2)), Lane(0, fetch = (7, 0, 3, 0)))

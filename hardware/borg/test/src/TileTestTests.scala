@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -94,7 +94,7 @@ object TileTestTests extends TestSuite {
     Seq(a, b, c, 0f, 0f, 1f, 0f, 0f, 1f)
 
   val tests = Tests {
-    utest.test("edges_through_pixel_centres_samples_and_the_tile_corner") {
+    test("edges_through_pixel_centres_samples_and_the_tile_corner") {
       simulate(new RasterUnit(BorgConfig.Nexys)) { dut =>
         idle(dut)
         for (msaa <- Seq(false, true); (ox, oy) <- Seq((0, 0), (96, 100), (16380, 16380));
@@ -121,7 +121,7 @@ object TileTestTests extends TestSuite {
       }
     }
 
-    utest.test("random_triangles_slivers_and_corners_behind_the_eye") {
+    test("random_triangles_slivers_and_corners_behind_the_eye") {
       simulate(new RasterUnit(BorgConfig.Nexys)) { dut =>
         idle(dut)
         val rnd = new scala.util.Random(17)

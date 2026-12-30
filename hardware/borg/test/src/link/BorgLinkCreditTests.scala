@@ -3,7 +3,7 @@
 
 package borg.link
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.EphemeralSimulator._
 import utest._
 
@@ -31,7 +31,7 @@ object BorgLinkCreditTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("starts_full") {
+    test("starts_full") {
       simulate(new CreditCounter(2)) { dut =>
         init(dut)
         utest.assert(count(dut) == 2)
@@ -39,7 +39,7 @@ object BorgLinkCreditTests extends TestSuite {
       }
     }
 
-    utest.test("consume_drains_and_blocks") {
+    test("consume_drains_and_blocks") {
       simulate(new CreditCounter(2)) { dut =>
         init(dut)
         for (_ <- 0 until 2) {
@@ -54,7 +54,7 @@ object BorgLinkCreditTests extends TestSuite {
       }
     }
 
-    utest.test("toggle_edge_returns_one_credit") {
+    test("toggle_edge_returns_one_credit") {
       // Either edge counts: the line is a toggle, not a pulse, precisely so it
       // cannot be missed or double-counted across the beat/core rate difference.
       simulate(new CreditCounter(2)) { dut =>
@@ -77,7 +77,7 @@ object BorgLinkCreditTests extends TestSuite {
       }
     }
 
-    utest.test("simultaneous_consume_and_return_nets_out") {
+    test("simultaneous_consume_and_return_nets_out") {
       // A return and a consume landing on the same cycle must net to zero change,
       // not let one clobber the other.
       simulate(new CreditCounter(4)) { dut =>
@@ -103,7 +103,7 @@ object BorgLinkCreditTests extends TestSuite {
       }
     }
 
-    utest.test("long_random_stream_never_drifts") {
+    test("long_random_stream_never_drifts") {
       // The invariant that matters over time: credits returned minus credits spent
       // is exactly the count, for a long adversarial interleaving.
       //

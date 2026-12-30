@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -48,7 +48,7 @@ object BorgIteratorTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("quad_emission_4lane") {
+    test("quad_emission_4lane") {
       simulate(new BorgIterator(BorgConfig.Nexys)) { it =>
         reset(it)
         popTile(it, 0, 0)
@@ -73,7 +73,7 @@ object BorgIteratorTests extends TestSuite {
       }
     }
 
-    utest.test("last_tile_row_of_a_512_pixel_window") {
+    test("last_tile_row_of_a_512_pixel_window") {
       simulate(new BorgIterator(BorgConfig.Nexys)) { it =>
         reset(it)
         popTile(it, 252, 508)

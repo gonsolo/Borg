@@ -13,11 +13,11 @@ object BorgQuadSlotTests extends TestSuite {
     circt.stage.ChiselStage.emitSystemVerilog(m).nonEmpty
 
   val tests = Tests {
-    utest.test("core_elaborates_2_slots") { utest.assert(elaborates(new BorgCore(slots(2)))) }
-    utest.test("core_elaborates_4_slots") { utest.assert(elaborates(new BorgCore(slots(4)))) }
-    utest.test("dispatcher_elaborates_2_slots") {
+    test("core_elaborates_2_slots") { utest.assert(elaborates(new BorgCore(slots(2)))) }
+    test("core_elaborates_4_slots") { utest.assert(elaborates(new BorgCore(slots(4)))) }
+    test("dispatcher_elaborates_2_slots") {
       utest.assert(elaborates(new BorgShaderDispatcher(slots(2)))) }
-    utest.test("dispatcher_elaborates_4_slots") {
+    test("dispatcher_elaborates_4_slots") {
       utest.assert(elaborates(new BorgShaderDispatcher(slots(4)))) }
   }
 }

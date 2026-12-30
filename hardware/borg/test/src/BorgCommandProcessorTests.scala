@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -378,16 +378,16 @@ object BorgCommandProcessorTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("unit_commands") { unitCommands() }
-    utest.test("pass_compute_copy_fence") {
+    test("unit_commands") { unitCommands() }
+    test("pass_compute_copy_fence") {
       run("CP: pass, dispatch, copy, fence")(passComputeCopyFence) }
-    utest.test("windows") { run("CP: four windows")(windows) }
-    utest.test("occlusion_add") { run("CP: occlusion over two passes")(occlusion) }
-    utest.test("indirect_dispatch") { run("CP: indirect dispatch")(indirect) }
-    utest.test("wrap_around") { run("CP: ring wrap")(wrapAround) }
-    utest.test("nesting") { run("CP: CALL, RET, JUMP, errors")(nesting) }
-    utest.test("wait_and_timestamps") { run("CP: WAIT_MEM, timestamps")(waitAndTimestamps) }
-    utest.test("copies_under_memory_timing") {
+    test("windows") { run("CP: four windows")(windows) }
+    test("occlusion_add") { run("CP: occlusion over two passes")(occlusion) }
+    test("indirect_dispatch") { run("CP: indirect dispatch")(indirect) }
+    test("wrap_around") { run("CP: ring wrap")(wrapAround) }
+    test("nesting") { run("CP: CALL, RET, JUMP, errors")(nesting) }
+    test("wait_and_timestamps") { run("CP: WAIT_MEM, timestamps")(waitAndTimestamps) }
+    test("copies_under_memory_timing") {
       run("CP: copies under memory timing")(copiesUnderMemoryTiming) }
   }
 }

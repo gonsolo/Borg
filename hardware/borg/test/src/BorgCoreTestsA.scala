@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -12,7 +12,7 @@ object BorgCoreTestsA extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("fadd_fp16") {
+    test("fadd_fp16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: fadd_fp16 ---")
         idleInputs(core)
@@ -35,7 +35,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("iadd_int16") {
+    test("iadd_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: iadd_int16 ---")
         idleInputs(core)
@@ -52,7 +52,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("ishl_int16") {
+    test("ishl_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: ishl_int16 ---")
         idleInputs(core)
@@ -69,7 +69,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("ishr_int16") {
+    test("ishr_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: ishr_int16 ---")
         idleInputs(core)
@@ -86,7 +86,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("ishl_int32_full_shift_range") {
+    test("ishl_int32_full_shift_range") {
       simulate(new BorgCore(BorgConfig.Nexys)) { core => // Default is FP32
         println("\n--- BorgCore: ishl_int32_full_shift_range ---")
         idleInputs(core)
@@ -103,7 +103,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("ishr_int32_full_shift_range") {
+    test("ishr_int32_full_shift_range") {
       simulate(new BorgCore(BorgConfig.Nexys)) { core => // Default is FP32
         println("\n--- BorgCore: ishr_int32_full_shift_range ---")
         idleInputs(core)
@@ -120,7 +120,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("imul_int16") {
+    test("imul_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: imul_int16 ---")
         idleInputs(core)
@@ -137,7 +137,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("isub_int16") {
+    test("isub_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: isub_int16 ---")
         idleInputs(core)
@@ -154,7 +154,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("isub_int16_underflow_wraps") {
+    test("isub_int16_underflow_wraps") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: isub_int16_underflow_wraps ---")
         idleInputs(core)
@@ -171,7 +171,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("iand_int16") {
+    test("iand_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: iand_int16 ---")
         idleInputs(core)
@@ -188,7 +188,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("ior_int16") {
+    test("ior_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: ior_int16 ---")
         idleInputs(core)
@@ -205,7 +205,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("ixor_int16") {
+    test("ixor_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: ixor_int16 ---")
         idleInputs(core)
@@ -222,7 +222,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("islt_int16_signed") {
+    test("islt_int16_signed") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: islt_int16_signed ---")
         idleInputs(core)
@@ -245,7 +245,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("i2f_int16") {
+    test("i2f_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: i2f_int16 ---")
         idleInputs(core)
@@ -265,7 +265,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("f2i_int16") {
+    test("f2i_int16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: f2i_int16 ---")
         idleInputs(core)
@@ -286,7 +286,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("f2h_h2f") {
+    test("f2h_h2f") {
       if (config.totalBits == 32) simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: f2h_h2f ---")
         idleInputs(core)
@@ -309,7 +309,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("h2f") {
+    test("h2f") {
       if (config.totalBits == 32) simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: h2f ---")
         idleInputs(core)
@@ -331,7 +331,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("fmul_fp16") {
+    test("fmul_fp16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: fmul_fp16 ---")
         idleInputs(core)
@@ -352,7 +352,7 @@ object BorgCoreTestsA extends TestSuite {
       }
     }
 
-    utest.test("fmadd_fp16") {
+    test("fmadd_fp16") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: fmadd_fp16 ---")
         idleInputs(core)

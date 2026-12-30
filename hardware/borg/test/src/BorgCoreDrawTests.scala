@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -27,7 +27,7 @@ object BorgCoreDrawTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("isrl_and_isltu_are_the_unsigned_ops") {
+    test("isrl_and_isltu_are_the_unsigned_ops") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: ISRL / ISLTU ---")
         idleInputs(core)
@@ -49,7 +49,7 @@ object BorgCoreDrawTests extends TestSuite {
       }
     }
 
-    utest.test("vertex_stage_reads_its_indices_and_interleaves_sout_by_corner") {
+    test("vertex_stage_reads_its_indices_and_interleaves_sout_by_corner") {
       simulate(new BorgCore(quad)) { core =>
         println("\n--- BorgCore: VertexIndex/InstanceIndex, SOUT by corner ---")
         idleInputs(core)
@@ -82,7 +82,7 @@ object BorgCoreDrawTests extends TestSuite {
       }
     }
 
-    utest.test("sout_corner_select_stores_one_corners_lane") {
+    test("sout_corner_select_stores_one_corners_lane") {
       simulate(new BorgCore(quad)) { core =>
         println("\n--- BorgCore: SOUT index bits 9:8 pick one corner ---")
         idleInputs(core)
@@ -107,7 +107,7 @@ object BorgCoreDrawTests extends TestSuite {
       }
     }
 
-    utest.test("sout_without_interleave_is_a_plain_record_store") {
+    test("sout_without_interleave_is_a_plain_record_store") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgCore: SOUT, setup stride ---")
         idleInputs(core)
@@ -125,7 +125,7 @@ object BorgCoreDrawTests extends TestSuite {
       }
     }
 
-    utest.test("fattr_loads_a_components_three_vertex_values_into_every_lane") {
+    test("fattr_loads_a_components_three_vertex_values_into_every_lane") {
       simulate(new BorgCore(quad)) { core =>
         println("\n--- BorgCore: FATTR ---")
         idleInputs(core)

@@ -3,7 +3,7 @@
 
 package borg.link
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.EphemeralSimulator._
 import utest._
 
@@ -133,7 +133,7 @@ object BorgLinkProtocolTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("bring_up_is_clean_at_every_wire_delay") {
+    test("bring_up_is_clean_at_every_wire_delay") {
       // Where training stops relative to the slave's beat depends on the
       // round-trip latency of the pins. The inverting training word decodes as
       // a 1-flit header and a 3-flit M.A write header in turn, so some latencies
@@ -181,7 +181,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("link_comes_up") {
+    test("link_comes_up") {
       simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
         init(dut)
         waitLinkUp(dut)
@@ -189,7 +189,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("mmio_write_round_trip") {
+    test("mmio_write_round_trip") {
       simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
         init(dut)
         waitLinkUp(dut)
@@ -215,7 +215,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("mmio_read_returns_data") {
+    test("mmio_read_returns_data") {
       simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
         init(dut)
         waitLinkUp(dut)
@@ -247,7 +247,7 @@ object BorgLinkProtocolTests extends TestSuite {
     // So both directions are asserted against the same narrowCapable DUT.
     val narrowP = LinkParams(trainBeats = 8, narrowCapable = true)
 
-    utest.test("narrowCapable_write_round_trip_when_strapped_narrow") {
+    test("narrowCapable_write_round_trip_when_strapped_narrow") {
       simulate(new LinkLoopbackHarness(narrowP)) { dut =>
         init(dut, narrow = true)
         waitLinkUp(dut)
@@ -274,7 +274,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("narrowCapable_read_round_trip_when_strapped_narrow") {
+    test("narrowCapable_read_round_trip_when_strapped_narrow") {
       simulate(new LinkLoopbackHarness(narrowP)) { dut =>
         init(dut, narrow = true)
         waitLinkUp(dut)
@@ -298,7 +298,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("narrowCapable_still_works_when_strapped_wide") {
+    test("narrowCapable_still_works_when_strapped_wide") {
       // Same build, strap low: the runtime mux must not have broken the normal
       // full-width path, which is the mode the chip is expected to run in.
       simulate(new LinkLoopbackHarness(narrowP)) { dut =>
@@ -321,7 +321,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("mmio_survives_stalled_ready_and_withdrawn_valid") {
+    test("mmio_survives_stalled_ready_and_withdrawn_valid") {
       // Hazard 3, in full: Borg withholds req.ready for a while (autoRunStall),
       // then asserts resp.valid, withdraws it, and reasserts.
       simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
@@ -346,7 +346,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("gpumem_read_round_trip") {
+    test("gpumem_read_round_trip") {
       simulate(new LinkLoopbackHarness(LinkParams(trainBeats = 8))) { dut =>
         init(dut)
         waitLinkUp(dut)
@@ -375,7 +375,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("gpumem_sequential_reads_are_not_duplicated") {
+    test("gpumem_sequential_reads_are_not_duplicated") {
       // The hazard the round-trip test above papers over by dropping `req` in
       // the very cycle it observes `ready`.  BorgDMA (and BorgBinner, and the
       // rasterizer) do NOT do that: `req` is a pure function of the FSM state,
@@ -449,7 +449,7 @@ object BorgLinkProtocolTests extends TestSuite {
       }
     }
 
-    utest.test("gpumem_req_before_link_up_is_ignored_not_wedged") {
+    test("gpumem_req_before_link_up_is_ignored_not_wedged") {
       // Reproduces the bug behind BorgGpuMemWordTests.fp32_store_load_over_link:
       // a unit's undefined pre-reset state can glitch gpuMem.req/wr high for a
       // cycle before the link has trained. Before the fix in BorgLinkSlave's
@@ -500,12 +500,12 @@ object BorgLinkProtocolTests extends TestSuite {
     // Hazard 4: the slave drains all words locally via waccept before it transmits anything,
     // which is also what keeps the packet atomic on the wire. Any length up to maxBurst: the
     // copy engine writes the bytes of a block from the first to the last written.
-    utest.test("gpumem_burst_write_round_trip") { burstWrite(16) }
-    utest.test("gpumem_burst_write_any_length") { burstWrite(13); burstWrite(32) }
+    test("gpumem_burst_write_round_trip") { burstWrite(16) }
+    test("gpumem_burst_write_any_length") { burstWrite(13); burstWrite(32) }
 
     // A read burst crosses as one packet; the slave hands each word to Borg as it arrives.
-    utest.test("gpumem_burst_read_round_trip") { burstRead(4, memBursts = true) }
-    utest.test("gpumem_burst_read_word_memory") { burstRead(3, memBursts = false) }
+    test("gpumem_burst_read_round_trip") { burstRead(4, memBursts = true) }
+    test("gpumem_burst_read_word_memory") { burstRead(3, memBursts = false) }
   }
 
   def burstRead(n: Int, memBursts: Boolean): Unit =

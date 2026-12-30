@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -100,12 +100,12 @@ object BorgSetupRomTests extends TestSuite {
   }
 
   val tests = Tests {
-    utest.test("roms_are_isa_v2") {
+    test("roms_are_isa_v2") {
       for (p <- Seq(BorgSetupRom.instructions, BorgRasterRom.instructions,
                     BorgRasterRom.drawInstructions))
         utest.assert(p.forall(w => w == 0 || !Set(0, 4).contains((w & 0x7f).toInt)))
     }
-    utest.test("raster_rom_gives_planes_perspective_barycentrics_and_depth") {
+    test("raster_rom_gives_planes_perspective_barycentrics_and_depth") {
       simulate(new BorgCore(config)) { core =>
         println(s"\n--- Draw-mode raster ROM: ${BorgRasterRom.drawInstructions.size} words ---")
         idleInputs(core)
@@ -150,7 +150,7 @@ object BorgSetupRomTests extends TestSuite {
       }
     }
 
-    utest.test("setup_rom_adds_depth_bias") {
+    test("setup_rom_adds_depth_bias") {
       // offset + m * slope + r * constant, m = max(|dz/dx|, |dz/dy|) of
       // FragCoord.z (scale 0.5), r = max(floor, ulp(largest corner |depth|)),
       // or ulp(1.0) with a corner behind the eye.
@@ -191,7 +191,7 @@ object BorgSetupRomTests extends TestSuite {
       }
     }
 
-    utest.test("point_and_box_paths_match_the_short_path_bit_for_bit") {
+    test("point_and_box_paths_match_the_short_path_bit_for_bit") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgSetupRom: point and box paths ---")
         idleInputs(core)
@@ -239,7 +239,7 @@ object BorgSetupRomTests extends TestSuite {
       }
     }
 
-    utest.test("setup_rom_inverts_the_homogeneous_vertex_matrix") {
+    test("setup_rom_inverts_the_homogeneous_vertex_matrix") {
       simulate(new BorgCore(config)) { core =>
         println(s"\n--- BorgSetupRom: ${BorgSetupRom.instructions.size} words ---")
         idleInputs(core)
@@ -312,7 +312,7 @@ object BorgSetupRomTests extends TestSuite {
       }
     }
 
-    utest.test("setup_rom_clips_the_box_at_the_near_plane") {
+    test("setup_rom_clips_the_box_at_the_near_plane") {
       simulate(new BorgCore(config)) { core =>
         println("\n--- BorgSetupRom: near-clipped box ---")
         idleInputs(core)

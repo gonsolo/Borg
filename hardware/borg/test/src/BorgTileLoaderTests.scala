@@ -3,7 +3,7 @@
 
 package borg
 
-import chisel3._
+import chisel3.{test => _, _}
 import chisel3.simulator.SharedSim._
 import utest._
 
@@ -87,7 +87,7 @@ object BorgTileLoaderTests extends TestSuite {
 
   val tests = Tests {
 
-    utest.test("rgb565_depth_and_stencil_load_back_exactly") {
+    test("rgb565_depth_and_stencil_load_back_exactly") {
       simulate(new BorgTileLoader) { d =>
         // RGB565 packs two pixels per word; 5/6-bit channels expand to UNORM8
         // by bit replication -- what quantizes back to the same 5/6/5 bits.
@@ -111,7 +111,7 @@ object BorgTileLoaderTests extends TestSuite {
       }
     }
 
-    utest.test("rgba8_colour_only_keeps_the_clear_depth_and_stencil") {
+    test("rgba8_colour_only_keeps_the_clear_depth_and_stencil") {
       simulate(new BorgTileLoader) { d =>
         val mem = (0 until 16).map(e => (C_BASE + 4 * e) ->
           BigInt(r8(e) | (g8(e) << 8) | (b8(e) << 16) |
@@ -126,7 +126,7 @@ object BorgTileLoaderTests extends TestSuite {
       }
     }
 
-    utest.test("bgra8_swaps_red_and_blue_and_depth_only_keeps_the_clear_colour") {
+    test("bgra8_swaps_red_and_blue_and_depth_only_keeps_the_clear_colour") {
       simulate(new BorgTileLoader) { d =>
         val mem = (0 until 16).map(e => (C_BASE + 4 * e) ->
           BigInt(b8(e) | (g8(e) << 8) | (r8(e) << 16) |
@@ -142,7 +142,7 @@ object BorgTileLoaderTests extends TestSuite {
         println("  BGRA8 byte order; depth-only load keeps the clear colour")
       }
     }
-    utest.test("fp32_depth_loads_d16_exactly_and_d32_raw") {
+    test("fp32_depth_loads_d16_exactly_and_d32_raw") {
       // FP32 tile depth: a D16 value loads as the FP32 closest to u/65535
       // (quantize16Fp32 turns it back into u -- the full round trip is swept
       // in DepthQuantizeTests), and a D32_SFLOAT value loads bit for bit.
@@ -162,7 +162,7 @@ object BorgTileLoaderTests extends TestSuite {
         println("  FP32 depth: D16 loads to u/65535, D32 loads raw")
       }
     }
-    utest.test("per_sample_load_writes_each_sample_to_its_own_plane") {
+    test("per_sample_load_writes_each_sample_to_its_own_plane") {
       // ATTACH_MS with every sample resident: each sample's regions (one tile
       // size apart) load into that sample's plane alone -- one-hot coverage.
       simulate(new BorgTileLoader(samples = 4)) { d =>
