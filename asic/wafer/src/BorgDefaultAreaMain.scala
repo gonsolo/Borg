@@ -9,9 +9,11 @@ import soc.Emit
   * into the directory args(0), for the GF180 area flow
   * (scripts/paper/area_asic.sh).
   */
-object BorgDefaultAreaMain extends App {
-  val targetDir = args(0)
-  Emit.cleanTargetDir(targetDir)
-  val allFiles = collection.mutable.Set[String]()
-  Emit.emitAndCollect(new Borg(BorgConfig.Nexys), targetDir, allFiles)
+object BorgDefaultAreaMain {
+  def main(args: Array[String]): Unit = {
+    val targetDir = args(0)
+    Emit.cleanTargetDir(targetDir)
+    val allFiles = collection.mutable.Set[String]()
+    Emit.emitAndCollect(new Borg(BorgConfig.Nexys), targetDir, allFiles)
+  }
 }

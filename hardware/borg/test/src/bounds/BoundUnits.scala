@@ -75,13 +75,15 @@ class PostTransformCache(entries: Int, words: Int) extends Module {
 }
 
 /** mill hardware.borg.test.runMain borg.bounds.BoundUnitsMain <out dir> */
-object BoundUnitsMain extends App {
-  val out = args.headOption.getOrElse("out/bounds")
-  val opts = Array("-O=release", "--disable-all-randomization",
-    "--lowering-options=disallowLocalVariables,disallowPackedArrays,noAlwaysComb")
-  def emit(name: String, gen: => RawModule): Unit =
-    ChiselStage.emitSystemVerilogFile(gen, Array("--target-dir", s"$out/$name"), opts)
-  emit("BlendPipe", new BlendPipe)
-  emit("BorgBlendUnit", new borg.BorgBlendUnit)
-  for (n <- Seq(16, 32); w <- Seq(12, 16)) emit(s"PtCache${n}x$w", new PostTransformCache(n, w))
+object BoundUnitsMain {
+  def main(args: Array[String]): Unit = {
+    val out = args.headOption.getOrElse("out/bounds")
+    val opts = Array("-O=release", "--disable-all-randomization",
+      "--lowering-options=disallowLocalVariables,disallowPackedArrays,noAlwaysComb")
+    def emit(name: String, gen: => RawModule): Unit =
+      ChiselStage.emitSystemVerilogFile(gen, Array("--target-dir", s"$out/$name"), opts)
+    emit("BlendPipe", new BlendPipe)
+    emit("BorgBlendUnit", new borg.BorgBlendUnit)
+    for (n <- Seq(16, 32); w <- Seq(12, 16)) emit(s"PtCache${n}x$w", new PostTransformCache(n, w))
+  }
 }
