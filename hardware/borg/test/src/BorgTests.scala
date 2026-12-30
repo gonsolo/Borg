@@ -132,14 +132,14 @@ object BorgTests extends TestSuite {
     // before we start polling the control registers.
     borg.clock.step(1)
     
-    do {
+    while ({
       borg.io.address.poke(BorgGpuRegs.status_offset)
       borg.io.data_read_n.poke(2.U)
       borg.io.data_write_n.poke(3.U)
       borg.clock.step(1)
       status = borg.io.data_out.peek().litValue
       cycles += 1
-    } while ((status & 2) == 0 && cycles < maxCycles)
+      (status & 2) == 0 && cycles < maxCycles}) ()
     
     borg.io.data_read_n.poke(3.U)
     utest.assert(cycles < maxCycles) // Ensure we didn't time out
@@ -836,13 +836,13 @@ object BorgTests extends TestSuite {
         borg.clock.step(1)
 
         var status: BigInt = 0
-        do {
+        while ({
             borg.io.address.poke(BorgGpuRegs.status_offset)
             borg.io.data_read_n.poke(2.U)
             borg.io.data_write_n.poke(3.U)
             borg.clock.step(1)
             status = borg.io.data_out.peek().litValue
-        } while ((status & 2) == 0)
+          (status & 2) == 0}) ()
         borg.io.data_read_n.poke(3.U)
         borg.clock.step(1)
 

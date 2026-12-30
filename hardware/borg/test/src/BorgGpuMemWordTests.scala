@@ -137,11 +137,11 @@ object BorgGpuMemWordTests extends TestSuite {
 
       var status = BigInt(0)
       var n = 0
-      do {
+      while ({
         for (_ <- 0 until 20) dram.step(d)
         status = mmioRead(d, dram, BorgGpuRegs.status_offset.litValue.toInt)
         n += 1
-      } while ((status & 2) == 0 && n < 200)
+        (status & 2) == 0 && n < 200}) ()
       utest.assert(n < 200)
 
       val addr   = lsBase + index * 4
@@ -214,11 +214,11 @@ object BorgGpuMemWordTests extends TestSuite {
 
     var status = BigInt(0)
     var n = 0
-    do {
+    while ({
       for (_ <- 0 until 20) dram.step(d)
       status = mmioRead(d, dram, BorgGpuRegs.status_offset.litValue.toInt)
       n += 1
-    } while ((status & 2) == 0 && n < 200)
+      (status & 2) == 0 && n < 200}) ()
     utest.assert(n < 200)
 
     val r7 = mmioRead(d, dram, gpr + 7 * 4) & BigInt(0xffffffffL)

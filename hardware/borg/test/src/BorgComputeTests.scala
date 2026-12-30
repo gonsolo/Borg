@@ -62,11 +62,11 @@ object BorgComputeTests extends TestSuite {
 
     var status = BigInt(0)
     var n = 0
-    do {
+    while ({
       for (_ <- 0 until 50) dram.step(d)
       status = mmioRead(d, dram, off(BorgGpuRegs.compute_ctrl_offset))
       n += 1
-    } while ((status & 1) == 0 && n < 400)
+      (status & 1) == 0 && n < 400}) ()
     println(f"  COMPUTE_CTRL = 0x$status%x after $n polls")
     utest.assert((status & 1) == 1) // done
     utest.assert((status & 2) == 0) // not busy
