@@ -471,7 +471,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
       covDeltaActive.foreach(_ := covDeltaCache.get(hitPage))
       topLeftActive := topLeftCache(hitPage)
       state       := sEnqueueTile
-    }.elsewhen(free.reduce(_ || _)) {
+    }.elsewhen(free.reduce[Bool](_ || _)) {
       val victim = if (setupPages > 1) PriorityMux(free, order) else 0.U
       // covDelta comes in a second snoop-only transfer: BorgDMA's uniform
       // destination is 5 bits, so appending it would alias the edge planes.
@@ -537,7 +537,7 @@ class BorgTileSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
           curCtx   := hit
           curState := triState
         }
-      }.elsewhen(free.reduce(_ || _)) {
+      }.elsewhen(free.reduce[Bool](_ || _)) {
         io.playReq := true.B
         curState   := triState
         savedPage  := uniformPage

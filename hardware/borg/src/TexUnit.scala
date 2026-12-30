@@ -110,7 +110,7 @@ class TexUnit(cfg: BorgConfig) extends Module {
   }
   when(st === sWait && left === 0.U && !writing.asUInt.orR) { finish() }
 
-  io.busy := samplers.map(_.io.busy).reduce(_ || _)
+  io.busy := samplers.map(_.io.busy).reduce[Bool](_ || _)
   io.wbWant := writing.asUInt.orR
   GpuMemIO.arbitrate(samplers.map(_.io.gpuMem), io.mem)
 }

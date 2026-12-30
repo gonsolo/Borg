@@ -249,7 +249,7 @@ class BorgTileFlusher(val dataBits: Int = 16, val samples: Int = 1,
     val d = io.read.data
     def alphaIn(s: Int): UInt = io.alpha.map(_(s)).getOrElse(0.U)
     val same = (1 until samples).map(s => d(s).r === d(0).r && d(s).g === d(0).g &&
-      d(s).b === d(0).b && alphaIn(s) === alphaIn(0)).reduce(_ && _)
+      d(s).b === d(0).b && alphaIn(s) === alphaIn(0)).reduce[Bool](_ && _)
     val arrive  = v3 && idx3 === nextAcc
     val capture = arrive && aFree
     sVec.foreach(v => when(capture) { v(idx3(3, 0)) := io.stencil.get(sel) })

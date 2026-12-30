@@ -59,7 +59,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
     incoming.a := io.a; incoming.b := io.b; incoming.c := io.c; incoming.mask := io.mask
     incoming.uniform := rv.load && {
       val first = Mux1H(PriorityEncoderOH(io.mask), io.a)
-      (0 until N).map(i => !io.mask(i) || io.a(i) === first).reduce(_ && _)
+      (0 until N).map(i => !io.mask(i) || io.a(i) === first).reduce[Bool](_ && _)
     }
     incoming.cacheOk := io.cacheOk
   }
@@ -180,7 +180,7 @@ class MemUnit(cfg: BorgConfig) extends Module {
     stWord(i) === stWord(i - 1) + 1.U && stWord(i)(1, 0) =/= 0.U))
   private val coalOk = isStore && (isSout || rvWidth === 2.U)
   private def runFrom(k: Int): Bool = coalOk && lane +& (k - 1).U < N.U &&
-    (1 until k).map(j => linked((lane +& j.U)(log2Up(N) - 1, 0))).reduce(_ && _)
+    (1 until k).map(j => linked((lane +& j.U)(log2Up(N) - 1, 0))).reduce[Bool](_ && _)
   private val runSizes = Iterator.iterate(N)(_ / 2).takeWhile(_ > 1).toSeq
   private val wBurst = RegInit(false.B)                       // a write burst has started
   private val wRun   = Reg(UInt(log2Up(N + 1).W))

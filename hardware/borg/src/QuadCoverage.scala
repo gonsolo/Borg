@@ -60,7 +60,7 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
           Mux(drawMode, ((ordered(v) > thresh.get(e)(s) && !tie) || (tie && topLeft(e))) &&
               !isNaN(v), test(e))
         }
-        (0 until 3).map(edge).reduce(_ && _) && (!drawMode || (test(3) && test(4)))
+        (0 until 3).map(edge).reduce[Bool](_ && _) && (!drawMode || (test(3) && test(4)))
       })
     })
   }
@@ -93,8 +93,8 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
     /** gl_SampleMaskIn: one bit per rasterization sample. */
     val laneMask: Vec[UInt] =
       VecInit(coverage.map(c => Mux(sampleCfg.single, c(0).asUInt, Cat(c.reverse))))
-    val inside: Vec[Bool] = VecInit((0 until N).map(i => coverage(i).reduce(_ || _)))
-    val anyInside: Bool = inside.reduce(_ || _)
+    val inside: Vec[Bool] = VecInit((0 until N).map(i => coverage(i).reduce[Bool](_ || _)))
+    val anyInside: Bool = inside.reduce[Bool](_ || _)
   }
   def at(q: UInt): View = new View(q)
   /** Slot q's test is still being stored: its coverage is ready next cycle. */
@@ -108,7 +108,7 @@ class QuadCoverage(cfg: BorgConfig, drawMode: Bool, topLeftOf: UInt => Vec[Bool]
 
   /** The raster ROM's writes for slot q, while it runs. */
   def capture(csr: Vec[CsrWriteIO], rast: Bool, q: UInt): Unit = {
-    wrote := rast && csr.map(_.en).reduce(_ || _); wroteSlot := q
+    wrote := rast && csr.map(_.en).reduce[Bool](_ || _); wroteSlot := q
     for (i <- 0 until N) laneCapture(csr(i), rast, q, i)
   }
   private def laneCapture(c: CsrWriteIO, rast: Bool, q: UInt, i: Int): Unit = {

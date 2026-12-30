@@ -212,7 +212,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module with SamplerUnit {
   private val tMulRet = Reg(chiselTypeOf(tIdle))
   locally {
     // The taps' phase while they work; the setup's only while it holds them up.
-    def in(r: UInt, ss: Seq[UInt]) = ss.map(r === _).reduce(_ || _)
+    def in(r: UInt, ss: Seq[UInt]) = ss.map(r === _).reduce[Bool](_ || _)
     val tPhases = Seq(5 -> Seq(sTap, sTapLayer, sTapMul, sTapSlice, sTapAddr, tMul),
       6 -> Seq(sFetch), 7 -> Seq(sDecode, sCompare, sAcc, sTapNext), 8 -> Seq(sResp))
     val sPhases = Seq(1 -> Seq(sTexDesc, sSampDesc), 2 -> Seq(sLod),
@@ -404,7 +404,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module with SamplerUnit {
   private val accIssue = WireDefault(false.B); private val accIdx = WireDefault(0.U(2.W))
   when(ShiftRegister(accIssue, fmaLatency)) { acc(ShiftRegister(accIdx, fmaLatency)) := fma.io.out }
   // Taps overlap the sums still in the pipeline; only the answer waits for them.
-  private val accBusy = (1 to fmaLatency).map(ShiftRegister(accIssue, _)).reduce(_ || _)
+  private val accBusy = (1 to fmaLatency).map(ShiftRegister(accIssue, _)).reduce[Bool](_ || _)
 
   // The fast path owns the request; it answers lane fAnsLane while fAnswering.
   private val fOn = RegInit(false.B)
@@ -932,7 +932,7 @@ class BorgSampler(val cfg: BorgConfig) extends Module with SamplerUnit {
       def bord(a: Int) = Mux(t(a) && tj.linear, tj.b1(a), tj.b0(a))
       val used = (0 until 3).map(a => a.U < dims)
       tx := pick(0); ty := Mux(used(1), pick(1), 0.S); tz := Mux(used(2), pick(2), 0.S)
-      tBorder := (0 until 3).map(a => used(a) && bord(a)).reduce(_ || _)
+      tBorder := (0 until 3).map(a => used(a) && bord(a)).reduce[Bool](_ || _)
       tLayer := tj.layerN
       // Weight: the tProduct of each used axis's (1 - f) or f, and the level's.
       def aw(a: Int) =

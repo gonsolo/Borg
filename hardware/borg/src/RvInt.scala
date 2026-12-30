@@ -116,9 +116,9 @@ class RvInt(instr: UInt) {
     (opFp && f5 === 0x18.U && rs2f === 1.U) -> RvInt.FcvtWUS,
     (opFp && f5 === 0x1A.U && rs2f === 0.U) -> RvInt.FcvtSW,
     (opFp && f5 === 0x1A.U && rs2f === 1.U) -> RvInt.FcvtSWU)
-  val fpx   = fpTable.map(_._1).reduce(_ || _)
+  val fpx   = fpTable.map(_._1).reduce[Bool](_ || _)
   val fp    = fadd || fsub || fmul || r4 || fpx || fcvtSH || fcvtHS
-  val rvx   = rvxTable.map(_._1).reduce(_ || _) || fpx
+  val rvx   = rvxTable.map(_._1).reduce[Bool](_ || _) || fpx
   val rvxOp = Mux1H((rvxTable ++ fpTable).map { case (c, k) => c -> k.U(6.W) })
   val any   = op || opImm || lui || auipc || csrrs || load || fp || amo
   /** BEQ..BGEU and JAL (rd = x0: no return address yet); offsets in words. */

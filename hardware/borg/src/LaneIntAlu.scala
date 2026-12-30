@@ -30,6 +30,6 @@ object LaneIntAlu {
       f.smask -> covMask.pad(w),
       f.tld   -> Mux(f.funct3(0), dst(1), dst(0)).pad(w),   // TLD's word: funct3 bit 0
       f.f2h   -> Fp16Fp32.narrow(a).pad(w))
-    (MuxCase(Fp16Fp32.widen(a(15, 0)), ops), ops.map(_._1).reduce(_ || _) || f.h2f)
+    (MuxCase(Fp16Fp32.widen(a(15, 0)), ops), ops.map(_._1).reduce[Bool](_ || _) || f.h2f)
   }
 }

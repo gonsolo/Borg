@@ -181,7 +181,7 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Modul
   when(hits.asUInt.orR || halts.asUInt.orR) {
     when(sawBarrierNext && sawHaltNext) { barrierFault := true.B }
     when((0 until S).map(k => hits(k) && io.barrier(k).resumePC =/= resumePCNext)
-      .reduce(_ || _)) { barrierFault := true.B }
+      .reduce[Bool](_ || _)) { barrierFault := true.B }
     when(!segSawBarrier && hits.asUInt.orR) {
       segResumePC := hitPC
       segResumeDepth := io.barrier(firstHit).depth
@@ -192,7 +192,7 @@ class BorgComputeSequencer(val cfg: BorgConfig = BorgConfig.Nexys) extends Modul
   (0 until S).foreach(k => when(finished(k)) { ours(k) := false.B })
   private val left = (ours.asUInt & ~finished.asUInt).orR
   private val pageBusy = (0 until S).map(k => ours(k) && !finished(k) && slotPage(k) === nextPage)
-    .reduce(_ || _)
+    .reduce[Bool](_ || _)
   private val more = wgX +& 1.U < groupsX || wgY +& 1.U < groupsY || wgZ +& 1.U < groupsZ
   // The next workgroup's IDs.
   private def advance(): Unit = {

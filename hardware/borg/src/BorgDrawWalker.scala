@@ -175,9 +175,10 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   io.busy := state =/= sIdle
   io.done := false.B
   // Pass 2 takes the core and the pages: no setup may still run.
-  io.paused := hold && state === sHold && (0 until ctxs).map(c => slotFree(c.U)).reduce(_ && _)
+  io.paused :=
+    hold && state === sHold && (0 until ctxs).map(c => slotFree(c.U)).reduce[Bool](_ && _)
   io.seqShaderActive := state === sRunVS || state === sWaitVS || state === sRunSetup ||
-    (0 until ctxs).map(c => eValid(c) && !eDone(c)).reduce(_ || _)
+    (0 until ctxs).map(c => eValid(c) && !eDone(c)).reduce[Bool](_ || _)
   io.triggerSlot := (if (ctxs > 1) fc else 0.U)
   io.uniformPage := Mux(constLoad, cPage, fc)
   io.dma.start := false.B
@@ -325,7 +326,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     is(sAssemble) {
       when(inst >= d.instanceCount) {
         when(hold) { resumeTo := sAssemble; state := sHold }
-          .elsewhen(!eValid.reduce(_ || _)) { io.done := true.B; state := sIdle }
+          .elsewhen(!eValid.reduce[Bool](_ || _)) { io.done := true.B; state := sIdle }
       }.elsewhen(lastPos >= d.vertexCount) {
         inst := inst + 1.U; prim := 0.U; base := 0.U   // next instance
       }.otherwise {
@@ -395,7 +396,7 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     is(sStage) {
       // Every W <= 0: the triangle is entirely behind the eye.
       def notFront(w: UInt) = w(31) || w(30, 0) === 0.U
-      when(clip.map(c => notFront(c(3))).reduce(_ && _)) {
+      when(clip.map(c => notFront(c(3))).reduce[Bool](_ && _)) {
         state := sNext
       }.otherwise {
         io.uniformWrite.en   := true.B
@@ -456,12 +457,12 @@ class BorgDrawWalker(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
         isBack := back
         // A NaN or infinite det or W has no defined coverage: drop the triangle, as GPUs do.
         def finite(x: UInt) = x(cfg.totalBits - 2, cfg.sig - 1) =/= ((1 << cfg.exp) - 1).U
-        val bad = !finite(det) || !eClipW(head).map(finite).reduce(_ && _)
+        val bad = !finite(det) || !eClipW(head).map(finite).reduce[Bool](_ && _)
         val culled = degenerate || bad || Mux(back, io.mmio.cullMode(1), io.mmio.cullMode(0))
         // A corner at or behind the eye has no screen position: the setup ROM's clipped box,
         // or the whole grid when that is unbounded.
         def front(w: UInt) = !w(31) && w(30, 0) =/= 0.U
-        pBoxed := eClipW(head).map(front).reduce(_ && _) || eClipped(head)
+        pBoxed := eClipW(head).map(front).reduce[Bool](_ && _) || eClipped(head)
         pCulled := culled
         def minOf(a: UInt, b: UInt) = Mux(ordered(a) <= ordered(b), a, b)
         def maxOf(a: UInt, b: UInt) = Mux(ordered(a) >= ordered(b), a, b)

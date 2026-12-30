@@ -368,7 +368,7 @@ class BorgCommandProcessor(hasCompute: Boolean = true, enabled: Boolean = true) 
     BorgGpuRegs.cp_tail_offset -> tail,
     BorgGpuRegs.irq_status_offset -> Cat(busy, 0.U(19.W), err, 0.U(6.W), irqSt),
     BorgGpuRegs.irq_mask_offset -> irqMask)
-  io.host.hit   := regs.map(_._1 === io.host.raddr).reduce(_ || _)
+  io.host.hit   := regs.map(_._1 === io.host.raddr).reduce[Bool](_ || _)
   io.host.rdata := Mux1H(regs.map { case (o, r) => (o === io.host.raddr) -> r.pad(32) })
   io.irq := RegNext((irqSt & irqMask).orR, false.B)
   if (!enabled) Idle(io)

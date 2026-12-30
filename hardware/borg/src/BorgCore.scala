@@ -242,7 +242,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   private val missed  = VecInit((0 until S).map(s => sent && is(fetchedSlot, s) && !fetch.io.ready))
   // A halt read: nothing after it is read.
   private val haltIn = VecInit((0 until S).map(s =>
-    (0 until 2).map(i => i.U < bufCnt(s) && bufWord(s)(i) === 0.U).reduce(_ || _)))
+    (0 until 2).map(i => i.U < bufCnt(s) && bufWord(s)(i) === 0.U).reduce[Bool](_ || _)))
   val inHand   = if (keep) VecInit(bufCnt.map(_ =/= 0.U)) else arrived
   val handWord = if (keep) VecInit(bufWord.map(_(0))) else VecInit(Seq.fill(S)(fetch.io.word))
   val fetchedInstruction = handWord(issueSlot)
@@ -253,7 +253,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   // each unit's finish and slot
   private val unitDone = scala.collection.mutable.ArrayBuffer[(Bool, UInt)]()
   // The memory port has no lock: no instruction-cache fill while a unit may use it.
-  fetch.io.fillOk := !busy && !pending.map(_ =/= 0.U).reduce(_ || _)
+  fetch.io.fillOk := !busy && !pending.map(_ =/= 0.U).reduce[Bool](_ || _)
   fetch.io.missOk := slots(fetchedSlot).running && sent && fetch.io.fillOk &&
     !(keep.B && haltIn(fetchedSlot))
 
@@ -289,7 +289,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   private val infos = Seq.iterate(RegEnable(issued, issuing), cfg.cBusyLoad)(r => RegNext(r))
   private def info(k: Int): StageInfo = infos(cfg.cBusyLoad - k)
   private def mine(s: Int)(ks: Seq[Int])(p: StageInfo => Bool): Bool =
-    ks.map(k => at(k) && is(info(k).slot, s) && p(info(k))).reduce(_ || _)
+    ks.map(k => at(k) && is(info(k).slot, s) && p(info(k))).reduce[Bool](_ || _)
   wbBusy := at(1) && info(1).writes
   // Each slot's word in hand, checked as if it issued; attach sets unitBusy.
   private val views = (0 until S).map { s =>
@@ -299,7 +299,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     val reads = Seq(rv.readsRs1 -> r.rs1, rv.readsRs2 -> r.rs2, rv.readsRs3 -> r.rs3)
     // A source waits until its writer is in write-back; the lane's bypass gives it that word.
     val hazard = mine(s)(2 to cfg.cBusyLoad)(i => i.writes && i.rd =/= 0.U &&
-      reads.map { case (used, rs) => used && rs === i.rd }.reduce(_ || _))
+      reads.map { case (used, rs) => used && rs === i.rd }.reduce[Bool](_ || _))
     // A halt, BARRIER or ZTEST waits until its slot's instructions before it are out of the stages.
     val stops = halts(s) || f.barrier || f.ztest
     // attach adds the waits on the slot's units in flight
@@ -387,8 +387,8 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     io.csrWrite(i)      := lane.io.csrWrite
   }
   io.regReadData := lanes(0).io.regReadData
-  io.status.running := slots.map(_.running).reduce(_ || _)
-  io.status.autoRunPending := slots.map(_.startPending).reduce(_ || _)
+  io.status.running := slots.map(_.running).reduce[Bool](_ || _)
+  io.status.autoRunPending := slots.map(_.startPending).reduce[Bool](_ || _)
   io.slotStatus.zip(slots).foreach {
     case (st, q) => st.running := q.running; st.autoRunPending := q.startPending }
   io.iterSlot := issueSlot
@@ -450,7 +450,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
   locally {
     val starved  = RegInit(0.U(2.W))
     val holdOff  = RegInit(0.U(log2Ceil(cfg.cBusyLoad + 1).W))
-    val starving = wbWants.reduce(_ || _) && wbBusy
+    val starving = wbWants.reduce[Bool](_ || _) && wbBusy
     starved := Mux(starving, Mux(starved === 3.U, 3.U, starved + 1.U), 0.U)
     wbBubble := starved >= 2.U && holdOff === 0.U
     holdOff := Mux(wbBubble, (cfg.cBusyLoad - 1).U, Mux(holdOff === 0.U, 0.U, holdOff - 1.U))
@@ -680,7 +680,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     for ((e, i) <- held.zipWithIndex) {
       val d = (e.rd, e.n)
       views.zipWithIndex.foreach { case (v, s) =>
-        val raw = v.reads.map { case (used, rs) => used && within(rs, d) }.reduce(_ || _)
+        val raw = v.reads.map { case (used, rs) => used && within(rs, d) }.reduce[Bool](_ || _)
         // A store may not overtake a TEX, nor a TEX a store; spills and SOUT never meet textures.
         val order = e.memWr && v.flags.tex || e.tex && v.memWr
         when(full(i) && is(e.slot, s) && (fence.B || raw || overlap(v.dest, d) || order)) {
@@ -700,7 +700,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
     val live = slots.map(q => q.running || q.startPending)
     // Idle, slot 0: MMIO reads it, and a constant slot in the read address would keep the
     // register file out of block RAM.
-    val idle = !live.reduce(_ || _)
+    val idle = !live.reduce[Bool](_ || _)
     val can  = VecInit((0 until S).map(s => slots(s).running && inHand(s) && ok(s)))
     // None can issue: the first with a word, else the first running, for the wait counters.
     val held = VecInit((0 until S).map(s => slots(s).running && inHand(s)))
@@ -775,7 +775,7 @@ class BorgCore(val cfg: BorgConfig = BorgConfig.Nexys) extends Module {
       brTakenReg  := flagsX.branch && taken
       brTargetReg := (slots(slotX).pc.zext + offset).asUInt(cfg.pcBits - 1, 0)
       val split = conds.zip(execMask.asBools).map {
-        case (c, on) => on && c =/= lead }.reduce(_ || _)
+        case (c, on) => on && c =/= lead }.reduce[Bool](_ || _)
       when(flagsX.branch && rv.br && split) {
         branchDivergent := true.B
         if (BorgDebug.trace) printf("[BR] DIVERGENT pc=%d\n", slots(slotX).pc)

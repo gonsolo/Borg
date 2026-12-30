@@ -179,7 +179,7 @@ class FragmentOps(cfg: BorgConfig, io: BorgShaderDispatcherIO, st: QuadDrawState
         reached(s) && Mux(earlyDone, earlyPass(lane)(s), testOk)
       }
       io.tileWrite.coverage := Cat(samplePass.reverse)
-      io.tileWrite.en       := samplePass.reduce(_ || _)
+      io.tileWrite.en       := samplePass.reduce[Bool](_ || _)
       when(early) { samplePass.zipWithIndex.foreach { case (p, s) => earlyPass(lane)(s) := p } }
       io.occSamples :=
         Mux(earlyDone, 0.U, Mux(st.sample.single, samplePass(0).asUInt, PopCount(samplePass)))

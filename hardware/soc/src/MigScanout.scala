@@ -115,7 +115,7 @@ class MigScanout(descAddr: Long, mode: VideoMode = VideoMode.Vga640) extends Mod
         format := Mux(ok, d(97, 96), 0.U)
         tiled  := d(98)
         scale  := (1 to 8).map(k => Mux(w * k.U <= mode.w.U && h * k.U <= mode.h.U, k.U, 1.U))
-                    .reduce((a, b) => Mux(b > a, b, a))
+                    .reduce[UInt]((a, b) => Mux(b > a, b, a))
         descT  := !descT
         state  := sIdle
       }

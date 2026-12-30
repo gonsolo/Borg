@@ -304,7 +304,7 @@ class Hutt(
   alu.io.divStart := false.B
   val isDivOp = Seq(AluOp.Div, AluOp.Divu, AluOp.Rem, AluOp.Remu,
                      AluOp.DivW, AluOp.DivuW, AluOp.RemW, AluOp.RemuW)
-    .map(_ === alu.io.op).reduce(_ || _)
+    .map(_ === alu.io.op).reduce[Bool](_ || _)
 
   val branchTaken = riscv.Rv.branchTaken(d.funct3, rs1Val, rs2Val)
   val pcPlus4   = pc + 4.U
@@ -383,7 +383,7 @@ class Hutt(
   //     and never services the M-mode timer.
   // Trapping on every unknown CSR breaks OpenSBI's priv-version detection.
   val csrForcesIllegal = Seq("h14D", "h15D", "hFB0", "hDB0")
-    .map(_.U(12.W)).map(_ === csrAddr).reduce(_ || _)
+    .map(_.U(12.W)).map(_ === csrAddr).reduce[Bool](_ || _)
 
   val csrZimm   = Cat(0.U((xlen - 5).W), d.rs1)
   val csrSrc    = Mux(d.funct3(2), csrZimm, rs1Val)

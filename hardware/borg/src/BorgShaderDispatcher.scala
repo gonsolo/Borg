@@ -130,7 +130,8 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Nexys) extends Modul
   val phase = RegInit(perSlot(sIdle))
   private val tileStates =
     Seq(sZRead, sZWait1, sZWait2, sTileWrite, sDstRead, sDstWait1, sDstWait2, sDstCap)
-  private val engineBusy = phase.map(p => tileStates.map(_ === p).reduce(_ || _)).reduce(_ || _)
+  private val engineBusy =
+    phase.map(p => tileStates.map(_ === p).reduce[Bool](_ || _)).reduce[Bool](_ || _)
   val eq = RegInit(0.U(cfg.slotBits.W))      // the slot holding the tile engine
   val newSlot = PriorityEncoder(phase.map(_ === sIdle))   // a new quad's
 
@@ -403,17 +404,17 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Nexys) extends Modul
   outs.captureFrag(io.csrWrite, phase(io.csrSlot) === sFrag, io.csrSlot)
 
   // A new quad waits for a free slot; a new tile command, MMIO and the flusher for all of them.
-  io.slotStall    := !phase.map(_ === sIdle).reduce(_ || _)
-  io.autoRunStall := !phase.map(_ === sIdle).reduce(_ && _)
+  io.slotStall    := !phase.map(_ === sIdle).reduce[Bool](_ || _)
+  io.autoRunStall := !phase.map(_ === sIdle).reduce[Bool](_ && _)
   io.insideFlag   := cov.at(eq).anyInside
   io.phase        := phase(0)
-  io.idle         := phase.map(_ === sIdle).reduce(_ && _)
+  io.idle         := phase.map(_ === sIdle).reduce[Bool](_ && _)
   for (p <- 0 until cfg.uniformPages) io.pageBusy(p) :=
-    (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce(_ || _)
+    (0 until S).map(q => phase(q) =/= sIdle && pageOf(q.U) === p.U).reduce[Bool](_ || _)
   for (c <- 0 until cfg.contexts) io.ctxBusy(c) :=
-    (0 until S).map(q => phase(q) =/= sIdle && ctxOf(q.U) === c.U).reduce(_ || _)
+    (0 until S).map(q => phase(q) =/= sIdle && ctxOf(q.U) === c.U).reduce[Bool](_ || _)
   for (b <- 0 until 2) io.bankBusy(b) :=
-    (0 until S).map(q => phase(q) =/= sIdle && bankOf(q.U) === b.U).reduce(_ || _)
+    (0 until S).map(q => phase(q) =/= sIdle && bankOf(q.U) === b.U).reduce[Bool](_ || _)
   when(occOf(eq)) { io.occSamples := 0.U }
   require(phase(0).getWidth <= io.phase.getWidth, "the phase port must hold every state")
 
@@ -421,7 +422,7 @@ class BorgShaderDispatcher(val cfg: BorgConfig = BorgConfig.Nexys) extends Modul
   // samples passed.
   private val (hq, covH, outsH) = (io.helperSlot, cov.at(io.helperSlot), outs.at(io.helperSlot))
   for (i <- 0 until N) {
-    val failedEarly = earlyDone(hq) && !earlyPass(hq)(i).reduce(_ || _)
+    val failedEarly = earlyDone(hq) && !earlyPass(hq)(i).reduce[Bool](_ || _)
     io.laneHelper(i) := phase(hq) === sFrag &&
       (!covH.inside(i) || !scissorOf(hq)(i) || outsH.killed(i) || failedEarly)
   }

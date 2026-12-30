@@ -64,7 +64,7 @@ class PostTransformCache(entries: Int, words: Int) extends Module {
   private val next  = RegInit(0.U(log2Ceil(entries).W))
   private val pend  = RegInit(0.U(32.W))
   private val hits = (0 until entries).map(i => valid(i) && tags(i) === io.lookup.bits)
-  io.hit  := io.lookup.valid && hits.reduce(_ || _)
+  io.hit  := io.lookup.valid && hits.reduce[Bool](_ || _)
   io.data := mem.read(OHToUInt(hits), io.lookup.valid)
   when(io.lookup.valid && !io.hit) { pend := io.lookup.bits }
   when(io.fill.valid) {
