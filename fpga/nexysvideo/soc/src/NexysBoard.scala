@@ -20,7 +20,7 @@ class IOBUF extends ExtModule {
   * A top drives `gpuMig` on `dram.user_clk`, the clkCore sides of `rx` and `tx`, and gives the host
   * LiteDRAM's calibration registers through [[dramWindow]].
   */
-trait NexysBoard { self: RawModule =>
+trait NexysBoard extends RawModule { self =>
   /** Where the scan-out reads its descriptor in the DDR3: Borg's
     * BORG_SCANOUT_SPI (hardware/rdl/layout.txt). */
   def scanoutDesc: Long = 0x8000000L
