@@ -28,7 +28,8 @@ PDK = {
 }
 # name -> (depth, width, flip-flop modules in Borg.stat)
 ARRAYS = {
-    'load cache': (256, 62, ['lcMem_256x62']),
+    'load cache data': (64, 128, ['lcData_64x128']),
+    'load cache tags': (64, 30, ['lcMeta_64x30']),
     'varying cache': (128, 134, ['fcMem_128x134']),
     'instruction cache': (512, 47, ['instructionMemory_512x32', 'lineHit_lines_512x15']),
 }
@@ -97,8 +98,8 @@ def estimate(tech, stat):
 def deltas(tech, stat, how):
     """(memory unit, instruction cache) flip-flop minus macro area in mm2; how: rule or best."""
     e, i = estimate(tech, stat), 1 if how == 'rule' else 3
-    mem = sum(e[k][0] - e[k][i] for k in ('load cache', 'varying cache'))
-    ic = e['instruction cache'][0] - e['instruction cache'][i]
+    mem = sum(max(0, e[k][0] - e[k][i]) for k in e if k != 'instruction cache')
+    ic = max(0, e['instruction cache'][0] - e['instruction cache'][i])
     return mem / 1e6, ic / 1e6
 
 
@@ -113,7 +114,7 @@ def main(tech, stat):
         f'{d}x{w} {ms[(d, w)][1] / (d * w):.4g}' for d, w in sorted(
             max(((d, w) for d, w in ms if d == dd), key=lambda x: x[1])
             for dd in sorted({d for d, _ in ms}))))
-    print(f'# flip-flop array um2 per bit (lcMem_256x62): {fl["lcMem_256x62"] / (256 * 62):.4g}')
+    print(f'# flip-flop array um2 per bit (lcData_64x128): {fl["lcData_64x128"] / (64 * 128):.4g}')
     print(f'{"array":18} {"flops mm2":>9} {"rule mm2":>9} {"best mm2":>9} {"rule/best":>9}  '
           'rule macros | best macros')
     t = [0.0, 0.0, 0.0]

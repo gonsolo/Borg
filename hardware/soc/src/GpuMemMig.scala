@@ -83,7 +83,7 @@ class GpuMemMig extends Module {
     (line >> Cat(from(3, 1), 0.U(4.W)))(31, 0))
   g.rvalid  := false.B
   val at = addr(3, 2) +& next
-  when(state === sWords) { g.data := (rbuf(at >> 2) >> Cat(at(1, 0), 0.U(5.W)))(31, 0) }
+  when(state === sWords) { g.data := (rbuf((at >> 2)(2, 0)) >> Cat(at(1, 0), 0.U(5.W)))(31, 0) }
 
   switch(state) {
     is(sIdle) {
@@ -93,8 +93,8 @@ class GpuMemMig extends Module {
         burst := false.B
         addr := gAddr
         en := VecInit(Seq.fill(72)(false.B))
-        buf(off) := g.wdata(15, 0)
-        en(off) := true.B
+        buf(off.pad(7)) := g.wdata(15, 0)
+        en(off.pad(7)) := true.B
         pos := off +& 1.U
         left := gWlen - 1.U
         lines := (off +& gWlen + 7.U) >> 3
@@ -212,7 +212,7 @@ class GpuMemMig extends Module {
       is(uBurst) {
         when(m.app_en && m.app_rdy) { sent := sent + 1.U }
         when(m.app_rd_data_valid) {
-          rb(k) := m.app_rd_data
+          rb(k(2, 0)) := m.app_rd_data
           k := k + 1.U
           when(k + 1.U === lines) { dT := !dT; u := uIdle }
         }

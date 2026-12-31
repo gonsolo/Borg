@@ -16,7 +16,8 @@ stage() {
   [ -z "${DRY:-}" ] || return 0
   for i in $(seq 0 15); do
     echo "f$i $(cat "$D/f$i/result" 2> /dev/null || echo missing)" \
-      "$(grep -hE '^  (Passed|Failed|Not supported):' "$D/f$i/deqp.log" 2> /dev/null | tr -s ' ')"
+      "$(grep -hE '^  (Passed|Failed|Not supported):' "$D/f$i/deqp.log" 2> /dev/null |
+      tr -s ' \n' ' ')"
   done | tee "$D/fractions.txt"
   ! grep -qv '^f[0-9]* ok' "$D/fractions.txt"
 }

@@ -38,7 +38,7 @@ if {$ip_dir ne ""} {
 
 synth_design -top $top -part $part          ;# synthesis
 opt_design                                  ;# optimisation
-place_design                                ;# placement
+place_design -directive ExtraNetDelay_high ;# placement
 route_design                                ;# routing
 
 report_timing_summary -file $out_dir/timing.rpt

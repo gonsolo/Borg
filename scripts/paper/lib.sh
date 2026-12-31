@@ -106,7 +106,7 @@ versions() {
     for r in "$SRC/borg" "$SRC/mesa" "$CTS_SRC" "$P"; do
       [ -e "$r" ] || continue
       echo "$r $(git -C "$r" rev-parse HEAD 2> /dev/null)"
-      git -C "$r" status --porcelain 2> /dev/null | head -20 | sed 's/^/  /'
+      git -C "$r" status --porcelain --ignore-submodules=all 2> /dev/null | head -20 | sed 's/^/  /'
     done
     for t in yosys firtool arcilator verilator meson rustc; do
       if command -v $t > /dev/null; then echo "$t $($t --version 2>&1 | tr -s ' \n' ' ')"; fi
